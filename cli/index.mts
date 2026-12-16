@@ -3,11 +3,20 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
 import { validate } from './lib/validator.mts'
+import { init, add, preview } from './lib/project.mts'
+import { declarations } from '../sdk/typescript/generate.mts'
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
-const [command,path='component',target] = args.filter(x=>x!=='--json')
+const [command,path='component',target,extra,fixture] = args.filter(x=>x!=='--json')
 function run() {
+  if (!command || command==='--help') return {usage:[
+    'init <new-directory> <id>', 'add <directory> <kind> <id>', 'inspect [directory] [new-types.d.ts]',
+    'validate [directory]', 'test [directory]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture]',
+    'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
+  ]}
+  if (command==='init') return init(path,target)
+  if (command==='add') return add(path,target,extra)
   if (command==='verify') {
     const b = archive(path)
     if (target && sha256(b) !== readFileSync(target,'utf8').trim().split(/\s+/)[0]) fail('digest',path,'Verify the SHA-256 checksum.')
@@ -17,7 +26,14 @@ function run() {
   const files = folder(path)
   const {manifest,connectors,pages} = validate(files)
   const {id,version} = manifest
-  if (command==='inspect') return {manifest,pages,connectors}
+  if (command==='preview') return preview(path,pages,target,extra,fixture)
+  if (command==='inspect') {
+    if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
+    const capabilities = connectors.flatMap(c=>(c.operations??[]).map((op:any)=>({
+      connector:c.id,operation:op.id,effects:op.effects,availability:op.availability,adapter:op.execution.adapter
+    })))
+    return {manifest,pages,capabilities}
+  }
   if (command==='validate') return {id,version,files:[...files.keys()]}
   if (command==='migrate') {
     if (target && target!=='1') fail('version','target','No published migration exists for that version.')
@@ -35,7 +51,7 @@ function run() {
     }
     return {id,version,filename,sha256:digest}
   }
-  fail('command','command','Choose validate, inspect, test, package, verify or migrate.')
+  fail('command','command','Run aides-component --help for available commands.')
 }
 try {
   console.log(JSON.stringify({ok:true,...run()},null,json?0:2))

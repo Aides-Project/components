@@ -1,0 +1,80 @@
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { dirname, join, resolve, isAbsolute } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { fail, folder } from './archive.mts'
+import { idPattern, prefix, validate, type kinds } from './validator.mts'
+
+function json(value:unknown) {
+  return Buffer.from(JSON.stringify(value,null,2)+'\n')
+}
+function requireID(id:string) {
+  if (!idPattern.test(id)||!id) fail('id','id','Specify a lowercase ID using letters, digits, _ or -.')
+}
+
+export function init(path:string,id:string) {
+  requireID(id)
+  const files = folder(join(import.meta.dirname,"../../examples/writing"))
+  const root = resolve(path)
+  if (existsSync(root)) fail('exists',path,'Choose an unused directory.')
+  const {manifest} = validate(files)
+  manifest.id = id
+  manifest.name = id
+  files.set('component.json',json(manifest))
+  validate(files)
+  mkdirSync(root)
+  for (const [name,data] of files) {
+    mkdirSync(dirname(join(root,name)),{recursive:true})
+    writeFileSync(join(root,name),data,{flag:'wx'})
+  }
+  return {id,path:root}
+}
+
+function sample(kind:string,id:string) {
+  switch (kind) {
+    case 'skill': return Buffer.from('---\nname: '+id+'\ndescription: Summarize a supplied text.\n---\n\nAsk for missing text. Produce a concise summary in the original language.\n')
+    case 'view':
+    case 'widget': return json({title:id,layout:[{type:'text',text:'Hello'}]})
+    case 'connector': return json({
+      resources:[{id:'documents',type:'documents'}],
+      operations:[{id:'list',name:'List imported files',input:{type:'object',properties:{}},output:{type:'object'},effects:['read'],availability:['view'],execution:{adapter:'storage',action:'documents'}}]
+    })
+    default: fail('kind','kind','Choose skill, connector, view or widget.')
+  }
+}
+export function add(path:string,kind:string,id:string) {
+  requireID(id)
+  const files = folder(path)
+  const {manifest} = validate(files)
+  const data = sample(kind,id)
+  const group = (kind+'s') as typeof kinds[number]
+  const name = kind==='skill'?'skills/'+id+'/SKILL.md':prefix[group]+'/'+id+'.json'
+  if (files.has(name)) fail('exists',name,'Keep the existing file or choose another ID.')
+  const old = files.get('component.json')!
+  const m = manifest[group] ??= []
+  m.push({id,name:id,entry:name})
+  files.set(name,data)
+  files.set('component.json',json(manifest))
+  validate(files)
+  const dest = join(path,name), index = join(path,'component.json')
+  const temp = join(path,'.add-'+randomUUID())
+  mkdirSync(dirname(dest),{recursive:true})
+  writeFileSync(dest,data,{flag:'wx'})
+  if (!readFileSync(index).equals(old)) fail('conflict',index,'The manifest changed. Reconcile the new entry before retrying.')
+  writeFileSync(temp,files.get('component.json')!,{flag:'wx'})
+  renameSync(temp,index)
+  return {kind,id,entry:name}
+}
+
+export function preview(path:string,pages:string[],page?:string,state='normal',fixture?:string) {
+  const host = process.env.AIDES_DESKTOP
+  if (!host || !isAbsolute(host) || !lstatSync(host).isFile()) fail('host','AIDES_DESKTOP','Set AIDES_DESKTOP to the absolute path of an isolated AidesDesktop executable.')
+  const target = page??pages[0]
+  if (!pages.includes(target)) fail('page','entry','Select a declared view or widget entry.')
+  if (!['normal','empty','error','denied'].includes(state)) fail('state','state','Choose normal, empty, error or denied.')
+  const args = ['--component-preview',resolve(path,target),'--state',state]
+  if (fixture) args.push('--fixture',resolve(fixture))
+  const result = spawnSync(host,args,{stdio:'ignore'})
+  if (result.status!==0) fail('preview',target,'Aides could not open the requested preview.')
+  return {page:target,state}
+}
