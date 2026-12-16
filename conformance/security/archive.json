@@ -1,0 +1,8 @@
+[
+  {"add":"../outside.txt","code":"path"},
+  {"add":"Component.json","code":"duplicate"},
+  {"add":"component/.env","code":"path"},
+  {"add":"skills/example/debug.js","code":"undeclared"},
+  {"add":"AGENTS.md","code":"undeclared"},
+  {"add":"licenses/file.txt","size":524289,"code":"size"}
+]

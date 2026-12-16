@@ -2,6 +2,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
+import { checkCases } from './lib/cases.mts'
 import { validate } from './lib/validator.mts'
 import { init, add, preview } from './lib/project.mts'
 import { declarations } from '../sdk/typescript/generate.mts'
@@ -12,7 +13,7 @@ const [command,path='component',target,extra,fixture] = args.filter(x=>x!=='--js
 function run() {
   if (!command || command==='--help') return {usage:[
     'init <new-directory> <id>', 'add <directory> <kind> <id>', 'inspect [directory] [new-types.d.ts]',
-    'validate [directory]', 'test [directory]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture]',
+    'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture]',
     'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
   ]}
   if (command==='init') return init(path,target)
@@ -49,7 +50,8 @@ function run() {
       writeFileSync(join(out,filename),b)
       writeFileSync(join(out,filename+'.sha256'),digest+'  '+filename+'\n')
     }
-    return {id,version,filename,sha256:digest}
+    const cases = command==='test'&&target?checkCases(target,connectors):undefined
+    return {id,version,filename,sha256:digest,cases}
   }
   fail('command','command','Run aides-component --help for available commands.')
 }

@@ -18,6 +18,19 @@ export function json(files: Files,path:string,at:string) {
   let x
   try { x = JSON.parse(source) }
   catch { fail('json',path,'Use valid JSON.') }
+  // Parsed syntax is valid. Track keys before a parser can collapse duplicates.
+  const stack:Set<string>[] = []
+  const tokens = /"(?:[^"\\]|\\.)*"\s*:?|[\[\]{}]/g
+  for (const [s] of source.matchAll(tokens)) {
+    if (s==='{'||s==='[') stack.push(new Set())
+    else if (s==='}'||s===']') stack.pop()
+    else if (s.endsWith(':')) {
+      const key = JSON.parse(s.slice(0,-1)).normalize("NFC"), seen = stack.at(-1)!
+      if (seen.has(key)) fail('duplicate',path,'Remove duplicate JSON keys.')
+      seen.add(key)
+    }
+    if (stack.length>64) fail('size',path,'Reduce JSON nesting to 64 levels.')
+  }
   object(x,path)
   return x
 }

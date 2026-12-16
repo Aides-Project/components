@@ -47,3 +47,8 @@ test('Schemas use the same offline keyword profile',()=>{
     assert.ok(value.$id.endsWith('/v1/'+name))
   }
 })
+test('Detect duplicate authority fields before parsers can choose different values',()=>{
+  const files = new Map(good)
+  files.set(station,Buffer.from('{"operations":[], "oper\\u0061tions":[]}'))
+  assert.throws(()=>validate(files),{code:'duplicate'})
+})

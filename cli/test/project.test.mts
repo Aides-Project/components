@@ -34,3 +34,6 @@ test('A new project can adopt all entry types without replacing files', t=>{
   symlinkSync(zip,join(path,'secret'))
   assert.equal(invoke('validate',path).code,'path')
 })
+test('Typed contract fixtures cover allowed and denied calls without delivering requests',()=>{
+  assert.equal(invoke('test','examples/observations','docs/cases.json').cases,5)
+})

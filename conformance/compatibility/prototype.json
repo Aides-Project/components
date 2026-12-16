@@ -1,0 +1,1 @@
+{"schemaVersion":1,"name":"Prototype","id":"prototype","version":"1.0.0","connectors":[{"id":"documents","name":"Read","entry":"connector/documents.json"}]}

@@ -22,3 +22,20 @@ test('Reject mutations outside or inside the ZIP directory',()=>{
     assert.throws(()=>unzip(b))
   }
 })
+import positives from '../../conformance/valid/hashes.json' with {type:'json'}
+import security from '../../conformance/security/archive.json' with {type:'json'}
+import prototype from '../../conformance/compatibility/prototype.json' with {type:'json'}
+import {sha256} from '../lib/archive.mts'
+for (const [name,digest] of Object.entries(positives)) test('Frozen ZIP digest for '+name,()=>{
+  assert.equal(sha256(pack(folder('examples/'+name))),digest)
+})
+for (const {add,size,code} of security) test('Archive rejects '+add,()=>{
+  const bad = new Map(files)
+  bad.set(add,Buffer.alloc(size??1))
+  assert.throws(()=>validate(unzip(pack(bad))),{code})
+})
+test('Reject prototype even at schemaVersion 1',()=>{
+  const bad = new Map(files)
+  bad.set('component.json',Buffer.from(JSON.stringify(prototype)))
+  assert.throws(()=>validate(bad),{code:'version',field:'component.json#/minAidesVersion'})
+})

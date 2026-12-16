@@ -1,0 +1,7 @@
+[
+  {"connector":"station","operation":"history","caller":"view","input":{"limit":2},"output":{"items":[]},"expect":"accept"},
+  {"connector":"station","operation":"history","caller":"view","input":{"limit":500},"expect":"deny"},
+  {"connector":"station","operation":"compare","caller":"script","input":{},"expect":"deny"},
+  {"connector":"station","operation":"compare","caller":"agent","input":{},"output":{"difference":4},"expect":"accept"},
+  {"connector":"station","operation":"compare","caller":"agent","input":{},"output":{"difference":"several"},"expect":"deny"}
+]
