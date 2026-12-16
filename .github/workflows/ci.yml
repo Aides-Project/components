@@ -18,3 +18,7 @@ jobs:
           node cli/index.mts package examples/writing
           node cli/index.mts verify dist/*.zip dist/*.sha256
           unzip -t dist/*.zip
+      - name: Verify official release index
+        run: |
+          node registry/generate.mts
+          git diff --exit-code -- registry/index-v1.json
