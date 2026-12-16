@@ -21,7 +21,7 @@
     {
       "id":"station","name":"Read station count",
       "input":{"type":"object"},"output":{"type":"object"},
-      "effects":["read","outbound"],"availability":["agent","script"],
+      "effects":["read","outbound"],"availability":["agent","script","view"],
       "resources":["station"],
       "execution":{"adapter":"http","method":"GET","url":"https://example.org/count"}
     },
@@ -29,7 +29,7 @@
       "id":"compare","name":"Compare counts",
       "input":{"type":"object"},
       "output":{"type":"object","properties":{"difference":{"type":"number"}},"required":["difference"]},
-      "effects":["read","outbound"],"availability":["agent"],
+      "effects":["read","outbound"],"availability":["agent","view"],
       "execution":{"adapter":"javascript","script":"connector/scripts/compare.js","reads":["station","total"]}
     }
   ]

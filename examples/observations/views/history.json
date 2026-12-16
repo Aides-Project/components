@@ -1,7 +1,15 @@
 {
   "title":"Saved observations",
   "dataSources":[{"id":"rows","operation":"history","input":{"limit":20}}],
-  "layout":[{"type":"table","source":"rows","fields":["id","quantity"]}],
+  "actions":[
+    {"id":"fetch","name":"Fetch station count","operation":"station","input":{}},
+    {"id":"compare","name":"Compare station with total","operation":"compare","input":{}}
+  ],
+  "layout":[
+    {"type":"table","source":"rows","fields":["id","quantity"]},
+    {"type":"button","title":"Fetch station count","action":"fetch"},
+    {"type":"button","title":"Compare station with total","action":"compare"}
+  ],
   "emptyState":"No observations yet",
   "errorState":"Could not load observations"
 }

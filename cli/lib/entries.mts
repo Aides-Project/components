@@ -1,6 +1,6 @@
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
-import {entries,fields,str,strings} from './fields.mts'
+import {object,entries,fields,str,strings} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
@@ -81,10 +81,17 @@ export function page(data:Obj,path:string,files:Files) {
   if ('configuration'in data) schema(data.configuration,path+'/configuration')
   const sources = entries(data.dataSources,path+'/dataSources')
   const actions = entries(data.actions,path+'/actions')
-  for (const item of [...sources,...actions]) str(item.operation,path+'/'+item.id+'/operation')
+  if (sources.length>24||actions.length>24) fail('layout',path,'Use at most 24 sources and 24 actions.')
+  for (const item of [...sources,...actions]) {
+    fields(item,'id operation input name',path+'/'+item.id)
+    if ('input'in item) object(item.input,path+'/'+item.id+'/input')
+    str(item.operation,path+'/'+item.id+'/operation')
+  }
+  let controlsSeen = 0
   function visit(nodes:Obj[],depth:number) {
-    if (!Array.isArray(nodes)||depth>16) fail('layout',path,'Limit the nesting of native controls.')
+    if (!Array.isArray(nodes)||depth>8) fail('layout',path,'Limit the nesting of native controls.')
     for (const node of nodes) {
+      if (++controlsSeen>200||node?.fields?.length>24) fail('layout',path,'Limit controls to 200 and fields to 24.')
       fields(node,'type id title text source fields children action options asset target visibleWhen accessibility','layout')
       if (!controls.includes(node.type)) fail('layout','type','Use a supported native control.')
       if ('asset'in node && (!files.has(node.asset)||!node.asset.startsWith('assets/'))) fail('missing','layout/asset','Reference a packaged asset.')
@@ -93,5 +100,5 @@ export function page(data:Obj,path:string,files:Files) {
       if ('children'in node) visit(node.children,depth+1)
     }
   }
-  visit(data.layout,1)
+  visit(data.layout,0)
 }
