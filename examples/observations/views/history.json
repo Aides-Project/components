@@ -1,0 +1,7 @@
+{
+  "title":"Saved observations",
+  "dataSources":[{"id":"rows","operation":"history","input":{"limit":20}}],
+  "layout":[{"type":"table","source":"rows","fields":["id","quantity"]}],
+  "emptyState":"No observations yet",
+  "errorState":"Could not load observations"
+}

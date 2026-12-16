@@ -1,0 +1,6 @@
+{
+  "title":"Total counts",
+  "dataSources":[{"id":"summary","operation":"total","input":{}}],
+  "layout":[{"type":"stat","source":"summary","fields":["sum"]}],
+  "target":"history"
+}

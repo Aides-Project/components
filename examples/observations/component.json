@@ -1,0 +1,11 @@
+{
+  "schemaVersion":1,
+  "version":"1.0.0",
+  "minAidesVersion":"0.5.0",
+  "id":"observations",
+  "name":"Observations",
+  "description":"Compare saved counts with a synthetic remote station.",
+  "connectors":[{"id":"station","name":"Station","entry":"connector/station.json"}],
+  "views":[{"id":"history","name":"History","entry":"views/history.json","requires":["connector:station"]}],
+  "widgets":[{"id":"total","name":"Total","entry":"widgets/total.json","requires":["connector:station"]}]
+}

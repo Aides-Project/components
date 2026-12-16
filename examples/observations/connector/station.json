@@ -1,0 +1,36 @@
+{
+  "configuration":{"type":"object","properties":{"unit":{"type":"string","enum":["count","dozens"],"default":"count"}}},
+  "resources":[{"id":"station","type":"station"}],
+  "datasets":[{"id":"observations","name":"Observations","version":1,"collections":[
+    {"id":"counts","schema":{"type":"object","properties":{"id":{"type":"string"},"quantity":{"type":"integer","minimum":0}},"required":["id","quantity"]}}
+  ]}],
+  "operations":[
+    {
+      "id":"history","name":"List observations",
+      "input":{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":50}}},
+      "output":{"type":"object"},
+      "effects":["read"],"availability":["agent","script","view"],
+      "execution":{"adapter":"storage","action":"list","collection":"counts"}
+    },
+    {
+      "id":"total","name":"Find total",
+      "input":{"type":"object"},"output":{"type":"object"},
+      "effects":["read"],"availability":["widget","script"],
+      "execution":{"adapter":"storage","action":"summary","collection":"counts","field":"quantity"}
+    },
+    {
+      "id":"station","name":"Read station count",
+      "input":{"type":"object"},"output":{"type":"object"},
+      "effects":["read","outbound"],"availability":["agent","script"],
+      "resources":["station"],
+      "execution":{"adapter":"http","method":"GET","url":"https://example.org/count"}
+    },
+    {
+      "id":"compare","name":"Compare counts",
+      "input":{"type":"object"},
+      "output":{"type":"object","properties":{"difference":{"type":"number"}},"required":["difference"]},
+      "effects":["read","outbound"],"availability":["agent"],
+      "execution":{"adapter":"javascript","script":"connector/scripts/compare.js","reads":["station","total"]}
+    }
+  ]
+}
