@@ -1,55 +1,11 @@
-import { fail, type Files } from './archive.mts'
-export const kinds = ['connectors','skills','views','widgets'] as const
-export const prefix = {connectors:'connector',skills:'skills',views:'views',widgets:'widgets'}
-export const idPattern = /^[a-z][a-z0-9_-]{0,63}$/
-const semver = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:(?:0|[1-9]\d*|\d*[A-Za-z-][\w-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\w-]*))*))?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?$/
-export function text(files:Files,path:string,field:string) {
-  const file = files.get(path)
-  if (!file) fail('missing',field,'Include the referenced file in this package.')
-  try { return new TextDecoder('utf-8',{fatal:true}).decode(file) }
-  catch { fail('text',path,'Save as UTF-8.') }
-}
-type Obj = Record<string,any>
-export function object(x:unknown, at:string): asserts x is Obj {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) fail('object',at,'Provide a JSON object.')
-}
-export function json(files: Files,path:string,at:string) {
-  const source = text(files,path,at)
-  let x
-  try { x = JSON.parse(source) }
-  catch { fail('json',path,'Use valid JSON.') }
-  object(x,path)
-  return x
-}
-export function fields(o:Obj, allowed:string, at:string) {
-  for (const k of Object.keys(o)) if (!allowed.split(' ').includes(k))
-    fail('unknownField',at+'/'+k,'Remove the unsupported field.')
-}
-export function str(x:unknown,at:string): asserts x is string {
-  if (typeof x !== 'string' || !x.trim()) fail('string',at,'Use a nonempty string.')
-}
-export function entries(xs:unknown,at:string):Obj[] {
-  if (xs === undefined) return []
-  if (!Array.isArray(xs)) fail('array',at,'Provide a list.')
-  const seen = new Set<string>()
-  for (const [i,x] of xs.entries()) {
-    object(x,at+'/'+i)
-    const f = at+'/'+i+'/id'
-    if (typeof x.id !== 'string' || !idPattern.test(x.id)) fail('id',f,'Choose a lowercase ID of up to 64 characters.')
-    if (seen.has(x.id)) fail('duplicate',f,'Use a unique ID within this list.')
-    seen.add(x.id)
-  }
-  return xs
-}
-export function strings(xs:unknown, at:string, choices?:string[]):string[] {
-  if (!Array.isArray(xs) || xs.some(x=>typeof x!=='string'||!x.trim()||(choices&&!choices.includes(x))))
-    fail('array',at,'Use an array of supported names.')
-  return xs
-}
-
+import {fail,type Files} from './archive.mts'
+import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, type Obj} from './fields.mts'
+import {connector, page} from './entries.mts'
+import {schema} from './shapes.mts'
+export {kinds,prefix,idPattern} from './fields.mts'
 function skill(source:string, path:string) {
   const match = source.replace(/\r\n/g,'\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]+)$/)
-  if (!match || !match[2].trim() || !/^name:\s*\S.+$/m.test(match[1]) || !/^description:\s*\S.*$/m.test(match[1]))
+  if (Buffer.byteLength(source)>32768 || !match || !match[2].trim() || !/^name:[ \t]*\S.*$/m.test(match[1]) || !/^description:[ \t]*\S.*$/m.test(match[1]))
     fail('skill',path,'Supply YAML name, description and Markdown instructions.')
 }
 
@@ -64,7 +20,7 @@ export function validate(files:Files) {
   str(m.name,root+'/name')
   for (const k of ['$schema','description','icon','license','homepage']) if (k in m) str(m[k],root+'/'+k)
   if ('keywords' in m) strings(m.keywords,root+'/keywords')
-  if ('configuration' in m) object(m.configuration,root+'/configuration')
+  if ('configuration' in m) schema(m.configuration,root+'/configuration')
 
   const allow = new Set(['component.json']), refs = new Set<string>()
   const connectors:Obj[] = [], pages:Obj[] = []
@@ -109,11 +65,13 @@ export function validate(files:Files) {
             allow.add(script)
           }
         }
+        connector(data,path+"#")
         connectors.push({id:e.id,...data})
       } else {
         fields(data,'title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')
         str(data.title,path+'#/title')
         if (!Array.isArray(data.layout)||!data.layout.length) fail('layout',path+'#/layout','Supply an array of native controls.')
+        page(data,path+"#",files)
         pages.push(path)
       }
     }

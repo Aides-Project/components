@@ -1,0 +1,22 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://raw.githubusercontent.com/Aides-Project/components/main/schemas/v1/shape.json",
+  "title":"Value schema",
+  "type":"object","additionalProperties":false,"required":["type"],
+  "properties":{
+    "type":{"enum":["object","string","integer","number","boolean","array","null"]},
+    "title":{"type":"string"},"description":{"type":"string"},
+    "default":true,"enum":{"type":"array","uniqueItems":true,"minItems":1,"maxItems":128},
+    "format":{"enum":["date","date-time","decimal","uuid","resource","account","dataset","credential","reference","attachment"]},
+    "required":{"type":"array","items":{"type":"string"},"uniqueItems":true},
+    "properties":{"type":"object","propertyNames":{"pattern":"^[A-Za-z][A-Za-z0-9_-]{0,63}$"},"additionalProperties":{"$ref":"#"},"maxProperties":128},
+    "additionalProperties":{"type":"boolean"},
+    "items":{"$ref":"#"},
+    "scale":{"type":"integer","minimum":0,"maximum":8},
+    "minimum":{"type":"number"},"maximum":{"type":"number"},
+    "minLength":{"type":"integer","minimum":0},"maxLength":{"type":"integer","minimum":0},
+    "minItems":{"type":"integer","minimum":0},"maxItems":{"type":"integer","minimum":0}
+  },
+  "if":{"properties":{"type":{"const":"array"}}},
+  "then":{"required":["items"]}
+}

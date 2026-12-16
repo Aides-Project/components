@@ -1,0 +1,33 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://raw.githubusercontent.com/Aides-Project/components/main/schemas/v1/ui.json",
+  "title":"Native page or widget",
+  "type":"object","additionalProperties":false,"required":["title","layout"],
+  "properties":{
+    "title":{"$ref":"component.json#/$defs/text"},"layout":{"$ref":"#/$defs/controls","minItems":1},
+    "dataSources":{"$ref":"#/$defs/actions"},"actions":{"$ref":"#/$defs/actions"},
+    "configuration":{"$ref":"shape.json"},"state":{"type":"object"},"navigation":true,
+    "emptyState":{"type":"string"},"errorState":{"type":"string"},
+    "accessibility":{"type":"string"},"size":{"type":"string"},"refresh":{"type":"number"},"target":{"type":"string"}
+  },
+  "$defs":{
+    "actions":{"type":"array","items":{
+      "type":"object","required":["id","operation"],
+      "properties":{
+        "id":{"$ref":"component.json#/$defs/id"},"name":{"type":"string"},
+        "operation":{"$ref":"component.json#/$defs/id"},"input":{"type":"object"}
+      }
+    }},
+    "controls":{"type":"array","items":{
+      "type":"object","additionalProperties":false,"required":["type"],
+      "properties":{
+        "type":{"enum":["stack","row","group","text","icon","image","markdown","list","table","stat","form","input","toggle","picker","chart","calendar","code","diff","button","navigation"]},
+        "id":{"type":"string"},"title":{"type":"string"},"text":{"type":"string"},
+        "source":{"type":"string"},"fields":{"$ref":"component.json#/$defs/strings"},
+        "children":{"$ref":"#/$defs/controls"},"action":{"type":"string"},
+        "options":{"$ref":"component.json#/$defs/strings"},"asset":{"type":"string"},
+        "target":{"type":"string"},"visibleWhen":{"type":"string"},"accessibility":{"type":"string"}
+      }
+    }}
+  }
+}

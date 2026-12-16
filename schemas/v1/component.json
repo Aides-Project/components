@@ -13,7 +13,7 @@
     "license":{"$ref":"#/$defs/text"},
     "homepage":{"$ref":"#/$defs/text"},
     "keywords":{"$ref":"#/$defs/strings"},
-    "configuration":{"type":"object"},
+    "configuration":{"$ref":"shape.json","properties":{"type":{"const":"object"}}},
     "version":{"$ref":"#/$defs/version"},
     "minAidesVersion":{"$ref":"#/$defs/version"},
     "skills":{"type":"array","items":{"$ref":"#/$defs/entry"}},

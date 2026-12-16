@@ -1,0 +1,97 @@
+import {fail,type Files} from './archive.mts'
+import {schema} from './shapes.mts'
+import {entries,fields,str,strings} from './fields.mts'
+
+type Obj = Record<string,any>
+const adapters:Record<string,string> = {
+  http:'method url query body select resultKey ifMatch',
+  javascript:'script reads',
+  cli:'program arguments',
+  mcp:'program url tool schemaDigest arguments',
+  browser:'url action body',
+  files:'action name',
+  storage:'action collection field'
+}
+function required(obj:Obj,names:string,at:string) {
+  for(const key of names.split(' ')) str(obj[key],at+'/'+key)
+}
+function claim(condition:boolean,at:string) {
+  if (!condition) fail('operation',at,'Check operation effects, bindings and adapter fields.')
+}
+
+export function connector(c:Obj,path:string) {
+  if ('configuration'in c) schema(c.configuration,path+'/configuration')
+  for (const [i,d] of (c.datasets??[]).entries()) {
+    const at = path+'/datasets/'+i
+    if (!Number.isSafeInteger(d.version)||d.version<1||!Array.isArray(d.collections)) fail('dataset',at,'Provide a positive version and collections.')
+    for (const [j,item] of entries(d.collections,at+'/collections').entries()) schema(item.schema,at+'/collections/'+j+'/schema')
+  }
+  for (const [i,op] of (c.operations??[]).entries()) {
+    const f = path+'/operations/'+i
+    schema(op.input,f+'/input')
+    schema(op.output,f+'/output')
+    claim(op.input.type==='object' && op.effects.length>0 && op.availability.length>0,f)
+    if ('connection'in op) claim((c.connections??[]).some((conn:Obj)=>conn.id===op.connection),f+'/connection')
+    if ('resources'in op) for (const ref of strings(op.resources,f+'/resources')) claim((c.resources??[]).some((r:Obj)=>r.id===ref),f+'/resources')
+    const e = op.execution, at = f+'/execution'
+    fields(e,'adapter '+adapters[e.adapter],at)
+    const effect = (name:string)=>op.effects.includes(name)
+    for (const k of ['query','body','reads','arguments']) if (k in e) strings(e[k],at+'/'+k)
+    if (['http','browser'].includes(e.adapter)||('url'in e&&e.adapter==='mcp')) {
+      required(e,'url',at)
+      claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
+    }
+    switch(e.adapter) {
+      case 'http':
+        claim(['GET','POST','PUT','PATCH','DELETE'].includes(e.method),at+'/method')
+        claim(e.method==='GET'?effect('read')&&!e.body?.length:e.method==='DELETE'?effect('delete'):effect('create')||effect('update'),f+'/effects')
+        break
+      case 'javascript':
+        for (const id of e.reads??[]) {
+          const sub = c.operations.find((x:Obj)=>x.id===id)
+          claim(sub && sub.execution.adapter!=='javascript' && sub.availability.includes('script') &&
+            sub.effects.every((x:string)=>['read','outbound'].includes(x)),at+'/reads')
+        }
+        break
+      case 'cli':
+        claim(effect('execute')&&effect('read'),f+'/effects')
+        required(e,'program',at)
+        break
+      case 'storage':
+        claim(['documents','list','summary','get','commit','delete'].includes(e.action),at+'/action')
+        if (e.action!=='documents') required(e,'collection',at)
+        if (e.action==='summary') required(e,'field',at)
+        claim(e.action==='commit'?effect('create')||effect('update'):e.action==='delete'?effect('delete'):effect('read'),f+'/effects')
+        break
+      case 'browser': claim(['navigate','submit'].includes(e.action),at+'/action'); break
+      case 'files':
+        required(e,'name',at)
+        claim(e.action==='read'&&effect('read')&&!e.name.includes('/')&&!e.name.startsWith('.'),at)
+        break
+      case 'mcp':
+        required(e,'tool schemaDigest',at)
+        claim(('url'in e)!==('program'in e)&&/^[a-f0-9]{64}$/.test(e.schemaDigest),at)
+        break
+    }
+  }
+}
+
+const controls = 'stack row group text icon image markdown list table stat form input toggle picker chart calendar code diff button navigation'.split(' ')
+export function page(data:Obj,path:string,files:Files) {
+  if ('configuration'in data) schema(data.configuration,path+'/configuration')
+  const sources = entries(data.dataSources,path+'/dataSources')
+  const actions = entries(data.actions,path+'/actions')
+  for (const item of [...sources,...actions]) str(item.operation,path+'/'+item.id+'/operation')
+  function visit(nodes:Obj[],depth:number) {
+    if (!Array.isArray(nodes)||depth>16) fail('layout',path,'Limit the nesting of native controls.')
+    for (const node of nodes) {
+      fields(node,'type id title text source fields children action options asset target visibleWhen accessibility','layout')
+      if (!controls.includes(node.type)) fail('layout','type','Use a supported native control.')
+      if ('asset'in node && (!files.has(node.asset)||!node.asset.startsWith('assets/'))) fail('missing','layout/asset','Reference a packaged asset.')
+      if ('source'in node&&!sources.some(s=>s.id===node.source)) fail('dependency','layout/source','Reference a data source on this page.')
+      if ('action'in node&&!actions.some(a=>a.id===node.action)) fail('dependency','layout/action','Reference an action on this page.')
+      if ('children'in node) visit(node.children,depth+1)
+    }
+  }
+  visit(data.layout,1)
+}
