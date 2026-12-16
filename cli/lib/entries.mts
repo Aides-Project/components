@@ -44,7 +44,7 @@ export function connector(c:Obj,path:string) {
     switch(e.adapter) {
       case 'http':
         claim(['GET','POST','PUT','PATCH','DELETE'].includes(e.method),at+'/method')
-        claim(e.method==='GET'?effect('read')&&!e.body?.length:e.method==='DELETE'?effect('delete'):effect('create')||effect('update'),f+'/effects')
+        claim(e.method==='GET'?effect('read')&&!e.body?.length:e.method==='DELETE'?effect('delete'):e.method==='POST'?effect('create')||effect('update'):effect('update'),f+'/effects')
         break
       case 'javascript':
         for (const id of e.reads??[]) {
@@ -56,6 +56,8 @@ export function connector(c:Obj,path:string) {
       case 'cli':
         claim(effect('execute')&&effect('read'),f+'/effects')
         required(e,'program',at)
+        claim(e.program==='/bin/pwd'?(!e.arguments?.length||e.arguments.length===1&&e.arguments[0]==='-P'):
+          e.program==='/bin/ls'&&e.arguments?.length===1&&e.arguments[0]==='-1',at+'/program')
         break
       case 'storage':
         claim(['documents','list','summary','get','commit','delete'].includes(e.action),at+'/action')
@@ -63,13 +65,20 @@ export function connector(c:Obj,path:string) {
         if (e.action==='summary') required(e,'field',at)
         claim(e.action==='commit'?effect('create')||effect('update'):e.action==='delete'?effect('delete'):effect('read'),f+'/effects')
         break
-      case 'browser': claim(['navigate','submit'].includes(e.action),at+'/action'); break
+      case 'browser':
+        claim(['navigate','submit'].includes(e.action),at+'/action')
+        claim(e.action==='navigate'?effect('read'):effect('create')||effect('update'),f+'/effects')
+        break
       case 'files':
         required(e,'name',at)
         claim(e.action==='read'&&effect('read')&&!e.name.includes('/')&&!e.name.startsWith('.'),at)
         break
       case 'mcp':
         required(e,'tool schemaDigest',at)
+        if ('program'in e) {
+          required(e,'program',at)
+          claim(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(e.program)&&effect('execute'),at+'/program')
+        }
         claim(('url'in e)!==('program'in e)&&/^[a-f0-9]{64}$/.test(e.schemaDigest),at)
         break
     }

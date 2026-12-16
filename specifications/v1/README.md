@@ -27,8 +27,8 @@ Provide input, output, effects and availability. Choose only necessary callers f
 | files | Use action read with a fixed leaf name. The host resolves the authorized directory and returns text and digest. |
 | javascript | Supply a connector/scripts/ source path and a reads list of non-script operations enabled for the script caller. Implement synchronous main(input, sdk) returning a JSON value. |
 | cli | Declare program and a fixed arguments array. Supported options are /bin/pwd with optional -P or /bin/ls with -1. Require read and execute. The host controls the directory, environment, isolation and time limit. |
-| mcp | Specify a fixed HTTPS url or one approved local program, a tool and its schemaDigest. Only explicitly mapped arguments may be sent. Changes in discovery cannot increase privileges. |
-| browser | Supply a fixed-origin HTTPS url and navigate or submit action. Submit uses explicitly selected body fields. Sessions belong to the host. Never rely on client JavaScript or redirects. |
+| mcp | Specify a fixed HTTPS url or one approved local program leaf name under a bound directory with execute permission, a tool and its schemaDigest. Only explicitly mapped arguments may be sent. Changes in discovery cannot increase privileges. |
+| browser | Supply a fixed-origin HTTPS url and navigate or submit action. Navigate requires read and outbound. Submit requires create or update plus outbound, and uses explicitly selected body fields. Sessions belong to the host. Never rely on client JavaScript or redirects. |
 
 The host grants each script invocation a new restricted environment. Use sdk.operations.read or sdk.storage.query for a declared read. The host checks every page and call against the remaining budget. Return sdk.proposals.create(collection, records, revision) for an uncommitted proposal. Only a host-authorized operation can commit it. Use config, resources and context only for their designated purpose. Keep logs free of user data. [The sample script](../../examples/observations/connector/scripts/compare.js) uses two typed reads.
 

@@ -52,3 +52,18 @@ test('Detect duplicate authority fields before parsers can choose different valu
   files.set(station,Buffer.from('{"operations":[], "oper\\u0061tions":[]}'))
   assert.throws(()=>validate(files),{code:'duplicate'})
 })
+test('CLI, MCP and browser actions must use the host adapter profile',()=>{
+  function replace(execution:any,effects:string[]) {
+    return change(station,c=>Object.assign(c.operations[0],{execution,effects}))
+  }
+  const mcp = {adapter:'mcp',program:'provider',tool:'list',schemaDigest:'a'.repeat(64)}
+  assert.doesNotThrow(replace(mcp,['execute']))
+  assert.throws(replace({...mcp,program:'/bin/provider'},['execute']),{code:'operation'})
+  assert.throws(replace(mcp,['read']),{code:'operation'})
+  assert.doesNotThrow(replace({adapter:'cli',program:'/bin/ls',arguments:['-1']},['execute','read']))
+  assert.throws(replace({adapter:'cli',program:'/bin/ls',arguments:['/']},['execute','read']),{code:'operation'})
+  const url = 'https://example.org/observations'
+  assert.throws(replace({adapter:'browser',url,action:'submit'},['read','outbound']),{code:'operation'})
+  assert.doesNotThrow(replace({adapter:'browser',url,action:'navigate'},['read','outbound']))
+  assert.throws(replace({adapter:'http',url,method:'PATCH'},['create','outbound']),{code:'operation'})
+})
