@@ -11,3 +11,81 @@ export interface SDK<T extends Operations = Operations> {
   readonly proposals:{create(collection:string, records:Input[], revision:number):{collection:string,records:Input[],revision:number}}
   log(message:string):void
 }
+
+export type EntryKind = 'connector' | 'skill' | 'view' | 'widget'
+export type Caller = 'agent' | 'view' | 'widget' | 'automation' | 'script'
+export type Effect = 'read' | 'create' | 'update' | 'delete' | 'execute' | 'outbound'
+export type EntryReference = `${EntryKind}:${string}`
+export interface ComponentEntry {
+  id:string
+  entry:string
+  name?:string
+  description?:string
+  icon?:string
+  aliases?:string[]
+  examples?:string[]
+  requires?:EntryReference[]
+  optionalRequires?:EntryReference[]
+}
+export interface Manifest {
+  schemaVersion:1
+  id:string
+  name:string
+  version:string
+  minAidesVersion:string
+  $schema?:string
+  description?:string
+  icon?:string
+  keywords?:string[]
+  license?:string
+  homepage?:string
+  configuration?:Shape
+  connectors?:(ComponentEntry & {name:string})[]
+  skills?:ComponentEntry[]
+  views?:(ComponentEntry & {name:string})[]
+  widgets?:(ComponentEntry & {name:string})[]
+}
+export interface Shape {
+  type:'string'|'number'|'integer'|'boolean'|'null'|'object'|'array'
+  title?:string
+  description?:string
+  default?:JSONValue
+  enum?:(number|string|boolean)[]
+  additionalProperties?:boolean
+  properties?:Record<string,Shape>
+  required?:string[]
+  items?:Shape
+  format?:'date'|'date-time'|'decimal'|'resource'|'dataset'|'account'|'credential'|'uuid'|'attachment'|'reference'
+  scale?:number
+  minimum?:number
+  maximum?:number
+  minLength?:number
+  maxLength?:number
+  minItems?:number
+  maxItems?:number
+}
+export type Execution =
+  | {adapter:'http',method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE',url:string,query?:string[],body?:string[],select?:string,resultKey?:string,ifMatch?:string}
+  | {adapter:'files',action:'read',name:string}
+  | {adapter:'javascript',script:string,reads?:string[]}
+  | {adapter:'storage',action:'documents'}
+  | {adapter:'storage',action:'get'|'list'|'commit'|'delete',collection:string}
+  | {adapter:'storage',action:'summary',collection:string,field:string}
+  | {adapter:'cli',program:string,arguments:string[]}
+  | ({adapter:'mcp',tool:string,schemaDigest:string,arguments?:string[]} & ({url:string}|{program:string}))
+  | {adapter:'browser',action:'navigate'|'submit',url:string,body?:string[]}
+export interface Operation {
+  id:string
+  name:string
+  input:Shape
+  output:Shape
+  effects:Effect[]
+  availability:Caller[]
+  execution:Execution
+  examples?:string[]
+  description?:string
+  resources?:string[]
+  connection?:string
+  verification?:Input
+  limits?:Input
+}

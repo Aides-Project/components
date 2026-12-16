@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, mkdirSync, writeFileSync, lstatSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
 import { checkCases } from './lib/cases.mts'
@@ -47,8 +48,12 @@ function run() {
     if (command==='package') {
       const out = target || 'dist'
       mkdirSync(out,{recursive:true})
-      writeFileSync(join(out,filename),b)
-      writeFileSync(join(out,filename+'.sha256'),digest+'  '+filename+'\n')
+      if (!lstatSync(out).isDirectory()) fail('path',out,'Choose a directory without symlinks.')
+      for (const [file,data] of [[filename,b],[filename+'.sha256',digest+'  '+filename+'\n']] as const) {
+        const tmp = join(out,'.tmp-'+randomUUID())
+        writeFileSync(tmp,data,{flag:'wx'})
+        renameSync(tmp,join(out,file))
+      }
     }
     const cases = command==='test'&&target?checkCases(target,connectors):undefined
     return {id,version,filename,sha256:digest,cases}
