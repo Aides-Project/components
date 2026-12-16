@@ -12,3 +12,7 @@ node --test cli/test/*.test.mts
 
 See the [v1 contract](specifications/v1/README.md), [schema](schemas/v1/component.json)
 and [runtime types](sdk/typescript/index.d.ts). Append --json for machine-readable output.
+
+[Development and release guide](docs/development.md) · [Validation cases](conformance) · [Official index](registry/index-v1.json) · [Contributing](CONTRIBUTING.md)
+
+The official index is empty until verified immutable releases are available. Anyone can develop, test and distribute an independent component without a registry entry.

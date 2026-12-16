@@ -1,0 +1,46 @@
+# Develop an Aides component
+
+Use the [template](https://github.com/Aides-Project/template-comp-repo) to start a repository. Clone the generated repository and check out the tools commit named in its workflow. You can also start locally with Node.js 24.12+ and no package manager. Run these commands from this tools repository with an unused demo directory.
+
+~~~sh
+node cli/index.mts init demo my-demo
+node cli/index.mts add demo connector documents
+node cli/index.mts add demo view overview
+node cli/index.mts inspect demo demo-types.d.ts
+node cli/index.mts validate demo --json
+node cli/index.mts test demo
+node cli/index.mts migrate demo 1
+node cli/index.mts package demo
+node cli/index.mts verify dist/my-demo-1.0.0.zip dist/my-demo-1.0.0.zip.sha256
+~~~
+
+The manifest and publishable files live directly under demo. The default directory is component/. Replace the starter Skill, labels and fixture for your own project. The CLI checks existing files before adding entries. Commit local changes before scaffolding. Version 1 is the first public format, so migrate validates version 1 without changing files. It fails for unsupported targets. Keep any user data migration separate and exercise copy, validation, interruption, revision conflict and rollback in an isolated workspace.
+
+## Check behavior
+
+Look at [Observations](../examples/observations), an example combining a local dataset with a synthetic HTTP GET and JavaScript. The static contract tests examine declared callers and fixed inputs and outputs. The mock host exercises handler behavior, revocation, stale revisions and failure cases in trusted tests. None of these checks contact a service.
+
+~~~sh
+node cli/index.mts test examples/observations docs/cases.json
+node --test cli/test/*.test.mts
+~~~
+
+Use [runtime types](../sdk/typescript/index.d.ts) to type scripts and [the mock SDK](../sdk/testing/index.mts) to provide fixed handlers and a live permission predicate. See [the SDK tests](../cli/test/sdk.test.mts). Keep fixtures outside the package. Never pass unreviewed component scripts to Node.js, the mocks or a shell. Use the host's restricted runner for behavioral testing of untrusted code. A static contract check cannot predict the result of a live authorization check.
+
+To render through SwiftUI, set AIDES_DESKTOP to the absolute path of a locally built AidesDesktop debug executable. Preview loads the specified page plus your optional fixture and waits until the preview exits. Try all four states in an isolated session.
+
+~~~sh
+node cli/index.mts preview examples/observations views/history.json normal docs/preview.json
+node cli/index.mts preview examples/observations views/history.json empty
+node cli/index.mts preview examples/observations views/history.json error
+node cli/index.mts preview examples/observations views/history.json denied
+~~~
+
+Commands return exit status 0 on success or 1 on error. Add --json to emit a single JSON line. On error, inspect code, field and message on stderr. Inspect reports capability requests, not grants. Package writes a ZIP and SHA-256 sidecar in dist/ or the selected directory. Verify reopens the ZIP without extracting it, checks the optional sidecar, then verifies the canonical container, declarations and references. Compare against [the portable cases](../conformance).
+
+## Release checklist
+
+1. Pin both reusable workflows to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
+2. Review the package's minimum host version, license notices, new capabilities, data retention, changelog and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
+3. Once authorized for release, use a protected vX.Y.Z tag matching the manifest. The publishing job starts fresh and builds the same package without running project test code with publish credentials. It validates, creates a draft, uploads both assets, downloads them, compares bytes and publishes. An interrupted draft needs manual inspection. Never overwrite published assets.
+4. Official maintainers must use immutable releases. Only verified official releases can enter the [index](../registry/entries). Independent repositories remain directly installable through GitHub Releases or local ZIP files. Updating the index is a separate reviewed change.

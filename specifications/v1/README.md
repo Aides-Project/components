@@ -7,3 +7,33 @@ The manifest schema covers structure. The CLI additionally checks paths, referen
 Use canonical ZIP files as emitted by the CLI. Store regular files in ascending ASCII path order, mode 0100644, UTF-8 flag only, no extras, no compression, DOS date January 1, 1980 at midnight. Each path segment starts with an ASCII letter or digit, continues with letters, digits, underscores, hyphens or periods, and cannot end with a period. No case collisions or links. Maximum 240 bytes and seven segments per path, 128 files, 512 KiB per file, 4 MiB total payload and 5 MiB per archive.
 
 Publishing requires a tag matching the manifest version with a leading v. Review permissions and data migrations, test the final package in an isolated Aides workspace, then approve publication. A SHA-256 digest verifies byte identity. The host checks permissions again at every operation.
+
+## Declarations and data
+
+[Manifest](../../schemas/v1/component.json) entries have stable lowercase IDs, paths and display names. Skills can take the latter from their front matter. Use plain single-line name and description fields in a UTF-8 SKILL.md up to 32 KiB. Use a separate references/ directory for source material. Declare required and optional dependencies explicitly. Adding a dependency cannot install or grant another package. Icons, descriptions, aliases and examples are display hints only.
+
+[Value schemas](../../schemas/v1/shape.json) are a bounded subset of JSON Schema 2020-12. Use inline properties, items, required, additionalProperties, scalar enum values and the size and number limits in the schema. Use at most eight nested levels and 128 properties per object. Provide a default matching its schema. Avoid references and expressions. A credential or resource reference is an opaque host selection. Never use a secret as the default. Decimal strings support 24 integer digits and up to eight fractional digits. Specify scale to reduce fractional precision. JSON numbers are unsuitable for exact money.
+
+A [Connector](../../schemas/v1/connector.json) groups typed configuration and collections. Define separate arrays for connections, resources, datasets, operations, events and automations. Member IDs are unique within each group. A binding selects an installation, entry, account, resources, scope, configuration and allowed operations. Multiple bindings may use the same connector. An existing user's dataset must be selected explicitly and may outlast every binding. Declare a positive structure version and named collections with object schemas. Each record needs a stable id. For a collection, unique lists independently unique fields and references maps a field to another collection's ID. Preserve record versions and submit writes with the dataset revision. Re-read on a conflict.
+
+## Operations
+
+Provide input, output, effects and availability. Choose only necessary callers from agent, view, widget, automation and script. Effects are read, create, update, delete, execute and outbound. All operation IDs and script references stay in this connector. The host can deny any call. A local query must never silently turn into a remote one. An uncertain delivery is unresolved until the host verifies it. Never resubmit it under another operation ID.
+
+| execution.adapter | Required behavior |
+| --- | --- |
+| http | Supply method and an HTTPS url with a fixed origin. A single path segment such as {repo} reads the bound value first, then the named input. query and body are arrays of field names. Specify outbound plus the actual effect. GET is read-only. Use select and resultKey for result mapping. |
+| storage | Choose list, summary, get, commit, delete or documents via action. Use collection except for documents. summary also needs field. Provide a revision and records for commit. delete uses id, version and revision. list accepts bounded pagination, filters and sort. |
+| files | Use action read with a fixed leaf name. The host resolves the authorized directory and returns text and digest. |
+| javascript | Supply a connector/scripts/ source path and a reads list of non-script operations enabled for the script caller. Implement synchronous main(input, sdk) returning a JSON value. |
+| cli | Declare program and a fixed arguments array. Supported options are /bin/pwd with optional -P or /bin/ls with -1. Require read and execute. The host controls the directory, environment, isolation and time limit. |
+| mcp | Specify a fixed HTTPS url or one approved local program, a tool and its schemaDigest. Only explicitly mapped arguments may be sent. Changes in discovery cannot increase privileges. |
+| browser | Supply a fixed-origin HTTPS url and navigate or submit action. Submit uses explicitly selected body fields. Sessions belong to the host. Never rely on client JavaScript or redirects. |
+
+The host grants each script invocation a new restricted environment. Use sdk.operations.read or sdk.storage.query for a declared read. The host checks every page and call against the remaining budget. Return sdk.proposals.create(collection, records, revision) for an uncommitted proposal. Only a host-authorized operation can commit it. Use config, resources and context only for their designated purpose. Keep logs free of user data. [The sample script](../../examples/observations/connector/scripts/compare.js) uses two typed reads.
+
+## Native presentation and scheduling
+
+[Page and widget schemas](../../schemas/v1/ui.json) use the same native controls. Include a title and nonempty layout. A control's source selects a dataSources item. A control's action selects an actions item. Both reference the operation ID and optional input map. A value such as $state.name references current form state. $row.id selects a row field. Use $data.rows.revision for a known source revision and $result.records for a prior action's reviewed result. Declare emptyState and errorState. Do not embed scripts, HTML or remote images. Each page instance needs explicit binding. Selecting a record does not automatically attach it to a Chat.
+
+Events and automation declarations name possible triggers and operations. They cannot schedule work or pay for model usage by themselves. Users must confirm a host rule specifying the binding, time zone, event or schedule, allowed arguments, budget and destination. Background work cannot reuse a Chat approval. Revocation applies to future attempts. Persisted receipts and stable trigger IDs allow the host to detect redelivery.
