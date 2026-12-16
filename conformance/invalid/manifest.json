@@ -1,0 +1,9 @@
+[
+  {"set":{"schemaVersion":2},"code":"schemaVersion","field":"component.json#/schemaVersion"},
+  {"set":{"id":"Invalid!"},"code":"id","field":"component.json#/id"},
+  {"set":{"minAidesVersion":"1.0"},"code":"version","field":"component.json#/minAidesVersion"},
+  {"set":{"permissions":["all"]},"code":"unknownField","field":"component.json#/permissions"},
+  {"set":{"skills":[{"id":"example","entry":"../SKILL.md"}]},"code":"path","field":"component.json#/skills/0/entry"},
+  {"set":{"skills":[{"id":"example","entry":"skills/example/SKILL.md","requires":["connector:other"]}]},"code":"dependency","field":"component.json#/skills/0/requires"},
+  {"set":{"skills":[{"id":"example","entry":"skills/example/SKILL.md"},{"id":"example","entry":"skills/example/SKILL.md"}]},"code":"duplicate","field":"component.json#/skills/1/id"}
+]
