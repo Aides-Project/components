@@ -21,7 +21,7 @@ test('legacy presentation and opted-in controls are independently versioned',()=
 for(const node of [
   {type:'web'}, {type:'calendar',createAction:'missing'}, {type:'result',action:'missing',fields:['body']},
   {type:'sheet',title:'Empty'}, {type:'list',fields:['value','value']}, {type:'text',documents:true},
-  ...[{format:'amount'},{format:'currency'},{format:'decimal',scale:9},{format:'dateTime',timeZone:'unknown'},
+  ...[{format:'decimal',unitOne:'change'},{format:'amount'},{format:'currency'},{format:'decimal',scale:9},{format:'dateTime',timeZone:'unknown'},
     {format:'decimal',signed:42},{script:'untrusted'}].map(spec=>({type:'stat',fields:['n'],columns:{n:{label:'N',...spec}}}))
 ]) test('invalid presentation rejected '+JSON.stringify(node),()=>{
   assert.throws(()=>check({...example,layout:[node]}))

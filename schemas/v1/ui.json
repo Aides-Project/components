@@ -89,9 +89,11 @@
         "signed":{"type":"boolean"},
         "detail":{"type":"boolean"},
         "unit":{"type":"string","pattern":"\\S"},
+        "unitOne":{"type":"string","pattern":"\\S"},
         "currency":{"type":"string","pattern":"^[A-Z]{3}$"},
         "timeZone":{"enum":["local","UTC"]}
       },
+      "dependentRequired":{"unitOne":["unit"]},
       "allOf":[
         {"if":{"required":["format"],"properties":{"format":{"enum":["currency"]}}},"then":{"required":["currency"]},"else":{"properties":{"currency":false}}},
         {"if":{"required":["format"],"properties":{"format":{"enum":["dateTime"]}}},"then":{"required":["timeZone"]},"else":{"properties":{"timeZone":false}}},

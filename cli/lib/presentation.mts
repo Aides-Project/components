@@ -43,13 +43,14 @@ export function presentation(data:Obj, minimum:string, path:string, actions:Obj[
       for(const [key,spec] of Object.entries<Obj>(node.columns)) {
         requireLayout(names.includes(key),at)
         object(spec,at)
-        fields(spec,'label format scale signed currency timeZone unit detail',at)
+        fields(spec,'label format scale signed currency timeZone unit unitOne detail',at)
         str(spec.label,at)
         const format = spec.format ?? 'text'
         requireLayout(!('format'in spec) || formats.includes(spec.format),at)
         if ('scale'in spec) requireLayout(Number.isInteger(spec.scale) && spec.scale>=0 && spec.scale<=8,at)
         for (const k of ['signed','detail']) if (k in spec) requireLayout(typeof spec[k]==='boolean',at)
         if ('unit'in spec) str(spec.unit,at)
+        if ('unitOne'in spec) { str(spec.unitOne,at); str(spec.unit,at) }
         if ('scale'in spec || 'signed'in spec) requireLayout(['decimal','currency','percent'].includes(format),at)
         if (format==='currency') requireLayout(typeof spec.currency==='string' && /^[A-Z]{3}$/.test(spec.currency),at)
         else requireLayout(!('currency'in spec),at)

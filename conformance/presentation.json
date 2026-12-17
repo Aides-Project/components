@@ -5,6 +5,6 @@
   "dataSources": [{"id":"values","operation":"list"}],
   "layout": [
     {"type":"chart","source":"values","fields":["name","delta"],
-      "columns":{"delta":{"label":"Amount","format":"decimal","scale":2,"signed":true}}}
+      "columns":{"delta":{"label":"Amount","format":"decimal","scale":2,"signed":true,"unit":"points","unitOne":"point"}}}
   ]
 }

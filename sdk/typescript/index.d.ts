@@ -98,6 +98,7 @@ export interface PageColumn {
   currency?:string
   timeZone?:'local'|'UTC'
   unit?:string
+  unitOne?:string
   detail?:boolean
 }
 export interface PageControl {
