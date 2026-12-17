@@ -68,10 +68,10 @@ export function validate(files:Files) {
         connector(data,path+"#")
         connectors.push({id:e.id,...data})
       } else {
-        fields(data,'title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')
+        fields(data,'presentationVersion translations title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')
         str(data.title,path+'#/title')
         if (!Array.isArray(data.layout)||!data.layout.length) fail('layout',path+'#/layout','Supply an array of native controls.')
-        page(data,path+"#",files)
+        page(data,path+"#",files,m.minAidesVersion)
         pages.push(path)
       }
     }

@@ -1,0 +1,61 @@
+import {fail} from './archive.mts'
+import {fields,object,str,strings,type Obj} from './fields.mts'
+
+const additional = ['sheet','binding','result']
+const formats = ['text','decimal','currency','percent','date','dateTime','path','lines']
+function requireLayout(test:unknown, path:string) {
+  if (!test) fail('layout',path,'Check presentationVersion, field types and control references.')
+}
+
+export function presentation(data:Obj, minimum:string, path:string, actions:Obj[]) {
+  const modern = 'presentationVersion' in data
+  if (modern) {
+    const [major,minor] = minimum.split('.').map(Number)
+    requireLayout(data.presentationVersion===2 && (major>0 || minor>=6 && !/^0\.6\.0-/.test(minimum)),path)
+  }
+  if ('translations' in data) {
+    object(data.translations,path)
+    requireLayout(modern && Object.keys(data.translations).length<=256,path)
+    for(const [from,to] of Object.entries(data.translations)) {
+      str(from,path)
+      str(to,path)
+    }
+  }
+  return (node:Obj, standard:string[])=>{
+    const at = path+'/layout'
+    object(node,at)
+    fields(node,'type id title text source fields children action options asset target visibleWhen accessibility'+
+      (modern?' columns createAction itemsKey documents highlight':''),'layout')
+    requireLayout(standard.includes(node.type) || modern && additional.includes(node.type),at)
+    if (!modern) return
+    for (const k of ['id','title','text','source','action','asset','target','visibleWhen','accessibility','itemsKey','highlight','createAction'])
+      if (k in node) str(node[k],at+'/'+k)
+    if ('options' in node) strings(node.options,at)
+    const names = 'fields' in node ? strings(node.fields,at) : []
+    requireLayout(new Set(names).size===names.length,at)
+    if (node.type==='sheet') requireLayout(node.title && node.children?.length,at)
+    if (node.type==='result') requireLayout(node.action && names.length,at)
+    if ('createAction'in node) requireLayout(node.type==='calendar' && actions.some(a=>a.id===node.createAction),at)
+    if ('itemsKey'in node || 'highlight'in node) requireLayout(node.type==='result',at)
+    if ('documents'in node) requireLayout(['table','list','result'].includes(node.type) && typeof node.documents==='boolean',at)
+    if ('columns'in node) {
+      object(node.columns,at)
+      for(const [key,spec] of Object.entries<Obj>(node.columns)) {
+        requireLayout(names.includes(key),at)
+        object(spec,at)
+        fields(spec,'label format scale signed currency timeZone unit detail',at)
+        str(spec.label,at)
+        const format = spec.format ?? 'text'
+        requireLayout(!('format'in spec) || formats.includes(spec.format),at)
+        if ('scale'in spec) requireLayout(Number.isInteger(spec.scale) && spec.scale>=0 && spec.scale<=8,at)
+        for (const k of ['signed','detail']) if (k in spec) requireLayout(typeof spec[k]==='boolean',at)
+        if ('unit'in spec) str(spec.unit,at)
+        if ('scale'in spec || 'signed'in spec) requireLayout(['decimal','currency','percent'].includes(format),at)
+        if (format==='currency') requireLayout(typeof spec.currency==='string' && /^[A-Z]{3}$/.test(spec.currency),at)
+        else requireLayout(!('currency'in spec),at)
+        if (format==='dateTime') requireLayout(['local','UTC'].includes(spec.timeZone),at)
+        else requireLayout(!('timeZone'in spec),at)
+      }
+    }
+  }
+}

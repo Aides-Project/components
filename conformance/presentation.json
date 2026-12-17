@@ -1,0 +1,10 @@
+{
+  "title": "Changes",
+  "presentationVersion": 2,
+  "translations": {"Changes":"变化","Amount":"金额"},
+  "dataSources": [{"id":"values","operation":"list"}],
+  "layout": [
+    {"type":"chart","source":"values","fields":["name","delta"],
+      "columns":{"delta":{"label":"Amount","format":"decimal","scale":2,"signed":true}}}
+  ]
+}

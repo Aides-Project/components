@@ -1,3 +1,4 @@
+import {presentation} from './presentation.mts'
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
 import {object,entries,fields,str,strings} from './fields.mts'
@@ -86,7 +87,7 @@ export function connector(c:Obj,path:string) {
 }
 
 const controls = 'stack row group text icon image markdown list table stat form input toggle picker chart calendar code diff button navigation'.split(' ')
-export function page(data:Obj,path:string,files:Files) {
+export function page(data:Obj,path:string,files:Files,minimum="0.5.0") {
   if ('configuration'in data) schema(data.configuration,path+'/configuration')
   const sources = entries(data.dataSources,path+'/dataSources')
   const actions = entries(data.actions,path+'/actions')
@@ -96,13 +97,13 @@ export function page(data:Obj,path:string,files:Files) {
     if ('input'in item) object(item.input,path+'/'+item.id+'/input')
     str(item.operation,path+'/'+item.id+'/operation')
   }
+  const check = presentation(data,minimum,path,actions)
   let controlsSeen = 0
   function visit(nodes:Obj[],depth:number) {
     if (!Array.isArray(nodes)||depth>8) fail('layout',path,'Limit the nesting of native controls.')
     for (const node of nodes) {
       if (++controlsSeen>200||node?.fields?.length>24) fail('layout',path,'Limit controls to 200 and fields to 24.')
-      fields(node,'type id title text source fields children action options asset target visibleWhen accessibility','layout')
-      if (!controls.includes(node.type)) fail('layout','type','Use a supported native control.')
+      check(node,controls)
       if ('asset'in node && (!files.has(node.asset)||!node.asset.startsWith('assets/'))) fail('missing','layout/asset','Reference a packaged asset.')
       if ('source'in node&&!sources.some(s=>s.id===node.source)) fail('dependency','layout/source','Reference a data source on this page.')
       if ('action'in node&&!actions.some(a=>a.id===node.action)) fail('dependency','layout/action','Reference an action on this page.')

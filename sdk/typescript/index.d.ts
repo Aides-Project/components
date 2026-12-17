@@ -89,3 +89,53 @@ export interface Operation {
   verification?:Input
   limits?:Input
 }
+
+export interface PageColumn {
+  label:string
+  format?:'text'|'decimal'|'currency'|'percent'|'date'|'dateTime'|'path'|'lines'
+  scale?:number
+  signed?:boolean
+  currency?:string
+  timeZone?:'local'|'UTC'
+  unit?:string
+  detail?:boolean
+}
+export interface PageControl {
+  type:'stack'|'row'|'group'|'text'|'icon'|'image'|'markdown'|'list'|'table'|'stat'|'form'|'input'|
+       'toggle'|'picker'|'chart'|'calendar'|'code'|'diff'|'button'|'navigation'|'sheet'|'binding'|'result'
+  id?:string
+  title?:string
+  text?:string
+  source?:string
+  fields?:string[]
+  children?:PageControl[]
+  action?:string
+  options?:string[]
+  asset?:string
+  target?:string
+  visibleWhen?:string
+  accessibility?:string
+  columns?:Record<string,PageColumn>
+  createAction?:string
+  itemsKey?:string
+  highlight?:string
+  documents?:boolean
+}
+export interface PageOperation {id:string,operation:string,input?:Input,name?:string}
+export interface NativePage {
+  title:string
+  layout:PageControl[]
+  presentationVersion?:2
+  translations?:Record<string,string>
+  dataSources?:PageOperation[]
+  actions?:PageOperation[]
+  configuration?:Shape
+  state?:Input
+  navigation?:JSONValue
+  emptyState?:string
+  errorState?:string
+  accessibility?:string
+  size?:string
+  refresh?:number
+  target?:string
+}
