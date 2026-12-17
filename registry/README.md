@@ -1,0 +1,39 @@
+# Official catalog operations
+
+The [signed protocol](../specifications/registry/v1/README.md) is independent of the component manifest version. Read the [registration rules](entries/README.md). The previous index-v1.json remains frozen for older clients. The current recommendation is published at https://registry.aides.dev/v1/index.json when the registry is enabled. Only the last successfully verified publication is authoritative.
+
+## Validate and prepare
+
+Use Node.js 24.12 or newer from the repository root. No dependency installation is needed.
+
+~~~sh
+node --test cli/test/*.test.mts
+node registry/generate.mts
+node registry/generate.mts --scan
+node registry/generate.mts --verify downloaded-index.json
+~~~
+
+The first two commands work offline. Scanning reads public GitHub data and validates eligible package bytes in memory. The final command checks a downloaded envelope with the pinned public keys. Consumers also persist their highest revision and payload digest as described in the protocol. Never use a key from a download.
+
+1. Protect main against deletion and force pushes. Protect v* tags against modification and deletion. Verify the numeric GitHub organization and repository IDs before accepting a registration. Register the intended category and pin the reviewed shared workflow commit. Keep all eligible tags on a revision with an approved check workflow.
+2. Verify the manifest, run project tests and inspect the final canonical ZIP in an isolated host. Create an authorized vX.Y.Z tag at the successful main commit. Keep historical tags in place. An official tag runs validation with read-only permissions. It never writes to the registry or creates a GitHub Release.
+3. The central scanner finds the highest eligible stable version, confirms GitHub identity, protected branch membership, the latest successful push checks on that commit with the pinned workflow, file modes and Git blob hashes, and the tag again after packaging. It builds the ZIP from tracked component files using the reviewed central CLI. It never executes code from the source repositories. Verify that the Actions logs show the expected package version, commit, tool revision, CI run, size and digest.
+4. Run **Official registry** in preflight mode from the current protected main. The signer checks a fresh domain-separated challenge in memory. No package, signature, registry pointer or private material is published. A separate step scans public sources. Investigate mismatches before enabling publication.
+
+## Production boundary
+
+Limit the registry-production environment to main on this repository. Keep a protected recovery copy of the independent Ed25519 signing credential with the operator. Register the raw 32-byte Base64 public key in keys.json and trusted consumers after a recovery test. Store the PKCS8 DER Base64 private key only as the REGISTRY_ED25519_PRIVATE_KEY environment secret. Grant R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY object read and write access only on aides-registry. Set CLOUDFLARE_ACCOUNT_ID as an environment variable. Never share these secrets with component repositories, PR jobs, the website or application publishing.
+
+Bind registry.aides.dev to this bucket and disable its development URL. Use the public cache policies carried on the objects. To refresh only the exact changed URLs immediately, optionally supply a zone-scoped CACHE_PURGE_TOKEN secret and CLOUDFLARE_ZONE_ID variable. Otherwise the job waits for cache expiry. Optionally configure WEBSITE_DISPATCH_TOKEN for the website repository's registry-published notification. A periodic website reconciliation is still needed to recover missed notifications.
+
+After preflight and domain checks, set REGISTRY_ENABLED to true on the environment. Run **Official registry** in publish mode. A six-hour schedule and an optional registry-rescan repository dispatch trigger the same reconciliation. Dispatch inputs cannot choose a package, source, URL, key or version. If disabled, scheduled reconciliation leaves production alone. Explicit publish requests fail closed.
+
+## Validate and recover
+
+The publisher uses conditional writes. It compares existing object bytes, checks each ZIP on the public domain, publishes the immutable snapshot, verifies it publicly and only then advances the current index with the previously read ETag. It verifies the committed origin bytes and public response. Unchanged recommendations are renewed after seven days with a fourteen-day lifetime. Observe the run summary and investigate the three-day expiry warning immediately. A lost website notification needs only a website sync.
+
+For an interrupted publication, re-run the job from current main. Identical packages and valid matching snapshots are reused. A conflicting snapshot slot is skipped. An immutable package mismatch requires an investigation and a higher release. A source, CI or network failure stops publication and preserves the last pointer. For a stale CDN response, refresh only the affected object and confirm the public download again. Do not delete the old snapshots.
+
+Withdraw an affected version using withdrawnThrough, or suspend the source completely as described in [entries](entries/README.md). Publish a higher revision, refresh its pointer, verify the website removal, and block the affected object separately during an emergency. Do not restore an old pointer to reverse an error. Publish the corrected entries in a new revision. Existing user installations and local data stay intact.
+
+For key rotation, distribute both trusted keys through reviewed client and website updates, verify recovery of the new key, switch the signer and signingID, republish, and retire the prior key deliberately. If a key may have leaked, disable publication immediately, revoke access, and distribute replacement trust through an independently authenticated application update.

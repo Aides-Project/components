@@ -1,3 +1,5 @@
-# Recommended releases
+# Repository registrations
 
-Add one ID.json file per verified official component. Use the keys id, repositoryID, category, version and digest. Set repositoryID to the numeric GitHub repository ID and digest to the lower-case SHA-256 of the released ZIP. Only stable, immutable releases from Aides-Project/comp-ID are eligible. Run node registry/generate.mts, review the diff and commit the updated index with the entry. Keep this directory empty of entries until an actual release exists. Removing an entry leaves installations and local data untouched.
+Keep one ID.json per reviewed official package. Register only the component ID, category and verified numeric GitHub repositoryID. The publisher also enforces the path Aides-Project/comp-ID and organization number 368857922. Unlisted projects, including forks with the same ID, remain independent. Registration alone does not deliver a version.
+
+Set withdrawnThrough to the exact highest version that must stay unavailable. This also blocks older tags. To suspend an untrusted repository completely, set paused to true as well. Keep both the registration and the withdrawal record. Resume by verifying the same numeric source, shipping a higher version, then clearing only paused. Never lower withdrawnThrough or reassign an existing package to a replacement repository. Review the [operating procedure](../README.md).

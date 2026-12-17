@@ -1,0 +1,77 @@
+name: Official registry
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify the production signer or publish eligible packages
+        type: choice
+        default: preflight
+        required: true
+        options: [preflight, publish]
+  schedule:
+    - cron: '17 */6 * * *'
+  repository_dispatch:
+    types: [registry-rescan]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: registry-production
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.repository_id == '1497383246' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: |
+          node --test cli/test/*.test.mts
+          node registry/generate.mts
+  reconcile:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: registry-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Confirm signer with an in-memory random challenge
+        if: inputs.mode == 'preflight' || vars.REGISTRY_ENABLED == 'true'
+        env:
+          REGISTRY_ED25519_PRIVATE_KEY: ${{ secrets.REGISTRY_ED25519_PRIVATE_KEY }}
+        run: node registry/generate.mts --preflight
+      - name: Verify official sources without storage access
+        if: inputs.mode == 'preflight'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node registry/generate.mts --scan
+      - name: Check publication readiness
+        if: inputs.mode != 'preflight' && vars.REGISTRY_ENABLED != 'true'
+        run: |
+          echo "::notice::Publishing disabled until the registry bucket, domain and credentials are ready."
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then exit 1; fi
+      - name: Rebuild from reviewed Git data and publish only changed or expiring recommendations
+        if: inputs.mode != 'preflight' && vars.REGISTRY_ENABLED == 'true'
+        env:
+          REGISTRY_ENABLED: ${{ vars.REGISTRY_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY_ED25519_PRIVATE_KEY: ${{ secrets.REGISTRY_ED25519_PRIVATE_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CACHE_PURGE_TOKEN: ${{ secrets.CACHE_PURGE_TOKEN }}
+          WEBSITE_DISPATCH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: node registry/generate.mts --publish
