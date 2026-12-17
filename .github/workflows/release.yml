@@ -5,8 +5,10 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/check.yml
+  # Official packages are independently resolved from Git by the central workflow.
+  # A fork keeps its own GitHub Releases and receives no registry credentials.
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && github.repository_owner_id != '368857922'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10

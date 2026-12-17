@@ -21,10 +21,21 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: |
+      - name: Inspect and verify package from a clean checkout
+        run: |
+          node tools/cli/index.mts inspect project/component
           node tools/cli/index.mts validate project/component
+          node tools/cli/index.mts test project/component
+          if [[ -f project/test/fixtures/contracts.json ]]; then
+            node tools/cli/index.mts test project/component project/test/fixtures/contracts.json
+          fi
           node tools/cli/index.mts package project/component
           node tools/cli/index.mts verify dist/*.zip dist/*.sha256
           unzip -t dist/*.zip
+      - name: Match the stable tag to the verified manifest
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node tools/cli/index.mts verify dist/*.zip dist/*.sha256 | jq -er .version)
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
       - run: node --test
         working-directory: project
