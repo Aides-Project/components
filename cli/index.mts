@@ -6,6 +6,7 @@ import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
 import { checkCases } from './lib/cases.mts'
 import { validate } from './lib/validator.mts'
 import { init, add, preview } from './lib/project.mts'
+import { capabilities } from '../registry/package.mts'
 import { declarations } from '../sdk/typescript/generate.mts'
 
 const args = process.argv.slice(2)
@@ -31,10 +32,7 @@ function run() {
   if (command==='preview') return preview(path,pages,target,extra,fixture)
   if (command==='inspect') {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
-    const capabilities = connectors.flatMap(c=>(c.operations??[]).map((op:any)=>({
-      connector:c.id,operation:op.id,effects:op.effects,availability:op.availability,adapter:op.execution.adapter
-    })))
-    return {manifest,pages,capabilities}
+    return {manifest,pages,capabilities:capabilities(connectors)}
   }
   if (command==='validate') return {id,version,files:[...files.keys()]}
   if (command==='migrate') {
