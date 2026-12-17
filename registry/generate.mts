@@ -37,10 +37,26 @@ function next(revision: number, candidates: Candidate[], now: number): Payload {
   return payload
 }
 
+// Only the publisher may inspect an expired origin pointer as audit evidence.
+// Revalidate the entire signed document at the last instant of its validity.
+// New deliveries still require a fresh source scan and a new signed revision.
+function auditPointer(bytes: Buffer,keys: Record<string,string>,now: number) {
+  try {
+    return verify(bytes,keys,undefined,now)
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'Registry: expired') throw error
+    const envelope = JSON.parse(bytes.toString('utf8'))
+    const {expiresAt} = JSON.parse(Buffer.from(envelope.payload,'base64').toString('utf8'))
+    const at = Date.parse(expiresAt)-1
+    requireThat(at < now,'Invalid recovery time')
+    return verify(bytes,keys,undefined,at)
+  }
+}
+
 export async function publish(store: Store, signer: Signer, sources: Source[], resolve = resolveSource, clock = Date.now, assertCurrent = async () => {}) {
   for (let attempt=0; attempt<4; ++attempt) {
     const current = await store.get(pointer)
-    const prior = current && verify(current.bytes,signer.keys,undefined,clock())
+    const prior = current && auditPointer(current.bytes,signer.keys,clock())
     if (prior) {
       const backup = await store.get(snapshot(prior.payload.revision))
       requireThat(backup?.bytes.equals(current!.bytes),'Pointer does not match its snapshot')
@@ -54,7 +70,7 @@ export async function publish(store: Store, signer: Signer, sources: Source[], r
     let revision = (prior?.payload.revision ?? 0) + 1
     const proposed = next(revision,candidates,now)
     for (const {entry,zip} of candidates) await immutable(store,packagePath(entry),zip)
-    if (current && prior && prior.keyId === signer.keyId && Date.parse(prior.payload.issuedAt) + week > now
+    if (current && prior && prior.keyId === signer.keyId && Date.parse(prior.payload.expiresAt) > now + week
       && isDeepStrictEqual(prior.payload.entries,proposed.entries)) {
       await store.confirm(pointer,current.bytes,false)
       return {changed:false,revision:prior.payload.revision,digest:prior.digest,expiresAt:prior.payload.expiresAt}
@@ -71,7 +87,7 @@ export async function publish(store: Store, signer: Signer, sources: Source[], r
       }
       try {
         const v = verify(existing.bytes,signer.keys,undefined,now)
-        if (v.payload.revision === revision && v.keyId === signer.keyId && Date.parse(v.payload.issuedAt) + week > now
+        if (v.payload.revision === revision && v.keyId === signer.keyId && Date.parse(v.payload.expiresAt) > now + week
           && isDeepStrictEqual(v.payload.entries,proposed.entries)) {
           document = existing.bytes
           break

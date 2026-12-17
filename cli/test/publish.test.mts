@@ -120,3 +120,16 @@ test('R2 signs exact bucket, payload, cache policies and write conditions',()=>{
   assert.throws(()=>make(packagePath(entry),'"1234"'))
   assert.throws(()=>make('v1/../other'))
 })
+
+test('recovery after expiry preserves the origin revision and still requires a fresh source scan',async()=>{
+  const {run,objects,store} = memory()
+  await run()
+  const late = () => epoch+lifetime+1
+  const original = objects.get(pointer)!.bytes
+  assert.throws(()=>verify(original,signer.keys,undefined,late()),/expired/)
+  await assert.rejects(publish(store,signer,[source],async()=>{throw new Error('unavailable')},late),/unavailable/)
+  assert.deepEqual(objects.get(pointer)!.bytes,original)
+  assert.equal((await run(late)).revision,2)
+  assert.equal(verify(objects.get(pointer)!.bytes,signer.keys,undefined,late()).payload.revision,2)
+  assert.throws(()=>verify(original,signer.keys,undefined,late()),/expired/)
+})
