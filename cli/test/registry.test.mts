@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { folder, pack, sha256 } from '../lib/archive.mts'
-import { resolvePin } from '../../registry/generate.mts'
+import { resolvePin } from '../../registry/legacy.mts'
 
 test('Only immutable releases with verified repository, tag, manifest and digests enter the index',async()=>{
   const zip = pack(folder('examples/writing')), digest = sha256(zip)
