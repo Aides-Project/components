@@ -11,7 +11,9 @@ export function presentation(data:Obj, minimum:string, path:string, actions:Obj[
   const modern = 'presentationVersion' in data
   if (modern) {
     const [major,minor] = minimum.split('.').map(Number)
-    requireLayout(data.presentationVersion===2 && (major>0 || minor>=6 && !/^0\.6\.0-/.test(minimum)),path)
+    if (data.presentationVersion===3) {
+      requireLayout((major>0 || minor>=7 && !/^0\.7\.0-/.test(minimum)) && !('translations' in data),path)
+    } else requireLayout(data.presentationVersion===2 && (major>0 || minor>=6 && !/^0\.6\.0-/.test(minimum)),path)
   }
   if ('translations' in data) {
     object(data.translations,path)
@@ -25,7 +27,7 @@ export function presentation(data:Obj, minimum:string, path:string, actions:Obj[
     const at = path+'/layout'
     object(node,at)
     fields(node,'type id title text source fields children action options asset target visibleWhen accessibility'+
-      (modern?' columns createAction itemsKey documents highlight':''),'layout')
+      (data.presentationVersion===3?' arguments optionLabels':'')+(modern?' columns createAction itemsKey documents highlight':''),'layout')
     requireLayout(standard.includes(node.type) || modern && additional.includes(node.type),at)
     if (!modern) return
     for (const k of ['id','title','text','source','action','asset','target','visibleWhen','accessibility','itemsKey','highlight','createAction'])

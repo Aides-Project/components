@@ -31,6 +31,7 @@ jobs:
           package-manager-cache: false
       - name: Verify archive and compare tag
         run: |
+          node tools/cli/index.mts locales project/component --json
           node tools/cli/index.mts package project/component
           version=$(node tools/cli/index.mts verify dist/*.zip dist/*.sha256 | jq -er .version)
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]

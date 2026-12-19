@@ -1,0 +1,12 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://raw.githubusercontent.com/Aides-Project/components/main/schemas/v1/locale.json",
+  "title":"One component language",
+  "type":"object",
+  "propertyNames":{"maxLength":128,"pattern":"^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"},
+  "$defs":{"text":{"type":"string","maxLength":8192,"pattern":"\\S"}},
+  "additionalProperties":{"oneOf":[
+    {"$ref":"#/$defs/text"},
+    {"type":"object","required":["other"],"propertyNames":{"enum":["zero","one","two","few","many","other"]},"additionalProperties":{"$ref":"#/$defs/text"}}
+  ]}
+}

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { fail, folder } from './archive.mts'
+import { json as parseJSON } from './fields.mts'
 import { idPattern, prefix, validate, type kinds } from './validator.mts'
 
 function json(value:unknown) {
@@ -34,7 +35,10 @@ function sample(kind:string,id:string) {
   switch (kind) {
     case 'skill': return Buffer.from('---\nname: '+id+'\ndescription: Summarize a supplied text.\n---\n\nAsk for missing text. Produce a concise summary in the original language.\n')
     case 'view':
-    case 'widget': return json({title:id,layout:[{type:'text',text:'Hello'}]})
+    case 'widget': {
+      const base='@l10n:'+kind+'.'+id+'.'
+      return json({presentationVersion:3,title:base+'title',layout:[{type:'text',text:base+'welcome'}]})
+    }
     case 'connector': return json({
       resources:[{id:'documents',type:'documents'}],
       operations:[{id:'list',name:'List imported files',input:{type:'object',properties:{}},output:{type:'object'},effects:['read'],availability:['view'],execution:{adapter:'storage',action:'documents'}}]
@@ -53,12 +57,32 @@ export function add(path:string,kind:string,id:string) {
   const old = files.get('component.json')!
   const m = manifest[group] ??= []
   m.push({id,name:id,entry:name})
+  const english='locales/en.json', source=files.get(english)
+  const ui=kind==='view'||kind==='widget'
+  if (ui) {
+    const [major,minor]=manifest.minAidesVersion.split('.').map(Number)
+    if(major===0 && (minor<7 || /^0\.7\.0-/.test(manifest.minAidesVersion))) manifest.minAidesVersion='0.7.0'
+    const dictionary=source?parseJSON(files,english,english):{}
+    const base=kind+'.'+id+'.'
+    dictionary[base+'title'] ??= id
+    dictionary[base+'welcome'] ??= 'Hello'
+    files.set(english,json(dictionary))
+  }
   files.set(name,data)
   files.set('component.json',json(manifest))
   validate(files)
   const dest = join(path,name), index = join(path,'component.json')
   const temp = join(path,'.add-'+randomUUID())
   mkdirSync(dirname(dest),{recursive:true})
+  if(ui) {
+    const file=join(path,english)
+    mkdirSync(dirname(file),{recursive:true})
+    if(source && !readFileSync(file).equals(source)) fail('conflict',file,'English messages changed.')
+    if(source) {
+      writeFileSync(temp,files.get(english)!,{flag:'wx'})
+      renameSync(temp,file)
+    } else writeFileSync(file,files.get(english)!,{flag:'wx'})
+  }
   writeFileSync(dest,data,{flag:'wx'})
   if (!readFileSync(index).equals(old)) fail('conflict',index,'The manifest changed. Reconcile the new entry before retrying.')
   writeFileSync(temp,files.get('component.json')!,{flag:'wx'})
@@ -66,14 +90,15 @@ export function add(path:string,kind:string,id:string) {
   return {kind,id,entry:name}
 }
 
-export function preview(path:string,pages:string[],page?:string,state='normal',fixture?:string) {
+export function preview(path:string,pages:string[],page?:string,state='normal',fixture?:string,language?:string) {
   const host = process.env.AIDES_DESKTOP
   if (!host || !isAbsolute(host) || !lstatSync(host).isFile()) fail('host','AIDES_DESKTOP','Set AIDES_DESKTOP to the absolute path of an isolated AidesDesktop executable.')
   const target = page??pages[0]
   if (!pages.includes(target)) fail('page','entry','Select a declared view or widget entry.')
   if (!['normal','empty','error','denied'].includes(state)) fail('state','state','Choose normal, empty, error or denied.')
   const args = ['--component-preview',resolve(path,target),'--state',state]
-  if (fixture) args.push('--fixture',resolve(fixture))
+  if (language) args.push('--component-language',Intl.getCanonicalLocales(language)[0])
+  if (fixture && fixture!=='-') args.push('--fixture',resolve(fixture))
   const result = spawnSync(host,args,{stdio:'ignore'})
   if (result.status!==0) fail('preview',target,'Aides could not open the requested preview.')
   return {page:target,state}

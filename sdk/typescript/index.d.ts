@@ -101,6 +101,9 @@ export interface PageColumn {
   unitOne?:string
   detail?:boolean
 }
+export type MessageReference = `@l10n:${string}`
+export type Cardinal = 'zero'|'one'|'two'|'few'|'many'|'other'
+export type ComponentDictionary = Record<string,string | ({other:string} & Partial<Record<Cardinal,string>>)>
 export interface PageControl {
   type:'stack'|'row'|'group'|'text'|'icon'|'image'|'markdown'|'list'|'table'|'stat'|'form'|'input'|
        'toggle'|'picker'|'chart'|'calendar'|'code'|'diff'|'button'|'navigation'|'sheet'|'binding'|'result'
@@ -112,6 +115,8 @@ export interface PageControl {
   children?:PageControl[]
   action?:string
   options?:string[]
+  optionLabels?:string[]
+  arguments?:Record<string,`$state.${string}`|`$row.${string}`>
   asset?:string
   target?:string
   visibleWhen?:string
@@ -123,11 +128,14 @@ export interface PageControl {
   documents?:boolean
 }
 export interface PageOperation {id:string,operation:string,input?:Input,name?:string}
-export interface NativePage {
+export type NativePage = PageBody & (
+  | {presentationVersion?:never,translations?:never}
+  | {presentationVersion:2,translations?:Record<string,string>}
+  | {presentationVersion:3,translations?:never}
+)
+export interface PageBody {
   title:string
   layout:PageControl[]
-  presentationVersion?:2
-  translations?:Record<string,string>
   dataSources?:PageOperation[]
   actions?:PageOperation[]
   configuration?:Shape

@@ -46,3 +46,68 @@ Keep schemaVersion 1. Opt each page in with `"presentationVersion": 2` and requi
 - On a control, `columns` maps a declared field to its label, optional format and detail visibility. Numeric decimal, currency and percent formats accept scale 0–8 and signed. Currency requires a known uppercase three-letter code. Percent displays a ratio. A unit is a localized suffix. Use unitOne alongside unit to name one item. Date is a calendar day. DateTime uses an ISO timestamp and requires UTC or local timeZone. Path and lines display plain selectable output. Raw values remain unchanged.
 - A sheet groups native input and review controls behind a toolbar action. List and table children edit one selected row. A changed target resets nested form inputs. An input with an action submits on Return. A calendar createAction uses host-generated row.id, row.date and row.title. Moves retain the observed record version. A binding control displays host-supplied context.
 - A result names the matching action and fields. An optional itemsKey selects the result array, and highlight names a state field used for text matching. Editing the form invalidates the result. The documents flag requests a host-controlled reference button for rows verified against the active connector's document ID and version. The user must choose each reference. Use storage action documents with explicit document and version inputs for a bounded preview. The host revalidates the selected copy and all chat permissions separately.
+
+### Native presentation 3
+
+The manifest stays at schemaVersion 1. Set minAidesVersion to at least 0.7.0 and
+presentationVersion to 3 on each localized View or Widget. Negotiation uses the
+exact page version on load, operation and approval. Legacy 1 and 2 pages retain
+their existing wire format. Use a new release when migrating signed content.
+
+English (`en`) is always the source, default and last fallback. Every package
+with a v3 page includes `locales/en.json` inside component/. A Skill with no
+UI needs no file. Each [dictionary](../../schemas/v1/locale.json) has one
+canonical BCP 47 file name. For example, `locales/zh-Hans.json` adds Simplified
+Chinese. A regional English file supplements en.json. Names and aliases are
+checked with Intl.getCanonicalLocales. A manifest cannot choose a default
+language. All package, path, byte, file count and nesting limits still apply.
+
+Use `@l10n:ledger.title` to reference the flat key `ledger.title`. Keys start
+with an ASCII letter and use ASCII letters, digits, hyphen or underscore in
+dot-separated segments, up to 128 characters. Values are nonempty UTF-8 text
+up to 8192 bytes per template. Preserve keys across English revisions. Use
+separate keys for distinct meanings. Legacy per-page translations are v2 only.
+Plain display strings are literals. References are valid in the following slots.
+
+- Page title, emptyState, errorState and accessibility, action and data source
+  names, and configuration property titles and descriptions.
+- Control title, accessibility and display text. Code, diff, icon identifiers,
+  assets and operation arguments retain their raw values. A picker may declare
+  optionLabels parallel to options. Only the label is translated.
+- Column label and unit. A referenced unit formats the whole quantity using
+  `{count}`. Use a plural rather than unitOne in v3.
+- An optional dictionary entry named `component.name` or `component.description`
+  provides metadata. Use `view.ledger.name`, `widget.balance.name` and the
+  same convention for skill and connector names and descriptions. An explicit
+  user alias wins. Keep the manifest's English fallback. The signed registry,
+  access decisions, host warnings and approval targets stay under host control.
+- Optional native UI labels use `ui.` followed by previous_week, next_week,
+  today, start_date, new_event, move_event, event_title, all_day_date, cancel,
+  create_event, filter, no_results, no_visible_entries or copy.
+
+A text control can bind 1–16 named arguments to a single row or state field.
+Names start with an ASCII letter and contain letters, digits or underscores.
+Every translation and each plural form must use the same names. Braces are
+reserved for complete named parameters. Substitution is single pass. Values
+are data. No component scripts run during validation or preview.
+
+~~~json
+{"type":"text","text":"@l10n:ledger.entries","arguments":{"count":"$state.total","owner":"$row.name"}}
+~~~
+
+~~~json
+{"ledger.entries":{"one":"{owner} has {count} entry","other":"{owner} has {count} entries"}}
+~~~
+
+Plural messages require count and other. The platform selects a CLDR cardinal
+form from zero, one, two, few, many or other. A missing category uses other.
+Dates, currency codes and numeric formatting follow the host's region.
+Per-key selection tries the requested language tag, compatible script and base
+language. The Follow Aides option also uses the remaining ordered system
+preferences when the app follows System. Preserve Chinese script distinctions.
+A missing translation falls back to English. The host never rewrites bindings
+or replays actions on a language change. Missing English messages, duplicate
+keys and tags, unsafe paths and parameter mismatches block installation.
+
+See [offline authoring](../../docs/development.md) and the shared
+[validation cases](../../conformance/localization.json).

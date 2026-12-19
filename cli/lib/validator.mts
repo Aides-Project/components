@@ -1,3 +1,4 @@
+import {localization} from './localization.mts'
 import {fail,type Files} from './archive.mts'
 import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, type Obj} from './fields.mts'
 import {connector, page} from './entries.mts'
@@ -76,7 +77,8 @@ export function validate(files:Files) {
       }
     }
   }
+  const locales = localization(files,m,pages,allow)
   for (const path of files.keys()) if (!allow.has(path) && !/^licenses\/[\w.-]+\.txt$/.test(path) && !/^assets\/[\w.-]+\.png$/.test(path))
     fail('undeclared',path,'Remove this file or declare it as an entry.')
-  return {manifest:m,connectors,pages}
+  return {manifest:m,connectors,pages,locales}
 }

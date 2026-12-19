@@ -11,11 +11,11 @@ import { declarations } from '../sdk/typescript/generate.mts'
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
-const [command,path='component',target,extra,fixture] = args.filter(x=>x!=='--json')
+const [command,path='component',target,extra,fixture,language] = args.filter(x=>x!=='--json')
 function run() {
   if (!command || command==='--help') return {usage:[
     'init <new-directory> <id>', 'add <directory> <kind> <id>', 'inspect [directory] [new-types.d.ts]',
-    'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture]',
+    'locales [directory]', 'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture|-] [language]',
     'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
   ]}
   if (command==='init') return init(path,target)
@@ -23,18 +23,19 @@ function run() {
   if (command==='verify') {
     const b = archive(path)
     if (target && sha256(b) !== readFileSync(target,'utf8').trim().split(/\s+/)[0]) fail('digest',path,'Verify the SHA-256 checksum.')
-    const {manifest} = validate(unzip(b))
-    return {id:manifest.id,version:manifest.version,sha256:sha256(b)}
+    const {manifest,locales} = validate(unzip(b))
+    return {id:manifest.id,version:manifest.version,sha256:sha256(b),locales}
   }
   const files = folder(path)
-  const {manifest,connectors,pages} = validate(files)
+  const {manifest,connectors,pages,locales} = validate(files)
   const {id,version} = manifest
-  if (command==='preview') return preview(path,pages,target,extra,fixture)
+  if (command==='locales') return {id,locales:locales??null}
+  if (command==='preview') return preview(path,pages,target,extra,fixture,language)
   if (command==='inspect') {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
-    return {manifest,pages,capabilities:capabilities(connectors)}
+    return {manifest,pages,locales,capabilities:capabilities(connectors)}
   }
-  if (command==='validate') return {id,version,files:[...files.keys()]}
+  if (command==='validate') return {id,version,locales,files:[...files.keys()]}
   if (command==='migrate') {
     if (target && target!=='1') fail('version','target','No published migration exists for that version.')
     return {schemaVersion:1,changes:[]}
@@ -54,7 +55,7 @@ function run() {
       }
     }
     const cases = command==='test'&&target?checkCases(target,connectors):undefined
-    return {id,version,filename,sha256:digest,cases}
+    return {id,version,filename,sha256:digest,cases,locales}
   }
   fail('command','command','Run aides-component --help for available commands.')
 }

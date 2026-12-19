@@ -10,6 +10,10 @@ node cli/index.mts verify dist/writing-1.0.0.zip dist/writing-1.0.0.zip.sha256
 node --test cli/test/*.test.mts
 ~~~
 
+For native presentation 3, keep English in `component/locales/en.json` and add
+one file per optional language. Run `node cli/index.mts locales component`
+to list coverage, untranslated keys and unused English messages.
+
 See the [v1 contract](specifications/v1/README.md), [schema](schemas/v1/component.json)
 and [runtime types](sdk/typescript/index.d.ts). Append --json for machine-readable output.
 

@@ -44,3 +44,26 @@ Commands return exit status 0 on success or 1 on error. Add --json to emit a sin
 2. Review the package's minimum host version, license notices, new capabilities, data retention, changelog and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
 3. Once authorized, use a protected vX.Y.Z tag matching the manifest. For an independent GitHub release, the publishing job starts fresh and builds without project test code running with publish credentials. It creates a draft, uploads the ZIP and checksum, downloads and compares both files, then publishes. Inspect interrupted drafts manually. Never overwrite published assets.
 4. Inside Aides-Project, tag checks use read-only access. The [central publisher](../registry/README.md) verifies registered origins and tags on protected main and delivers canonical packages through a [signed catalog](../specifications/registry/v1/README.md). Keep signing and bucket credentials out of component repositories. Forks and independent repositories retain their own GitHub releases or local ZIPs and need no registration.
+
+## Add a language offline
+
+Run these commands on a new component. The scaffold keeps existing messages
+when adding a second page. Use an English display name and review each source
+string. A validator can check completeness and argument names. A bilingual
+reviewer should verify meaning and readability.
+
+~~~sh
+node cli/index.mts init demo-localized example
+node cli/index.mts add demo-localized view overview
+node cli/index.mts add demo-localized widget summary
+node cli/index.mts locales demo-localized --json
+node cli/index.mts preview demo-localized views/overview.json normal - en
+node cli/index.mts preview demo-localized widgets/summary.json empty - fr-CA
+~~~
+
+Set AIDES_DESKTOP as described above. Replace the dash with a fixture path
+when needed. Add a partial locales/fr.json file, then run locales again to
+see missing keys, unused English keys and translated counts. The same report
+is returned by validate, test, package and verify. Use normal, empty, error
+and denied previews before release. Verify old clients reject v3 pages and
+that input values stay unchanged when switching language in General.

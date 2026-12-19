@@ -1,0 +1,128 @@
+import {fail,type Files} from './archive.mts'
+import {json,object,str,type Obj} from './fields.mts'
+
+const marker='@l10n:'
+const keyPattern=/^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/
+const parameter=/\{([A-Za-z][A-Za-z0-9_]*)\}/g
+function requireText(ok:unknown,where:string,message:string):asserts ok {
+  if (!ok) fail('localization',where,message)
+}
+function key(value:string,at:string) {
+  requireText(value.length<=128 && keyPattern.test(value),at,'Use a stable ASCII message key.')
+}
+function signature(names:string[]) { return [...new Set(names)].sort().join(',') }
+function parameters(value:unknown,at:string) {
+  function template(s:unknown) {
+    str(s,at)
+    requireText(Buffer.byteLength(s)<=8192 && !/[{}\0]/.test(s.replace(parameter,'')),at,'Use {name} parameters and bounded nonempty text.')
+    return signature([...s.matchAll(parameter)].map(m=>m[1]))
+  }
+  if(typeof value==='string') return template(value)
+  object(value,at)
+  const other=template(value.other)
+  requireText(other.split(',').includes('count'),at,'Plural forms require {count}.')
+  for(const [form,text] of Object.entries(value))
+    requireText(['zero','one','two','few','many','other'].includes(form) && template(text)===other,at,'Use matching cardinal plural parameters.')
+  return other
+}
+
+// Only presentation slots opt in. A token in an operation, ID, path or option value is invalid.
+function collect(page:Obj,path:string,uses:Map<string,string>) {
+  function walk(value:any,at:string,role='',args='') {
+    if(typeof value==='string' && value.startsWith(marker)) {
+      const id=value.slice(marker.length)
+      requireText(role==='message',at,'Message references are only allowed in display fields.')
+      key(id,at)
+      requireText(!uses.has(id)||uses.get(id)===args,at,'Incompatible uses of '+id)
+      uses.set(id,args)
+    } else if(Array.isArray(value)) {
+      value.forEach((v,i)=>walk(v,at+'/'+i,role))
+    } else if(value && typeof value==='object') {
+      let params=''
+      if(role==='control') {
+        if('optionLabels'in value) requireText(value.type==='picker' && Array.isArray(value.options) &&
+          Array.isArray(value.optionLabels) && value.options.length===value.optionLabels.length &&
+          value.optionLabels.every((s:any)=>typeof s==='string'&&s.trim()),at,'Supply one label per picker value.')
+        if('arguments'in value) {
+          object(value.arguments,at)
+          const names=Object.keys(value.arguments)
+          requireText(value.type==='text' && !value.fields && typeof value.text==='string' && value.text.startsWith(marker)
+            && names.length>0 && names.length<=16 && names.every(n=>/^[A-Za-z][A-Za-z0-9_]*$/.test(n) &&
+              typeof value.arguments[n]==='string' && /^\$(state|row)\.[A-Za-z0-9_-]+$/.test(value.arguments[n])),
+            at,'Bind named text arguments to $state.field or $row.field.')
+          params=signature(names)
+        }
+      }
+      for(const [k,v] of Object.entries(value)) {
+        let next='',args=''
+        if(role==='page') {
+          if(['title','emptyState','errorState','accessibility'].includes(k)) next='message'
+          if(k==='layout') next='control'
+          if(['actions','dataSources'].includes(k)) next='operation'
+          if(k==='configuration') next='schema'
+        } else if(role==='operation' && k==='name') next='message'
+        else if(role==='schema') {
+          if(['title','description'].includes(k)) next='message'
+          if(k==='properties') next='properties'
+          if(k==='items') next='schema'
+        } else if(role==='properties') next='schema'
+        else if(role==='control') {
+          if(['title','accessibility'].includes(k)) next='message'
+          if(k==='text' && !['code','diff','icon','image'].includes(value.type)) {next='message';args=params}
+          if(k==='optionLabels') next='labels'
+          if(k==='children') next='control'
+          if(k==='columns') next='columns'
+        } else if(role==='columns') next='column'
+        else if(role==='column') {
+          if(k==='label') next='message'
+          if(k==='unit') {next='message';args='count'}
+          requireText(k!=='unitOne',at,'Use a plural template in unit.')
+        }
+        if(next==='labels') (v as string[]).forEach((s,i)=>walk(s,at+'/'+k+'/'+i,'message'))
+        else {
+          if(next==='message') str(v,at+'/'+k)
+          walk(v,at+'/'+k,next,args)
+        }
+      }
+    }
+  }
+  walk(page,path,'page')
+}
+
+export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<string>) {
+  const uses=new Map<string,string>(), locales=new Map<string,Obj>()
+  const modern=pages.map(path=>({path,page:json(files,path,path)})).filter(({page})=>page.presentationVersion===3)
+  for(const {page,path} of modern) collect(page,path,uses)
+  for(const path of files.keys()) if(path.startsWith('locales/')) {
+    const raw=path.match(/^locales\/([A-Za-z0-9-]+)\.json$/)?.[1]
+    let tag:string|undefined
+    if(raw) try { tag=Intl.getCanonicalLocales(raw)[0] } catch {}
+    requireText(tag && tag.length<=220 && raw===tag && !locales.has(tag),path,'Supply one canonical BCP 47 file per language.')
+    locales.set(tag,json(files,path,path))
+    allow.add(path)
+  }
+  if(!modern.length) {
+    requireText(!locales.size,'locales','Declare a presentationVersion 3 view or widget.')
+    return
+  }
+  const en=locales.get('en')
+  requireText(en,'locales/en.json','Every v3 UI needs the English source dictionary.')
+  const optional=['component.name','component.description','ui.previous_week','ui.next_week','ui.today','ui.start_date','ui.new_event','ui.move_event','ui.event_title','ui.all_day_date','ui.cancel','ui.create_event','ui.filter','ui.no_results','ui.no_visible_entries','ui.copy']
+  for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
+    for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
+  for(const k of optional) if(Object.hasOwn(en,k)) {
+    requireText(!uses.has(k)||uses.get(k)==='',k,'Native labels cannot take arguments.')
+    uses.set(k,'')
+  }
+  const keys=Object.keys(en).sort(), expected=new Map<string,string>()
+  for(const [k,args] of uses) requireText(Object.hasOwn(en,k) && parameters(en[k],k)===args,k,'Missing English source or mismatched arguments.')
+  for(const k of keys) { key(k,k);expected.set(k,parameters(en[k],k)) }
+  const coverage=Object.create(null)
+  for(const [tag,dict] of locales) {
+    for(const [k,v] of Object.entries(dict))
+      requireText(expected.has(k) && parameters(v,tag+'/'+k)===expected.get(k),tag+'/'+k,'Unknown key or mismatched parameters.')
+    const missing=keys.filter(k=>!Object.hasOwn(dict,k))
+    coverage[tag]={translated:keys.length-missing.length,total:keys.length,missing}
+  }
+  return {keys,unused:keys.filter(k=>!uses.has(k)),coverage}
+}
