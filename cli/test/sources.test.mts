@@ -2,21 +2,21 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { folder, pack } from '../lib/archive.mts'
-import { reviewedChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
+import { resolveChannels, reviewedChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
 import { scan } from '../../registry/generate.mts'
 
 const files = folder('examples/observations')
 const source = {id:'observations',repositoryID:42,category:'demo'}
 const repository = 'Aides-Project/comp-observations'
-function fixture(format = 'sha256') {
-  const sha = 'a'.repeat(format === 'sha256' ? 64 : 40)
+function fixture(format = 'sha256', files = folder('examples/observations'), letter = 'a') {
+  const sha = letter.repeat(format === 'sha256' ? 64 : 40)
   const repo = {id:42,owner:{id:368857922,type:'Organization'},private:false,archived:false,fork:false,full_name:repository,default_branch:'main'}
   const branch = {protected:true,commit:{sha}}
   const tree = [...files].map(([path,b]) => ({
     path:'component/'+path,mode:'100644',type:'blob',size:b.length,
     sha:createHash(format).update('blob '+b.length+'\0').update(b).digest('hex')
   }))
-  const run = {head_sha:sha,head_branch:'main',event:'push',path:'.github/workflows/check.yml',conclusion:'success',
+  const run = {head_sha:sha,head_branch:'main',event:'push',path:'.github/workflows/check.yml',status:'completed',conclusion:'success',
     repository:{id:42},head_repository:{id:42},id:765,
     referenced_workflows:[{path:'Aides-Project/components/.github/workflows/check.yml@'+toolsCommit,sha:toolsCommit}]}
   const tags = [{name:'v1.0.0',commit:{sha:'b'.repeat(40)}},{name:'v1.0.1',commit:{sha}},{name:'v2.0.0-rc',commit:{sha}}]
@@ -62,8 +62,8 @@ test('identity, source tree, CI and tag are all required',async()=>{
   const faults: ((f:ReturnType<typeof fixture>)=>unknown)[] = [
     f=>f.branch.protected=false, f=>f.repo.owner.id=1, f=>f.repo.id=1, f=>f.repo.fork=true,
     f=>f.tree[0].sha='b'.repeat(64), f=>f.tree[0].mode='120000', f=>f.tree[0].path='component/../secret',
-    f=>f.run.conclusion='failure',f=>f.run.head_repository.id=9,f=>f.run.referenced_workflows[0].sha='c'.repeat(40),
-    f=>f.tags[1].name='v1.0.2'
+    f=>f.run.status='in_progress',f=>f.run.conclusion='failure',f=>f.run.head_repository.id=9,f=>f.run.referenced_workflows[0].sha='c'.repeat(40),
+    f=>f.tags[1].name='v1.0.2', f=>f.tags.splice(0), f=>f.tags.push(f.tags[1])
   ]
   for (const fault of faults) {
     const f = fixture()
@@ -127,4 +127,42 @@ test('mixed sources stay ordered, identify a failure and stop on rate limiting',
     return resolve(s)
   }),/test-5 .*429/)
   assert.equal(calls,5)
+})
+
+test('legacy renewal requalifies the exact signed tag, CI and bytes behind a newer release',async()=>{
+  const legacy = fixture()
+  const first = await resolveChannels(source,{},legacy.get,legacy.read)
+  assert.equal(first[1],first[2])
+  const old = first[1]!.entry
+  const upgraded = folder('examples/writing')
+  upgraded.set('component.json',Buffer.from(JSON.stringify({
+    ...JSON.parse(upgraded.get('component.json')!.toString()),id:source.id,version:'2.0.0',minAidesVersion:'0.8.0'
+  })))
+  const current = fixture('sha256',upgraded,'c')
+  current.tags[1].commit = {sha:old.commit}
+  current.tags.push({name:'v2.0.0',commit:current.branch.commit})
+  const get = (path:string)=>path.includes(old.commit) ? legacy.get(path) : current.get(path)
+  const read = (repo:string,commit:string,path:string)=>
+    (commit === old.commit ? legacy : current).read(repo,commit,path)
+  const fresh = await resolveChannels(source,{},get,read)
+  assert.equal(fresh[1],undefined)
+  assert.equal(fresh[2]?.entry.version,'2.0.0')
+  const previous = {1:old,2:fresh[2]!.entry}
+  const result = await resolveChannels(source,previous,get,read)
+  assert.deepEqual(result[1],first[1])
+  assert.deepEqual(result[2],fresh[2])
+  assert.deepEqual(await resolveChannels({...source,withdrawnThrough:'1.0.1'},previous,get,read),fresh)
+  await assert.rejects(resolveChannels({...source,paused:true,withdrawnThrough:'1.0.1'},previous,get,read),/withdrawn/)
+  await assert.rejects(resolveChannels(source,{...previous,1:{...old,repositoryID:43}},get,read),/replacement/)
+  await assert.rejects(resolveChannels(source,{...previous,1:{...old,digest:'f'.repeat(64)}},get,read),/immutable/)
+  legacy.run.conclusion='failure'
+  await assert.rejects(resolveChannels(source,previous,get,read),/approved/)
+  legacy.run.conclusion='success'
+  legacy.history.status='diverged'
+  await assert.rejects(resolveChannels(source,previous,get,read),/history/)
+  legacy.history.status='ahead'
+  await assert.rejects(resolveChannels(source,previous,get,async (...args)=>{
+    current.tags[1].commit.sha='d'.repeat(64)
+    return read(...args)
+  }),/moved/)
 })

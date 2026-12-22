@@ -3,9 +3,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { json } from '../cli/lib/fields.mts'
 import { pack, type Files } from '../cli/lib/archive.mts'
 import { describe } from './package.mts'
-import { idPattern, ownerID, versionPattern, limit, type Entry } from './verify.mts'
+import { idPattern, ownerID, versionPattern, limit, type Entry, type Channel } from './verify.mts'
 
 export type Source = {
   id: string, category: string, repositoryID: number,
@@ -37,14 +38,14 @@ export function compare(a: string, b: string) {
 export function registered(root = join(import.meta.dirname,'entries')): Source[] {
   const repos = new Set<number>()
   return readdirSync(root).sort().filter(file => file.endsWith('.json')).map(file => {
-    const source = JSON.parse(readFileSync(join(root,file),'utf8'))
+    const source = json(new Map([[file,readFileSync(join(root,file))]]),file,file) as Source
     const {id,category,repositoryID,withdrawnThrough,paused} = source
     requireThat(Object.keys(source).every(k => ['id','category','repositoryID','withdrawnThrough','paused'].includes(k))
       && typeof id === 'string' && idPattern.test(id) && file === id + '.json'
       && typeof category === 'string' && idPattern.test(category)
       && Number.isSafeInteger(repositoryID) && repositoryID > 0 && !repos.has(repositoryID)
       && (withdrawnThrough === undefined || stable(withdrawnThrough))
-      && (paused === undefined || typeof paused === 'boolean'), 'Invalid registration ' + file)
+      && (paused === undefined || typeof paused === 'boolean') && (!paused || !!withdrawnThrough), 'Invalid registration ' + file)
     repos.add(repositoryID)
     return source
   }).sort((a,b) => a.id < b.id ? -1 : 1)
@@ -110,48 +111,43 @@ async function readPackage(root: string, repository: string, commit: string, get
 
 async function stableTags(root: string, get: typeof github): Promise<Tag[]> {
   const tags: Tag[] = []
+  const seen = new Set<string>()
   for (let page = 1; page <= 20; ++page) {
     const batch = await get(root + '/tags?per_page=100&page=' + page)
     requireThat(Array.isArray(batch),'Unavailable tag list')
-    for (const tag of batch) if (tag.name.startsWith('v') && stable(tag.name.slice(1))) tags.push(tag)
+    for (const tag of batch) if (tag.name.startsWith('v') && stable(tag.name.slice(1))) {
+      requireThat(!seen.has(tag.name),'Duplicate tag in source listing')
+      seen.add(tag.name)
+      tags.push({name:tag.name,commit:{sha:tag.commit.sha}})
+    }
     if (batch.length < 100) return tags.sort((a,b) => compare(b.name.slice(1),a.name.slice(1)))
   }
   throw new Error('Incomplete tag list')
 }
 
-export async function resolveSource(source: Source, previous?: Entry, get = github, read = readFile): Promise<Candidate|undefined> {
-  const {id,category,repositoryID,withdrawnThrough,paused} = source
+export type SourcesByChannel<T> = Partial<Record<Channel,T>>
+
+// A legacy recommendation must remain installable by a pre-0.8 client.
+// A new presentation or operation contract can require 0.8 even without host.
+export function legacyCompatible(entry: Entry) {
+  return compare(entry.minAidesVersion,'0.8.0') < 0 && entry.capabilities.every(c => c.adapter !== 'host')
+}
+
+async function buildTag(source: Source, tag: Tag, head: string, get: typeof github, read: typeof readFile): Promise<Candidate> {
+  const {id,category,repositoryID} = source
   const repository = 'Aides-Project/comp-' + id
   const root = '/repos/' + repository
-  if (previous) requireThat(previous.id === id && previous.repositoryID === repositoryID,'Repository replacement blocked')
-  if (paused) {
-    requireThat(withdrawnThrough && (!previous || compare(withdrawnThrough,previous.version) >= 0),'Record the withdrawn version before pausing')
-    return
-  }
-  const repo = await get(root)
-  requireThat(repo.id === repositoryID && repo.full_name === repository && repo.owner?.id === ownerID
-    && repo.owner.type === 'Organization' && repo.private === false && repo.fork === false && repo.archived === false
-    && repo.default_branch === 'main','Unverified source identity for ' + id)
-  const branch = await get(root + '/branches/main')
-  requireThat(branch.protected === true,'Unprotected main for ' + id)
-  const tags = await stableTags(root,get)
-  if (previous && (!withdrawnThrough || compare(previous.version,withdrawnThrough) > 0)) {
-    requireThat(tags.some(tag => tag.name === 'v' + previous.version && tag.commit.sha === previous.commit),'Previously published tag moved or disappeared')
-  }
-  const tag = tags[0]
-  if (!tag || (withdrawnThrough && compare(tag.name.slice(1),withdrawnThrough) <= 0)) return
   const version = tag.name.slice(1), commit = tag.commit.sha
   requireThat(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit),'Expected full Git commit ID')
-  if (branch.commit.sha !== commit) {
-    requireThat(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(branch.commit.sha),'Invalid branch head')
-    const history = await get(root + '/compare/' + commit + '...' + branch.commit.sha)
+  if (head !== commit) {
+    const history = await get(root + '/compare/' + commit + '...' + head)
     requireThat(history.merge_base_commit?.sha === commit && history.status === 'ahead','Release outside main history')
   }
   const response = await get(root + '/actions/workflows/check.yml/runs?event=push&branch=main&head_sha=' + commit + '&per_page=1')
   const run = response.workflow_runs?.[0]
   const workflow = run?.referenced_workflows?.[0]
   requireThat(run?.head_sha === commit && run.head_branch === 'main' && run.event === 'push'
-    && run.path === '.github/workflows/check.yml' && run.conclusion === 'success'
+    && run.path === '.github/workflows/check.yml' && run.status === 'completed' && run.conclusion === 'success'
     && run.repository?.id === repositoryID && run.head_repository?.id === repositoryID
     && Number.isSafeInteger(run.id) && run.id > 0 && run.referenced_workflows?.length === 1
     && reviewedChecks.includes(workflow?.sha) && workflow.path === checkPath + workflow.sha,
@@ -159,12 +155,67 @@ export async function resolveSource(source: Source, previous?: Entry, get = gith
   const zip = await readPackage(root,repository,commit,get,read)
   const entry = describe(zip,{commit,category,repositoryID})
   requireThat(entry.id === id && entry.version === version,'Package and release tag disagree')
-  if (previous) {
-    const order = compare(version,previous.version)
-    requireThat(order > 0 || (order === 0 && entry.commit === previous.commit && entry.digest === previous.digest),
-      'Version regression or immutable release changed')
-  }
-  const current = (await stableTags(root,get))[0]
-  requireThat(current?.name === tag.name && current.commit.sha === commit,'Tag moved during verification')
   return {entry,zip,runID:run.id,toolsCommit:workflow.sha}
+}
+
+function checkContinuity(candidate: Candidate, previous: Entry) {
+  const {entry} = candidate
+  const order = compare(entry.version,previous.version)
+  requireThat(order > 0 || (order === 0 && entry.commit === previous.commit && entry.digest === previous.digest),
+    'Version regression or immutable release changed')
+}
+
+export async function resolveChannels(source: Source, previous: SourcesByChannel<Entry> = {},
+  get = github, read = readFile): Promise<SourcesByChannel<Candidate>> {
+  const {id,repositoryID,withdrawnThrough,paused} = source
+  const repository = 'Aides-Project/comp-' + id
+  const root = '/repos/' + repository
+  const withdrawn = (version: string) => !!withdrawnThrough && compare(version,withdrawnThrough) <= 0
+  const history = Object.values(previous)
+  for (const old of history)
+    requireThat(old.id === id && old.repositoryID === repositoryID,'Repository replacement blocked')
+  if (paused) {
+    requireThat(withdrawnThrough && history.every(e=>withdrawn(e.version)),'Record the withdrawn version before pausing')
+    return {}
+  }
+  const repo = await get(root)
+  requireThat(repo.id === repositoryID && repo.full_name === repository && repo.owner?.id === ownerID
+    && repo.owner.type === 'Organization' && repo.private === false && repo.fork === false && repo.archived === false
+    && repo.default_branch === 'main','Unverified source identity for ' + id)
+  const branch = await get(root + '/branches/main')
+  requireThat(branch.protected === true,'Unprotected main for ' + id)
+  const head = branch.commit?.sha
+  requireThat(typeof head === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head),'Invalid branch head')
+  const tags = await stableTags(root,get)
+  const verifyHistory = (list: Tag[]) => {
+    for (const old of history) if (!withdrawn(old.version))
+      requireThat(list.some(t => t.name === 'v' + old.version && t.commit.sha === old.commit),'Previously published tag moved or disappeared')
+  }
+  verifyHistory(tags)
+  const tag = tags[0]
+  requireThat(tag || withdrawnThrough,'Registered source has no stable release')
+  if (!tag || withdrawn(tag.name.slice(1))) return {}
+  const latest = await buildTag(source,tag,head,get,read)
+  for (const old of history) checkContinuity(latest,old)
+  const result: SourcesByChannel<Candidate> = {2:latest}
+  if (legacyCompatible(latest.entry)) {
+    result[1] = latest
+  } else if (previous[1] && !withdrawn(previous[1].version)) {
+    // Only requalify a previously signed recommendation. Never guess at an
+    // older tag, trust a cached package, or skip a failed latest release.
+    const old = previous[1]
+    const retained = tags.find(t => t.name === 'v' + old.version)!
+    const candidate = await buildTag(source,retained,head,get,read)
+    checkContinuity(candidate,old)
+    requireThat(legacyCompatible(candidate.entry),'Incompatible legacy recommendation')
+    result[1] = candidate
+  }
+  const current = await stableTags(root,get)
+  requireThat(current[0]?.name === tag.name && current[0].commit.sha === tag.commit.sha,'Tag moved during verification')
+  verifyHistory(current)
+  return result
+}
+
+export async function resolveSource(source: Source, previous?: Entry, get = github, read = readFile): Promise<Candidate|undefined> {
+  return (await resolveChannels(source,previous ? {2:previous} : {},get,read))[2]
 }
