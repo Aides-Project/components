@@ -1,8 +1,11 @@
 import { createHmac, createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { Channel } from './verify.mts'
 import { bounded, requireThat } from './sources.mts'
 
-export const pointer = 'v1/index.json'
+export const pointer = (channel: Channel) => 'v' + channel + '/index.json'
+export const snapshot = (channel: Channel, revision: number) => 'v' + channel + '/snapshots/' + revision + '.json'
+const isPointer = (path: string) => path === pointer(1) || path === pointer(2)
 const bucket = 'aides-registry'
 export const origin = 'https://registry.aides.dev/'
 export type Stored = {bytes:Buffer, etag:string}
@@ -27,7 +30,7 @@ function objectType(path: string) {
 export function signedRequest(path: string, body: Buffer|undefined, etag: string|undefined,
   account: string, access: string, secret: string, now = new Date()) {
   requireThat(/^[0-9a-f]{32}$/.test(account) && access && secret, 'Missing R2 access')
-  requireThat(/^(v1\/(index|snapshots\/[1-9]\d*)\.json|packages\/[a-z][a-z0-9_-]*\/[0-9]+\.[0-9]+\.[0-9]+\/[a-z0-9_.-]+\.zip)$/.test(path),
+  requireThat(/^(v[12]\/(index|snapshots\/[1-9]\d*)\.json|packages\/[a-z][a-z0-9_-]*\/[0-9]+\.[0-9]+\.[0-9]+\/[a-z0-9_.-]+\.zip)$/.test(path),
     'Unexpected object key')
   const host = account + '.r2.cloudflarestorage.com', uri = '/' + bucket + '/' + path
   const date = now.toISOString().replace(/[:-]|\.\d{3}/g,''), day = date.slice(0,8)
@@ -36,9 +39,9 @@ export function signedRequest(path: string, body: Buffer|undefined, etag: string
   const headers: Record<string,string> = {'host':host,'x-amz-date':date,'x-amz-content-sha256':payload}
   if (body) {
     headers['content-type'] = objectType(path)
-    headers['cache-control'] = path === pointer ? 'public, max-age=60, must-revalidate' : 'public, max-age=31536000, immutable'
+    headers['cache-control'] = isPointer(path) ? 'public, max-age=60, must-revalidate' : 'public, max-age=31536000, immutable'
     if (etag !== undefined) {
-      requireThat(path === pointer && /^"[a-f0-9]+"$/.test(etag),'Invalid pointer condition')
+      requireThat(isPointer(path) && /^"[a-f0-9]+"$/.test(etag),'Invalid pointer condition')
       headers['if-match'] = etag
     } else headers['if-none-match'] = '*'
   }
@@ -97,7 +100,7 @@ export function r2(): Store {
         requireThat(response.status === 200 && response.headers.get('content-type')?.split(';')[0] === objectType(path),'Invalid public object response')
         const bytes = await bounded(response)
         if (bytes.equals(expected)) return
-        requireThat(path === pointer,'Public immutable object mismatch')
+        requireThat(isPointer(path),'Public immutable object mismatch')
       }
       throw new Error('Public read-back failed at ' + path)
     }

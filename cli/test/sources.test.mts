@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { folder, pack } from '../lib/archive.mts'
 import { resolveChannels, reviewedChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
-import { scan } from '../../registry/generate.mts'
+import { scan } from '../../registry/publish.mts'
 
 const files = folder('examples/observations')
 const source = {id:'observations',repositoryID:42,category:'demo'}
@@ -86,7 +86,7 @@ test('withdrawals exclude every affected version and never downgrade',async()=>{
   await assert.rejects(resolveSource({...source,paused:true},previous),/withdrawn/)
   tags.splice(1,1)
   await assert.rejects(resolveSource(source,previous,get,read),/moved/)
-  await assert.rejects(scan([], {entries:[previous]} as any),/withdrawal/)
+  await assert.rejects(scan([], {1:{entries:[previous]}} as any),/withdrawal/)
 })
 test('streamed and declared sizes are enforced before consuming official bytes',async()=>{
   await assert.rejects(bounded(new Response('xyz'),2),/Oversized/)
@@ -114,10 +114,10 @@ test('mixed sources stay ordered, identify a failure and stop on rate limiting',
   const candidate=(await resolveSource(source,undefined,get,read))!
   const resolve=async (s:typeof source)=>{
     calls++
-    return {...candidate,entry:{...candidate.entry,id:s.id},toolsCommit:reviewedChecks[s.repositoryID%2]}
+    return {2:{...candidate,entry:{...candidate.entry,id:s.id,repositoryID:s.repositoryID},toolsCommit:reviewedChecks[s.repositoryID%2]}}
   }
   for(const count of [6,10,100]){
-    const result=await scan(entries.slice(0,count),undefined,resolve)
+    const result=(await scan(entries.slice(0,count),undefined,resolve))[2]
     assert.deepEqual(result.map(c=>c.entry.id),entries.slice(0,count).map(s=>s.id))
     assert.equal(new Set(result.map(c=>c.toolsCommit)).size,2)
   }

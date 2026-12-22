@@ -3,13 +3,15 @@ import hosts from '../../conformance/host.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { signed, signingKey, signingID } from '../../registry/sign.mts'
-import { publish } from '../../registry/generate.mts'
+import { protectedJob } from '../../registry/generate.mts'
+import { publish, readHeads } from '../../registry/publish.mts'
 import { verify, packagePath, lifetime, validatePayload } from '../../registry/verify.mts'
 import { describe } from '../../registry/package.mts'
-import { pointer, signedRequest, type Store, type Stored } from '../../registry/r2.mts'
+import { pointer as index, signedRequest, type Store, type Stored } from '../../registry/r2.mts'
 import { folder, pack, sha256 } from '../lib/archive.mts'
-import { resolveSource, toolsCommit } from '../../registry/sources.mts'
+import { resolveChannels, toolsCommit } from '../../registry/sources.mts'
 
+const pointer = index(1)
 const epoch = Date.parse('2026-01-01T00:00:00Z')
 const now = () => epoch
 function key(id:string) {
@@ -23,7 +25,8 @@ const signer = key('test')
 const source = {id:'writing',repositoryID:123,category:'demo'}
 const zip = pack(folder('examples/writing'))
 const entry = describe(zip,{...source,commit:'0'.repeat(40)})
-const resolve = async () => ({entry,zip,runID:75,toolsCommit})
+const legacy = {entry,zip,runID:75,toolsCommit}
+const resolve = async () => ({1:legacy,2:legacy})
 const first = 'v1/snapshots/1.json'
 function memory() {
   const objects = new Map<string,Stored>()
@@ -32,7 +35,7 @@ function memory() {
     async get(path) {return objects.get(path)},
     async put(path,bytes,etag) {
       if (objects.get(path)?.etag !== etag) return false
-      if (etag) assert.equal(path,pointer)
+      if (etag) assert.ok(path===pointer || path===index(2))
       objects.set(path,{bytes,etag:sha256(bytes)})
       return true
     },
@@ -41,7 +44,7 @@ function memory() {
       confirmed.push(path)
     }
   }
-  const run = (clock=now) => publish(store,signer,[source],resolve,clock)
+  const run = async (clock=now) => (await publish(store,signer,[source],resolve,clock))[0]
   return {run,store,objects,confirmed}
 }
 
@@ -50,12 +53,12 @@ test('signed publication verifies package and snapshot before current, deduplica
   assert.equal((await run()).revision,1)
   const initial = objects.get(first)!.bytes
   assert.deepEqual(objects.get(pointer)?.bytes, initial)
-  assert.deepEqual(confirmed,[packagePath(entry),first,pointer])
+  assert.deepEqual(confirmed,[packagePath(entry),first,'v2/snapshots/1.json',pointer,index(2)])
   assert.equal((await run()).changed,false)
   assert.equal((await run(()=>epoch+lifetime/2)).revision,2)
   const withdrawn = [{...source,paused:true,withdrawnThrough:'1.0.0'}]
   const clock = () => epoch+lifetime/2
-  const remove = () => publish(store,signer,withdrawn,resolveSource,clock)
+  const remove = async () => (await publish(store,signer,withdrawn,resolveChannels,clock))[0]
   assert.equal((await remove()).revision,3)
   assert.equal((await remove()).changed,false)
   assert.deepEqual(verify(objects.get(pointer)!.bytes,signer.keys,undefined,clock()).payload.entries,[])
@@ -68,12 +71,13 @@ test('rotation verifies the previous signature with the retained key',async()=>{
   const fresh = key('future')
   await assert.rejects(publish(store,fresh,[source],resolve,now),/unknown key/)
   fresh.keys = {...fresh.keys,...signer.keys}
-  assert.equal((await publish(store,fresh,[source],resolve,now)).revision,2)
+  assert.equal((await publish(store,fresh,[source],resolve,now))[0].revision,2)
   assert.equal(verify(objects.get(pointer)!.bytes,fresh.keys,undefined,epoch).keyId,'future')
 })
 test('worker interruptions and a losing compare-and-set never overwrite immutable objects',async()=>{
   const {run,store,objects} = memory()
-  await assert.rejects(publish(store,signer,[source],resolve,now,async()=>{throw new Error('stale release')}),/stale/)
+  let checks = 0
+  await assert.rejects(publish(store,signer,[source],resolve,now,async()=>{if (++checks===2) throw new Error('stale release')}),/stale/)
   const original = objects.get(first)!.bytes
   assert.ok(!objects.has(pointer))
   const put = store.put
@@ -89,7 +93,7 @@ test('concurrent jobs make one change and stale notifications rescan',async()=>{
   const {run,objects} = memory()
   const results = await Promise.all([run(),run(),run()])
   assert.equal(results.filter(r=>r.changed).length,1)
-  assert.equal(objects.size,3)
+  assert.equal(objects.size,5)
 })
 test('immutable conflict, invalid upstream and failed public read preserve previous pointer',async()=>{
   const {run,store,objects} = memory()
@@ -146,14 +150,15 @@ test('Host operations survive signed test projection and stay out of the legacy 
   const entry=describe(zip,{...origin,commit:'1'.repeat(40)})
   assert.deepEqual(entry.capabilities,[{connector:'demo',operation:'run',adapter:'host',effects:['read','outbound'],
     availability:['view','agent','widget'],resources:[],connection:'account',destination:'https://example.org'}])
-  const candidate=async()=>({entry,zip,runID:75,toolsCommit})
+  const candidate=async()=>({1:{entry,zip,runID:75,toolsCommit}})
   const {store,objects}=memory()
-  await assert.rejects(publish(store,key(signingID),[origin],candidate,now),/require catalog v2/)
+  await assert.rejects(publish(store,key(signingID),[origin],candidate,now),/Incompatible v1/)
   assert.equal(objects.size,0)
-  await assert.rejects(publish(store,signer,[origin],candidate,now),/require catalog v2/)
-  const bytes=signed({schemaVersion:2,revision:1,entries:[entry],
-    issuedAt:'2026-01-01T00:00:00Z',expiresAt:'2026-01-15T00:00:00Z'},signer,epoch)
-  const {payload}=verify(bytes,signer.keys,undefined,epoch,2)
+  await assert.rejects(publish(store,signer,[origin],candidate,now),/Incompatible v1/)
+  await publish(store,signer,[origin],async()=>({2:{entry,zip,runID:75,toolsCommit}}),now)
+  const {payload}=verify(objects.get(index(2))!.bytes,signer.keys,undefined,epoch,2)
+  assert.deepEqual(verify(objects.get(pointer)!.bytes,signer.keys,undefined,epoch).payload.entries,[])
+  assert.throws(()=>signed({...payload,schemaVersion:1},signer,epoch),/require catalog v2/)
   assert.deepEqual(payload.entries,[entry])
   assert.equal(entry.minAidesVersion,'0.8.0')
   const check=(minAidesVersion:string)=>validatePayload({...payload,entries:[{...entry,minAidesVersion}]},epoch,2)
@@ -161,4 +166,96 @@ test('Host operations survive signed test projection and stay out of the legacy 
     assert.throws(()=>check(version),/require 0\.8\.0/)
   assert.throws(()=>check('0.8.0-beta.1'))
   for(const version of ['0.8.0','0.8.1','0.10.0','1.0.0']) assert.doesNotThrow(()=>check(version))
+})
+
+test('both R2 pointer keys alone support conditional replacement and short caching',()=>{
+  const make = (path:string,etag?:string) => signedRequest(path,zip,etag,'a'.repeat(32),'example','test',new Date(epoch))
+  for (const channel of [1,2] as const) {
+    const path = index(channel), archive = 'v'+channel+'/snapshots/42.json'
+    assert.equal(make(path).headers['if-none-match'],'*')
+    assert.equal(make(path,'"1234"').headers['if-match'],'"1234"')
+    assert.match(make(path).headers['cache-control'],/max-age=60,/)
+    assert.match(make(archive).headers['cache-control'],/immutable/)
+    assert.throws(()=>make(archive,'"1234"'))
+  }
+  for (const path of ['v3/index.json','v2/snapshots/0.json','v2/index.json?x','v2/../v1/index.json'])
+    assert.throws(()=>make(path))
+})
+
+test('credentialed commands require the official protected main identity',()=>{
+  const env = {GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Aides-Project/components',GITHUB_REPOSITORY_ID:'1497383246',
+    GITHUB_REPOSITORY_OWNER_ID:'368857922',GITHUB_REF:'refs/heads/main',GITHUB_REF_PROTECTED:'true',
+    GITHUB_SHA:'a'.repeat(40),GITHUB_EVENT_NAME:'workflow_dispatch'}
+  for (const name of Object.keys(env)) assert.throws(()=>protectedJob({...env,[name]:'invalid'}))
+  for (const name of ['schedule','repository_dispatch','workflow_dispatch'])
+    assert.doesNotThrow(()=>protectedJob({...env,GITHUB_EVENT_NAME:name}))
+})
+
+test('v2 opt-in, independent renewals and withdrawal never change immutable packages',async()=>{
+  const {store,objects} = memory()
+  const oldOnly = {v2:false,requireLegacy:false}
+  await assert.rejects(readHeads(store,signer.keys,epoch),/Missing production v1/)
+  const run = async (v2:boolean,time:number) => publish(store,signer,[source],resolve,()=>time,undefined,{v2,requireLegacy:true})
+  await publish(store,signer,[source],resolve,now,undefined,oldOnly)
+  assert.equal(objects.has(index(2)),false)
+  const week = lifetime/2
+  assert.deepEqual((await run(false,epoch+week)).map(e=>e.revision),[2])
+  assert.deepEqual((await run(true,epoch+week+10000)).map(e=>e.revision),[2,1])
+  assert.deepEqual((await run(true,epoch+2*week)).map(e=>e.revision),[3,1])
+  assert.deepEqual((await run(true,epoch+2*week+10000)).map(e=>e.revision),[3,2])
+  const withdrawn = {...source,paused:true,withdrawnThrough:'1.0.0'}
+  await publish(store,signer,[withdrawn],resolveChannels,()=>epoch+2*week+20000)
+  const heads = await readHeads(store,signer.keys,epoch+2*week+20000)
+  for (const head of Object.values(heads)) assert.deepEqual(head.prior.payload.entries,[])
+  assert.deepEqual(objects.get(packagePath(entry))?.bytes,zip)
+})
+
+test('swapped pointers, unmatched snapshots and unplanned removal block both writes',async()=>{
+  const {store,objects,run} = memory()
+  await run()
+  const initial = new Map(objects)
+  const v2 = index(2)
+  objects.set(v2,objects.get(pointer)!)
+  await assert.rejects(run(),/schema/)
+  objects.set(v2,initial.get(v2)!)
+  objects.set('v2/snapshots/1.json',initial.get(first)!)
+  await assert.rejects(run(),/snapshot/)
+  objects.set('v2/snapshots/1.json',initial.get(v2)!)
+  await assert.rejects(publish(store,signer,[source],async()=>({1:legacy}),now),/Unplanned removal/)
+  await assert.rejects(publish(store,signer,[source],async()=>({2:legacy}),now),/Unplanned removal/)
+  assert.deepEqual(objects,initial)
+})
+
+test('both snapshots precede either pointer and a partial commit reuses the prepared v2 bytes',async()=>{
+  const {run,store,objects} = memory()
+  const put = store.put
+  const second = 'v2/snapshots/1.json'
+  store.put = async (path,...args) => {
+    if (path===pointer) assert.ok(objects.has(second))
+    if (path===index(2)) throw new Error('service unavailable')
+    return put(path,...args)
+  }
+  await assert.rejects(run(),/service unavailable/)
+  const committed = objects.get(pointer)
+  const prepared = objects.get(second)
+  assert.ok(committed && prepared)
+  assert.equal(objects.has(index(2)),false)
+  store.put = put
+  const events = await publish(store,signer,[source],resolve,()=>epoch+60000)
+  assert.deepEqual(events.map(e=>e.changed),[false,true])
+  assert.deepEqual(objects.get(pointer),committed)
+  assert.deepEqual(objects.get(index(2)),prepared)
+  assert.equal(objects.size,5)
+})
+
+test('occupied v2 snapshot from the wrong channel is skipped and never replaced',async()=>{
+  const {run,objects} = memory()
+  await run()
+  const slot = 'v2/snapshots/2.json', original = objects.get(first)!
+  objects.set(slot,original)
+  const time = epoch+lifetime/2
+  await run(()=>time)
+  assert.deepEqual(objects.get(slot),original)
+  assert.equal(verify(objects.get(index(2))!.bytes,signer.keys,undefined,time,2).payload.revision,3)
+  assert.equal(verify(objects.get(pointer)!.bytes,signer.keys,undefined,time).payload.revision,2)
 })
