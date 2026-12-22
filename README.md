@@ -19,6 +19,6 @@ and [runtime types](sdk/typescript/index.d.ts). Append --json for machine-readab
 
 [Development and release guide](docs/development.md) · [Validation cases](conformance) · [Official catalog](registry/README.md) · [Contributing](CONTRIBUTING.md)
 
-The official catalog uses a [signed envelope](specifications/registry/v1/README.md) and canonical ZIPs built from verified Git tags. Anyone can develop, test and distribute an independent component without a registry entry.
+The official catalog uses a [signed envelope](specifications/registry/v2/README.md) and canonical ZIPs built from verified Git tags. Anyone can develop, test and distribute an independent component without a registry entry.
 
 Production installation uses the signed official catalog. For local testing, follow the [isolated debug walkthrough](docs/development.md#reproduce-an-isolated-installation).

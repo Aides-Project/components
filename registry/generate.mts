@@ -17,7 +17,7 @@ export function protectedJob(env: NodeJS.ProcessEnv) {
 
 // A preflight reads public signatures and audited snapshots without bucket
 // credentials. Only the initial v2 bootstrap may lack a public pointer.
-export async function publicHistory(request = fetch) {
+export async function publicHistory(request = fetch, trusted: Record<string,string> = keys, now = Date.now()) {
   return readHeads({async get(path) {
     const response = await request(origin+path,{redirect:'error',signal:AbortSignal.timeout(30_000)})
     if (response.status === 404 && path === pointer(2)) {
@@ -26,7 +26,20 @@ export async function publicHistory(request = fetch) {
     }
     requireThat(response.status === 200,'Missing public registry history at ' + path)
     return {bytes:await bounded(response),etag:''}
-  }},keys,Date.now())
+  }},trusted,now)
+}
+
+export async function assertPublisher(env: NodeJS.ProcessEnv, get = github) {
+  protectedJob(env)
+  const main = await get('/repos/Aides-Project/components/branches/main')
+  requireThat(main.protected === true && main.commit?.sha === env.GITHUB_SHA,'Publisher changed, run the latest main')
+}
+
+export function notification(events: Awaited<ReturnType<typeof publish>>) {
+  const event = events.find(item=>item.schemaVersion===2) ?? events.find(item=>item.schemaVersion===1)
+  if (!event?.changed) return
+  const {schemaVersion,revision} = event
+  return {event_type:'registry-published',client_payload:schemaVersion === 2 ? {schemaVersion,revision} : {revision}}
 }
 
 async function main() {
@@ -49,28 +62,28 @@ async function main() {
     console.log('Verified v1: ' + plans[1].length + ', v2: ' + plans[2].length + ' eligible packages')
     return
   }
-  requireThat(mode === '--preflight' || mode === '--publish','Unknown operation')
   const env = process.env
+  if (mode === '--assert-current') return assertPublisher(env)
+  requireThat(mode === '--preflight' || mode === '--publish','Unknown operation')
   protectedJob(env)
   const signer = signingKey(env.REGISTRY_ED25519_PRIVATE_KEY)
   console.log('Signer matches reviewed public key ' + signer.keyId)
   if (mode === '--preflight') return
   const assertCurrent = async () => {
     requireThat(env.REGISTRY_ENABLED === 'true','Publication disabled')
-    const main = await github('/repos/Aides-Project/components/branches/main')
-    requireThat(main.protected === true && main.commit?.sha === env.GITHUB_SHA,'Publisher changed, run the latest main')
+    await assertPublisher(env)
   }
   await assertCurrent()
   const events = await publish(r2(),signer,sources,resolveChannels,Date.now,assertCurrent,
     {v2:env.REGISTRY_V2_ENABLED === 'true',requireLegacy:true})
   console.log(JSON.stringify(events))
   const notify = env.WEBSITE_DISPATCH_TOKEN
-  const event = events.find(item=>item.schemaVersion===2)
-  if (event?.changed && notify) {
+  const event = notification(events)
+  if (event && notify) {
     const result = await fetch('https://api.github.com/repos/Aides-Project/website/dispatches',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(15_000),
       headers:{Authorization:'Bearer '+notify,'Content-Type':'application/json'},
-      body:JSON.stringify({event_type:'registry-published',client_payload:{schemaVersion:2,revision:event.revision}})
+      body:JSON.stringify(event)
     })
     if (result.status !== 204) console.warn('::warning::Website notification failed, retry website sync')
   }

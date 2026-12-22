@@ -3,7 +3,7 @@ import hosts from '../../conformance/host.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { signed, signingKey, signingID } from '../../registry/sign.mts'
-import { protectedJob } from '../../registry/generate.mts'
+import { protectedJob, assertPublisher, notification, publicHistory } from '../../registry/generate.mts'
 import { publish, readHeads } from '../../registry/publish.mts'
 import { verify, packagePath, lifetime, validatePayload } from '../../registry/verify.mts'
 import { describe } from '../../registry/package.mts'
@@ -182,10 +182,14 @@ test('both R2 pointer keys alone support conditional replacement and short cachi
     assert.throws(()=>make(path))
 })
 
-test('credentialed commands require the official protected main identity',()=>{
+test('credentialed commands require the official protected main identity',async()=>{
   const env = {GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Aides-Project/components',GITHUB_REPOSITORY_ID:'1497383246',
     GITHUB_REPOSITORY_OWNER_ID:'368857922',GITHUB_REF:'refs/heads/main',GITHUB_REF_PROTECTED:'true',
     GITHUB_SHA:'a'.repeat(40),GITHUB_EVENT_NAME:'workflow_dispatch'}
+  const head = {protected:true,commit:{sha:env.GITHUB_SHA}}
+  await assertPublisher(env,async()=>head)
+  await assert.rejects(assertPublisher(env,async()=>({...head,protected:false})),/changed/)
+  await assert.rejects(assertPublisher(env,async()=>({...head,commit:{sha:'d'.repeat(40)}})),/changed/)
   for (const name of Object.keys(env)) assert.throws(()=>protectedJob({...env,[name]:'invalid'}))
   for (const name of ['schedule','repository_dispatch','workflow_dispatch'])
     assert.doesNotThrow(()=>protectedJob({...env,GITHUB_EVENT_NAME:name}))
@@ -258,4 +262,34 @@ test('occupied v2 snapshot from the wrong channel is skipped and never replaced'
   assert.deepEqual(objects.get(slot),original)
   assert.equal(verify(objects.get(index(2))!.bytes,signer.keys,undefined,time,2).payload.revision,3)
   assert.equal(verify(objects.get(pointer)!.bytes,signer.keys,undefined,time).payload.revision,2)
+})
+
+test('preflight uses public history only and only v2 may bootstrap',async()=>{
+  const {objects,run} = memory()
+  await run()
+  const publicRead: typeof fetch = async (url,options) => {
+    assert.deepEqual(Object.keys(options!).sort(),['redirect','signal'])
+    assert.equal(options!.redirect,'error')
+    const u = new URL(String(url))
+    assert.equal(u.origin,'https://registry.aides.dev')
+    const bytes = objects.get(u.pathname.slice(1))?.bytes
+    return bytes ? new Response(new Uint8Array(bytes)) : new Response('',{status:404})
+  }
+  const preflight = ()=>publicHistory(publicRead,signer.keys,epoch)
+  assert.deepEqual(Object.keys(await preflight()),['1','2'])
+  objects.delete('v2/snapshots/1.json')
+  await assert.rejects(preflight(),/Missing public/)
+  objects.delete(index(2))
+  assert.deepEqual(Object.keys(await preflight()),['1'])
+  objects.delete(pointer)
+  await assert.rejects(preflight(),/Missing public/)
+})
+
+test('website receives v2 revision only after v2 is enabled and changed',async()=>{
+  const {store} = memory()
+  const initial = await publish(store,signer,[source],resolve,now,undefined,{v2:false,requireLegacy:false})
+  assert.deepEqual(notification(initial)?.client_payload,{revision:1})
+  const events = await publish(store,signer,[source],resolve,now)
+  assert.deepEqual(notification(events)?.client_payload,{schemaVersion:2,revision:1})
+  assert.equal(notification(await publish(store,signer,[source],resolve,now)),undefined)
 })

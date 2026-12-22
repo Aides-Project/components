@@ -1,6 +1,23 @@
 # Official catalog operations
 
-The [signed protocol](../specifications/registry/v1/README.md) is independent of the component manifest version. Read the [registration rules](entries/README.md). The previous index-v1.json remains frozen for older clients. The current recommendation is published at https://registry.aides.dev/v1/index.json when the registry is enabled. Only the last successfully verified publication is authoritative.
+The signed [v1](../specifications/registry/v1/README.md) and
+[v2](../specifications/registry/v2/README.md) channels are independent of
+the component manifest version. Read the [registration rules](entries/README.md).
+Keep the earlier unsigned index-v1.json frozen byte for byte. Use only the
+last successfully verified publication for the selected channel.
+
+| Channel | Public pointer | Recommendation |
+| --- | --- | --- |
+| Legacy | https://registry.aides.dev/v1/index.json | Compatible packages below minAidesVersion 0.8.0, with no host adapter |
+| Current | https://registry.aides.dev/v2/index.json | Latest eligible release, including host v1 starting at 0.8.0 |
+
+When a new tag requires 0.8, rebuild the previously signed v1 recommendation
+from its exact Git tag. Recheck identity, protected main ancestry, successful
+CI, workflow pin, file modes, blob hashes, manifest and digest. No prior v1
+recommendation means no legacy entry. A missing tag or failed check stops
+the scan. Follow the withdrawal procedure to drop a version deliberately.
+Never substitute an arbitrary older tag. Keep the old reviewed workflow
+pins while any retained version uses them.
 
 ## Validate and prepare
 
@@ -10,10 +27,11 @@ Use Node.js 24.12 or newer from the repository root. No dependency installation 
 node --test cli/test/*.test.mts
 node registry/generate.mts
 node registry/generate.mts --scan
-node registry/generate.mts --verify downloaded-index.json
+node registry/generate.mts --verify downloaded-v1.json v1
+node registry/generate.mts --verify downloaded-v2.json v2
 ~~~
 
-The first two commands work offline. Scanning reads public GitHub data and validates eligible package bytes in memory. The final command checks a downloaded envelope with the pinned public keys. Consumers also persist their highest revision and payload digest as described in the protocol. Never use a key from a download.
+The first two commands work offline. Scanning reads the signed public pointers and matching snapshots, then verifies public GitHub sources and eligible package bytes in memory. A missing v1 pointer blocks publication. A missing v2 pointer is allowed for initial rollout. The final two commands each check a downloaded envelope with the pinned public keys. Consumers also persist their highest revision and payload digest as described in the protocol. Never use a key from a download.
 
 1. Protect main against deletion and force pushes. Protect v* tags against modification and deletion. Verify the numeric GitHub organization and repository IDs before accepting a registration. Register the intended category and pin the reviewed shared workflow commit. Keep all eligible tags on a revision with an approved check workflow.
 2. Verify the manifest, run project tests and inspect the final canonical ZIP in an isolated host. Create an authorized vX.Y.Z tag at the successful main commit. Keep historical tags in place. An official tag runs validation with read-only permissions. It never writes to the registry or creates a GitHub Release.
@@ -26,9 +44,39 @@ Limit the registry-production environment to main on this repository. Keep a pro
 
 Bind registry.aides.dev to this bucket and disable its development URL. Use the public cache policies carried on the objects. To refresh only the exact changed URLs immediately, optionally supply a zone-scoped CACHE_PURGE_TOKEN secret and CLOUDFLARE_ZONE_ID variable. Otherwise the job waits for cache expiry. Optionally configure WEBSITE_DISPATCH_TOKEN for the website repository's registry-published notification. A periodic website reconciliation is still needed to recover missed notifications.
 
-After preflight and domain checks, set REGISTRY_ENABLED to true on the environment. Run **Official registry** in publish mode. A six-hour schedule and an optional registry-rescan repository dispatch trigger the same reconciliation. Dispatch inputs cannot choose a package, source, URL, key or version. If disabled, scheduled reconciliation leaves production alone. Explicit publish requests fail closed.
+## Protected rollout
+
+1. Keep the existing REGISTRY_ENABLED=true in registry-production. Leave
+   REGISTRY_V2_ENABLED unset until authorized. Only v1 renews in this state.
+   Neither v2 snapshots, v2-only packages nor v2 notifications are published.
+2. Run **Official registry** on the current protected main with mode preflight.
+   Check the signer, every source and both projected lists. The signer step
+   has no storage access. The public scan has no signing or bucket credentials.
+   Compare retained tags and digests against the existing signed v1 pointer.
+   Confirm each newly registered source has an eligible stable tag. Review
+   client and website readiness for v2, including separate revision state.
+3. Once authorized, set REGISTRY_V2_ENABLED=true in the protected environment
+   and run publish on the same reviewed main. Leave both flags enabled for
+   renewals. Check each public pointer with the explicit verification command
+   above, compare its snapshot and each package digest, then verify website
+   sync. The website event carries the v2 revision when v2 changes. Before
+   opt-in it retains the original v1 notification format.
+4. For emergency suspension disable REGISTRY_ENABLED for both channels.
+   Disabling only REGISTRY_V2_ENABLED stops v2 writes including withdrawals
+   and renewal. It does not invalidate already delivered bytes. To remove a
+   recommendation, publish a reviewed withdrawal on each affected channel.
+
+A six-hour schedule and an optional registry-rescan repository dispatch trigger the same reconciliation. Dispatch inputs cannot choose a package, source, URL, key or version. If disabled, scheduled reconciliation leaves production alone. Explicit publish requests fail closed.
 
 ## Validate and recover
+
+The publisher verifies all enabled packages and stages both snapshots
+before committing either pointer. Each channel uses a separate revision,
+snapshot path, signature and ETag. A failure between commits can leave just
+one pointer advanced. Re-run on current main to rescan both actual heads,
+reuse matching immutable bytes and complete the pending channel. Check the
+public website separately if the job stopped during notification. Never
+delete pointers or snapshots, lower a revision or reset client watermarks.
 
 The publisher uses conditional writes. It compares existing object bytes, checks each ZIP on the public domain, publishes the immutable snapshot, verifies it publicly and only then advances the current index with the previously read ETag. It verifies the committed origin bytes and public response. Unchanged recommendations are renewed after seven days with a fourteen-day lifetime. Observe the run summary and investigate the three-day expiry warning immediately. A lost website notification needs only a website sync.
 

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Verify the production signer or publish eligible packages
+        description: Preflight both catalogs or publish enabled channels
         type: choice
         default: preflight
         required: true
@@ -20,7 +20,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    if: github.repository_id == '1497383246' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: >-
+      github.repository == 'Aides-Project/components' &&
+      github.repository_id == '1497383246' && github.repository_owner_id == '368857922' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name != 'workflow_dispatch' || inputs.mode == 'preflight' || inputs.mode == 'publish')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,7 +41,7 @@ jobs:
   reconcile:
     needs: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     environment: registry-production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -47,12 +51,17 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Verify protected publisher before accessing the signing secret
+        if: inputs.mode == 'preflight' || vars.REGISTRY_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node registry/generate.mts --assert-current
       - name: Confirm signer with an in-memory random challenge
         if: inputs.mode == 'preflight' || vars.REGISTRY_ENABLED == 'true'
         env:
           REGISTRY_ED25519_PRIVATE_KEY: ${{ secrets.REGISTRY_ED25519_PRIVATE_KEY }}
         run: node registry/generate.mts --preflight
-      - name: Verify official sources without storage access
+      - name: Verify both public histories and sources without signing or bucket credentials
         if: inputs.mode == 'preflight'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,10 +71,14 @@ jobs:
         run: |
           echo "::notice::Publishing disabled until the registry bucket, domain and credentials are ready."
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then exit 1; fi
-      - name: Rebuild from reviewed Git data and publish only changed or expiring recommendations
+      - name: Report legacy-only publication
+        if: inputs.mode != 'preflight' && vars.REGISTRY_ENABLED == 'true' && vars.REGISTRY_V2_ENABLED != 'true'
+        run: echo "::notice::Only v1 publication is enabled. Check v2 rollout and expiry."
+      - name: Rebuild from reviewed Git data and publish enabled channels
         if: inputs.mode != 'preflight' && vars.REGISTRY_ENABLED == 'true'
         env:
           REGISTRY_ENABLED: ${{ vars.REGISTRY_ENABLED }}
+          REGISTRY_V2_ENABLED: ${{ vars.REGISTRY_V2_ENABLED }}
           GH_TOKEN: ${{ github.token }}
           REGISTRY_ED25519_PRIVATE_KEY: ${{ secrets.REGISTRY_ED25519_PRIVATE_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
