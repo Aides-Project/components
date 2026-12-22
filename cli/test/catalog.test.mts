@@ -32,3 +32,27 @@ test('invalid bytes, oversized documents, duplicate operations and invalid types
     {version:'1.2.9007199254740992',filename:'observations-1.2.9007199254740992.zip'}
   ]) assert.throws(()=>validatePayload({...payload,entries:[{...entry,...change}]},now))
 })
+
+import channels from '../../conformance/registry/channels.json' with {type:'json'}
+test('the signed schema binds a catalog to one channel, even for identical legacy packages',()=>{
+  const time = Date.parse(channels.now)
+  for (const item of channels.cases) {
+    for (const schema of [1,2] as const) {
+      const load = () => verify(Buffer.from(item.document),channels.keys,undefined,time,schema)
+      if (item.valid && schema === item.schemaVersion) assert.equal(load().payload.schemaVersion,schema)
+      else assert.throws(load)
+    }
+  }
+  const [legacy,current,host] = channels.cases.map(c=>Buffer.from(c.document))
+  const first = verify(current,channels.keys,undefined,time,2)
+  const previous = {revision:1,digest:first.digest}
+  const watermark = {...previous,schemaVersion:2 as const}
+  assert.deepEqual(first.payload.entries,verify(legacy,channels.keys,undefined,time).payload.entries)
+  assert.throws(()=>verify(legacy,channels.keys,watermark,time),/watermark/)
+  for (const old of [previous,{...previous,schemaVersion:1 as const}])
+    assert.throws(()=>verify(host,channels.keys,old,time,2),/watermark/)
+  assert.equal(verify(host,channels.keys,watermark,time,2).payload.revision,2)
+  for (const revision of [1,2]) assert.throws(()=>verify(current,channels.keys,
+    {...watermark,revision,digest:'f'.repeat(64)},time,2),/rollback/)
+  assert.throws(()=>verify(host,channels.keys,undefined,time+15*86400000,2),/expired/)
+})

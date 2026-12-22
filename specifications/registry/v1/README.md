@@ -21,14 +21,9 @@ These declarations describe requests. Only the host can install, authorize, sele
 
 See the [Node verifier](../../../registry/verify.mts) and [synthetic cross-platform test vectors](../../../conformance/registry/vectors.json). Pin the verifier and trusted keys through a reviewed application or build update. During key rotation, ship both public keys first, switch the signer with a higher revision, then retire the old key after migration.
 
-### Development compatibility
+### Compatibility
 
-Development mirrors with independent test keys may exercise the host adapter
-and require minAidesVersion 0.8.0 or later. Keep the adapter and exact effects
-in the signed projection. An older reader rejects the entire catalog on an
-unknown adapter before checking individual minimum versions. Never substitute
-a legacy adapter or downplay the requested authority. The publisher blocks
-these entries for pinned production signing IDs before writing any object.
-Use a separately versioned catalog and coordinated client and website support
-before publishing packages that require this capability. The legacy v1
-production channel must remain readable by existing installations.
+Only schemaVersion 1 is valid at this URL. Unknown adapters, including host,
+invalidate the entire payload, even for an incompatible component. Continue
+using the original revision record and keyring. [Catalog v2](../v2/README.md)
+is the separate channel for newer clients.

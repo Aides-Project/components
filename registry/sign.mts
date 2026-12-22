@@ -22,11 +22,11 @@ export function signingKey(encoded: string | undefined, keyId = signingID, ring:
   return {keyId,privateKey,keys:ring}
 }
 export function signed(payload: Payload, signer: Signer, now: number) {
-  validatePayload(payload,now)
+  validatePayload(payload,now,payload.schemaVersion)
   const bytes = Buffer.from(JSON.stringify(payload))
   const document = Buffer.from(JSON.stringify({
     keyId:signer.keyId,payload:bytes.toString('base64'),signature:sign(null,bytes,signer.privateKey).toString('base64')
   }) + '\n')
-  verify(document,signer.keys,undefined,now)
+  verify(document,signer.keys,undefined,now,payload.schemaVersion)
   return document
 }

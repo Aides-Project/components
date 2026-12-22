@@ -12,10 +12,11 @@ export type Entry = {
   filename: string, digest: string, commit: string, size: number, license?: string,
   entries: {kind: string, id: string}[], capabilities: Capability[]
 }
+export type Channel = 1 | 2
 export type Payload = {
-  schemaVersion: 1, revision: number, issuedAt: string, expiresAt: string, entries: Entry[]
+  schemaVersion: Channel, revision: number, issuedAt: string, expiresAt: string, entries: Entry[]
 }
-export type Watermark = {revision: number, digest: string}
+export type Watermark = {schemaVersion?: Channel, revision: number, digest: string}
 export const limit = 5 * 1024 * 1024
 export const ownerID = 368857922
 export const lifetime = 14 * 86400_000
@@ -84,7 +85,7 @@ function parse(bytes: Uint8Array): unknown {
   }
   return parsed
 }
-function validateEntry(item: unknown): asserts item is Entry {
+function validateEntry(item: unknown, channel: Channel): asserts item is Entry {
   fields(item,'id name description category repository ownerID repositoryID version minAidesVersion filename digest commit size entries capabilities','license')
   string(item.id,idPattern)
   string(item.name)
@@ -120,6 +121,7 @@ function validateEntry(item: unknown): asserts item is Entry {
     operations.add(key)
     string(cap.adapter,/^(http|storage|files|javascript|cli|mcp|browser|host)$/)
     if (cap.adapter==='host') {
+      check(channel === 2,'host operations require catalog v2')
       const [major,minor] = (item.minAidesVersion as string).split('.').map(Number)
       check(major>0 || minor>=8,'host operations require 0.8.0')
     }
@@ -135,9 +137,9 @@ function validateEntry(item: unknown): asserts item is Entry {
     }
   }
 }
-export function validatePayload(value: unknown, now: number): asserts value is Payload {
+export function validatePayload(value: unknown, now: number, channel: Channel = 1): asserts value is Payload {
   fields(value,'schemaVersion revision issuedAt expiresAt entries')
-  check(value.schemaVersion === 1 && Array.isArray(value.entries),'invalid schema')
+  check((channel === 1 || channel === 2) && value.schemaVersion === channel && Array.isArray(value.entries),'invalid schema')
   integer(value.revision)
   const start = timestamp(value.issuedAt), end = timestamp(value.expiresAt)
   check(end > start && end - start <= lifetime,'invalid validity period')
@@ -146,14 +148,14 @@ export function validatePayload(value: unknown, now: number): asserts value is P
   let last = ''
   const repos = new Set<number>()
   for (const item of value.entries) {
-    validateEntry(item)
+    validateEntry(item,channel)
     check(item.id > last && !repos.has(item.repositoryID), 'duplicate or unsorted entry')
     last = item.id
     repos.add(item.repositoryID)
   }
 }
 
-export function verify(document: Uint8Array, keys: Record<string,string>, previous?: Watermark, now = Date.now()) {
+export function verify(document: Uint8Array, keys: Record<string,string>, previous?: Watermark, now = Date.now(), channel: Channel = 1) {
   const envelope = parse(document)
   fields(envelope,'keyId payload signature')
   const {keyId} = envelope
@@ -164,9 +166,10 @@ export function verify(document: Uint8Array, keys: Record<string,string>, previo
   const bytes = decode(envelope.payload)
   check(verifySignature(null,bytes,key,decode(envelope.signature,64)), 'signature failed')
   const payload = parse(bytes)
-  validatePayload(payload,now)
+  validatePayload(payload,now,channel)
   const digest = createHash('sha256').update(bytes).digest('hex')
   if (previous) {
+    check((previous.schemaVersion === undefined ? 1 : previous.schemaVersion) === channel,'wrong watermark channel')
     integer(previous.revision)
     string(previous.digest,hashPattern)
     check(payload.revision > previous.revision || (payload.revision === previous.revision && digest === previous.digest),'rollback or revision conflict')
@@ -175,6 +178,6 @@ export function verify(document: Uint8Array, keys: Record<string,string>, previo
 }
 
 export function packagePath(item: Entry) {
-  validateEntry(item)
+  validateEntry(item,2)
   return 'packages/' + item.id + '/' + item.version + '/' + item.filename
 }

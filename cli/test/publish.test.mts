@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import hosts from '../../conformance/host.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
-import { signingKey, signingID } from '../../registry/sign.mts'
+import { signed, signingKey, signingID } from '../../registry/sign.mts'
 import { publish } from '../../registry/generate.mts'
 import { verify, packagePath, lifetime, validatePayload } from '../../registry/verify.mts'
 import { describe } from '../../registry/package.mts'
@@ -148,13 +148,15 @@ test('Host operations survive signed test projection and stay out of the legacy 
     availability:['view','agent','widget'],resources:[],connection:'account',destination:'https://example.org'}])
   const candidate=async()=>({entry,zip,runID:75,toolsCommit})
   const {store,objects}=memory()
-  await assert.rejects(publish(store,key(signingID),[origin],candidate,now),/separately versioned/)
+  await assert.rejects(publish(store,key(signingID),[origin],candidate,now),/require catalog v2/)
   assert.equal(objects.size,0)
-  await publish(store,signer,[origin],candidate,now)
-  const {payload}=verify(objects.get(pointer)!.bytes,signer.keys,undefined,epoch)
+  await assert.rejects(publish(store,signer,[origin],candidate,now),/require catalog v2/)
+  const bytes=signed({schemaVersion:2,revision:1,entries:[entry],
+    issuedAt:'2026-01-01T00:00:00Z',expiresAt:'2026-01-15T00:00:00Z'},signer,epoch)
+  const {payload}=verify(bytes,signer.keys,undefined,epoch,2)
   assert.deepEqual(payload.entries,[entry])
   assert.equal(entry.minAidesVersion,'0.8.0')
-  const check=(minAidesVersion:string)=>validatePayload({...payload,entries:[{...entry,minAidesVersion}]},epoch)
+  const check=(minAidesVersion:string)=>validatePayload({...payload,entries:[{...entry,minAidesVersion}]},epoch,2)
   for(const version of ['0.7.999','0.7.4'])
     assert.throws(()=>check(version),/require 0\.8\.0/)
   assert.throws(()=>check('0.8.0-beta.1'))
