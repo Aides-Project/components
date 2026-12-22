@@ -17,7 +17,8 @@ export const toolsCommit = '85825e0a2c09f1f55bbec3be90db24d296250c60'
 // Remove a revision only after upgrading or withdrawing all affected sources.
 export const reviewedChecks = Object.freeze([
   toolsCommit,
-  'b58845d235b7188a2ed166bd270c2f92950e85e4'
+  'b58845d235b7188a2ed166bd270c2f92950e85e4',
+  'f03f5dccee3d99d7ae541014ed22cc97dadfaa89'
 ])
 const checkPath = 'Aides-Project/components/.github/workflows/check.yml@'
 
