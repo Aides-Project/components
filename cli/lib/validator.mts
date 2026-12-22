@@ -57,7 +57,7 @@ export function validate(files:Files) {
           for (const k of ['input','output','execution']) object(op[k],f+'/'+k)
           strings(op.effects,f+'/effects',['read','create','update','delete','execute','outbound'])
           strings(op.availability,f+'/availability',['agent','view','widget','automation','script'])
-          if (!['http','files','storage','javascript','cli','mcp','browser'].includes(op.execution.adapter))
+          if (!['http','files','storage','javascript','cli','mcp','browser','host'].includes(op.execution.adapter))
             fail('adapter',f+'/execution/adapter','Choose a supported execution adapter.')
           if (op.execution.adapter==='javascript') {
             const script = op.execution.script

@@ -83,3 +83,25 @@ Set AIDES_DEBUG_SERVER to the absolute executable path. The helper verifies the 
 ~~~
 
 Review the [caller matrix](../specifications/v1/README.md) and the field reported by validation. Unknown references need a same-installation dependency. A source needs a readable operation. A network read needs explicit scope and outbound permission. Use a mock service for writes, and separately review the real approval screen. Isolated preview and mock tests alone cannot verify a live grant.
+
+## Check a host operation offline
+
+Read the [0.9 caller and effect table](../specifications/v1/README.md#host-09-operations).
+Use the [shared fixtures](../conformance/host.json) to check a new adapter.
+The optional profile contains only a static id. The CLI reports each host
+capability, action, version and profile under hostOperations when inspecting
+the package. Inspect the corresponding capabilities row for callers, effects,
+declared destinations and requested resources. Run from the tools root.
+
+~~~sh
+node --test cli/test/eligibility.test.mts cli/test/host.test.mts
+node cli/index.mts inspect path/to/component
+node cli/index.mts test path/to/component path/to/test/fixtures/contracts.json
+~~~
+
+Type host descriptors with HostExecution. The SDK eligible helper checks the
+operation and caller independently of the manifest. The CLI resolves references,
+checks the minimum version and validates the canonical ZIP. Always repeat
+the request against the intended handler in an isolated host and test grant
+revocation. A successful mock cannot establish live access or authorize
+another device.

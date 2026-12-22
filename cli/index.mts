@@ -33,7 +33,9 @@ function run() {
   if (command==='preview') return preview(path,pages,target,extra,fixture,language)
   if (command==='inspect') {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
-    return {manifest,pages,locales,capabilities:capabilities(connectors)}
+    const hostOperations=connectors.flatMap(c=>(c.operations??[]).filter((op:any)=>op.execution.adapter==='host')
+      .map((op:any)=>({connector:c.id,operation:op.id,...op.execution})))
+    return {manifest,pages,locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations})}
   }
   if (command==='validate') return {id,version,locales,files:[...files.keys()]}
   if (command==='migrate') {

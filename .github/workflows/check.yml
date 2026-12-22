@@ -23,7 +23,7 @@ jobs:
           package-manager-cache: false
       - name: Inspect and verify package from a clean checkout
         run: |
-          node --test tools/cli/test/eligibility.test.mts
+          node --test tools/cli/test/eligibility.test.mts tools/cli/test/host.test.mts
           node tools/cli/index.mts inspect project/component
           node tools/cli/index.mts validate project/component
           node tools/cli/index.mts test project/component

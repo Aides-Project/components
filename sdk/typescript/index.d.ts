@@ -64,7 +64,19 @@ export interface Shape {
   minItems?:number
   maxItems?:number
 }
+export type HostExecution = {adapter:'host',version:1,profile?:{id:string}} & (
+  | {capability:'file',action:'list'|'read'|'preview'|'create'|'update'|'move'|'delete'}
+  | {capability:'format',action:'inspect'|'render'|'transform'}
+  | {capability:'account',action:'status'}
+  | {capability:'content',action:'render'}
+  | {capability:'sync',action:'refresh'}
+  | {capability:'service',action:'read'|'create'|'send'|'update'|'delete'}
+  | {capability:'system',action:'sample'|'ocr'}
+  | {capability:'command',action:'read'}
+  | {capability:'model',action:'generate'}
+)
 export type Execution =
+  | HostExecution
   | {adapter:'http',method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE',url:string,query?:string[],body?:string[],select?:string,resultKey?:string,ifMatch?:string,
      resourceFields?:string[],pagination?:string[],bind?:string[],fixed?:Record<string,string>,
      map?:Record<string,string>,errors?:Record<string,'denied'|'limit'|'conflict'|'failed'|'unavailable'>,refresh?:true,retries?:0|1|2}

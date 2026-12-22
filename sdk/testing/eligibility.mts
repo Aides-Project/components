@@ -1,7 +1,9 @@
+import {hostIssue} from './host.mts'
 type Obj = Record<string,any>
 // Structural eligibility only. The host still checks each live grant and target.
 export function eligible(op:Obj,caller:string):boolean {
   const e=op.execution
+  if(e?.adapter==='host') return !hostIssue(op) && op.availability.includes(caller)
   const read=op.effects.includes('read') && op.effects.every((s:string)=>['read','outbound'].includes(s))
   if(!op.availability.includes(caller)) return false
   switch(caller) {

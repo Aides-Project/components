@@ -1,3 +1,4 @@
+import {hostIssue} from '../../sdk/testing/host.mts'
 import {checkAccess,checkNotices} from './eligibility.mts'
 import {pageContract} from './page-contract.mts'
 import {presentation} from './presentation.mts'
@@ -7,6 +8,7 @@ import {object,entries,fields,str,strings} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
+  host:'version capability action profile',
   http:'method url query body select resultKey ifMatch resourceFields pagination bind fixed map errors refresh retries',
   javascript:'script reads proposes',
   cli:'program arguments',
@@ -59,6 +61,12 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
     if (['http','browser'].includes(e.adapter)||('url'in e&&e.adapter==='mcp')) {
       required(e,'url',at)
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
+    }
+    if (e.adapter==='host') {
+      if (!(major>0 || minor>=9 && !minimum.startsWith('0.9.0-')))
+        fail('version',at,'Require minAidesVersion 0.9.0 for host operations.')
+      const issue=hostIssue(op)
+      if (issue) fail('host',f+'/'+issue,'Check host capability version, action, scope, exact effects and allowed callers.')
     }
     checkAccess(c,op,f,modern)
     switch(e.adapter) {
