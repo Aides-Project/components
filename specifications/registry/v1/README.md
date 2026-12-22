@@ -24,7 +24,7 @@ See the [Node verifier](../../../registry/verify.mts) and [synthetic cross-platf
 ### Development compatibility
 
 Development mirrors with independent test keys may exercise the host adapter
-and require minAidesVersion 0.9.0 or later. Keep the adapter and exact effects
+and require minAidesVersion 0.8.0 or later. Keep the adapter and exact effects
 in the signed projection. An older reader rejects the entire catalog on an
 unknown adapter before checking individual minimum versions. Never substitute
 a legacy adapter or downplay the requested authority. The publisher blocks

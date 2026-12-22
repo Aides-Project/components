@@ -42,7 +42,7 @@
         "capabilities":{"type":"array","items":{"$ref":"#/$defs/capability"}}
       },
       "if":{"properties":{"capabilities":{"contains":{"properties":{"adapter":{"const":"host"}}}}}},
-      "then":{"properties":{"minAidesVersion":{"not":{"pattern":"^0\\.[0-8]\\."}}}}
+      "then":{"properties":{"minAidesVersion":{"not":{"pattern":"^0\\.[0-7]\\."}}}}
     },
     "capability":{
       "type":"object","additionalProperties":false,"required":["connector","operation","effects","availability","adapter","resources"],

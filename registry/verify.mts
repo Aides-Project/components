@@ -121,7 +121,7 @@ function validateEntry(item: unknown): asserts item is Entry {
     string(cap.adapter,/^(http|storage|files|javascript|cli|mcp|browser|host)$/)
     if (cap.adapter==='host') {
       const [major,minor] = (item.minAidesVersion as string).split('.').map(Number)
-      check(major>0 || minor>=9,'host operations require 0.9.0')
+      check(major>0 || minor>=8,'host operations require 0.8.0')
     }
     choices(cap.effects,['read','create','update','delete','execute','outbound'])
     choices(cap.availability,['agent','view','widget','automation','script'])

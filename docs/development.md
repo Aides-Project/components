@@ -86,7 +86,7 @@ Review the [caller matrix](../specifications/v1/README.md) and the field reporte
 
 ## Check a host operation offline
 
-Read the [0.9 caller and effect table](../specifications/v1/README.md#host-09-operations).
+Read the [host v1 caller and effect table](../specifications/v1/README.md#host-v1-operations).
 Use the [shared fixtures](../conformance/host.json) to check a new adapter.
 The optional profile contains only a static id. The CLI reports each host
 capability, action, version and profile under hostOperations when inspecting

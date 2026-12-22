@@ -63,8 +63,8 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
     }
     if (e.adapter==='host') {
-      if (!(major>0 || minor>=9 && !minimum.startsWith('0.9.0-')))
-        fail('version',at,'Require minAidesVersion 0.9.0 for host operations.')
+      if (!modern)
+        fail('version',at,'Require minAidesVersion 0.8.0 for host operations.')
       const issue=hostIssue(op)
       if (issue) fail('host',f+'/'+issue,'Check host capability version, action, scope, exact effects and allowed callers.')
     }

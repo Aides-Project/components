@@ -201,9 +201,9 @@ Select a subtree with select, then map output names to dotted paths including ze
 
 A connector may declare notices with id, slot, collection, dateField, titleField and optional timeField, zoneField and when equality filters. Enable a storage list operation with automation availability for that collection. Scheduling requires a separate record rule on the chosen receiving device. The host uses strict local time, chooses the first repeated instant, and rechecks the record version on delivery and click. A notification can be private. Denied or missed delivery is visible in automation status. Removal or pause invalidates old notification handles.
 
-## Host 0.9 operations
+## Host v1 operations
 
-Use manifest schemaVersion 1, minAidesVersion 0.9.0 or later, and the existing
+Use manifest schemaVersion 1, minAidesVersion 0.8.0 or later, and the existing
 page and dataset versions. The [host descriptor](../../schemas/v1/host.json)
 selects a capability, a fixed action and its protocol version. A profile, when
 present, contains only an id of 1–64 lowercase ASCII letters, digits, dots or
@@ -251,6 +251,12 @@ Use each effect, caller and resource at most once. No host operation is a
 script child. Staging a transform does not save it. Always review final
 destination and effects via a separate authorized operation. The host owns
 verification and receipts. Do not declare a verification override.
+
+Aides 0.8.0 is the first stable release supporting this protocol. The client
+and server exchange `hostCapabilities` maps, such as `{"file":1,"format":1}`.
+Both sides must support every version in the installation's `hostRequirements`.
+A version number alone cannot enable an operation. Missing and mismatched
+capabilities block access even if the page renderer is compatible.
 
 Unknown actions and unsupported versions fail closed. Ask for an upgrade
 when host or client capability negotiation fails. Keep the existing
