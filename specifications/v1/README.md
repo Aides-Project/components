@@ -200,3 +200,62 @@ For a single slash-separated resource use execution.resourceFields to name its o
 Select a subtree with select, then map output names to dotted paths including zero-based array indexes. Map errors by HTTP status to denied, limit, unavailable, conflict or failed. The host rejects redirects, strips secrets, and enforces byte and request limits. An unavailable GET may retry at most twice. Writes never retry automatically. A refresh GET must declare automation, a result map and refresh true. It requires a separate time zone, schedule, request budget and user network consent. A rule can reuse an ETag only within the same authorization. Render fetchedAt and cacheState and label stale data.
 
 A connector may declare notices with id, slot, collection, dateField, titleField and optional timeField, zoneField and when equality filters. Enable a storage list operation with automation availability for that collection. Scheduling requires a separate record rule on the chosen receiving device. The host uses strict local time, chooses the first repeated instant, and rechecks the record version on delivery and click. A notification can be private. Denied or missed delivery is visible in automation status. Removal or pause invalidates old notification handles.
+
+## Host 0.9 operations
+
+Use manifest schemaVersion 1, minAidesVersion 0.9.0 or later, and the existing
+page and dataset versions. The [host descriptor](../../schemas/v1/host.json)
+selects a capability, a fixed action and its protocol version. A profile, when
+present, contains only an id of 1–64 lowercase ASCII letters, digits, dots or
+hyphens starting with a letter. This identifier selects reviewed static
+configuration. It cannot supply a command, URL, token, script or grant.
+
+~~~json
+{"resources":[{"id":"source","type":"directory"}],
+ "operations":[{"id":"inspect","name":"Inspect selected file",
+   "input":{"type":"object","properties":{"reference":{"type":"string","format":"reference","maxLength":128}},"required":["reference"],"additionalProperties":false},
+   "output":{"type":"object","properties":{"size":{"type":"integer","minimum":0}},"required":["size"],"additionalProperties":false},
+   "resources":["source"],"effects":["read"],"availability":["agent","view"],
+   "execution":{"adapter":"host","capability":"file","action":"read","version":1}}]}
+~~~
+
+Declare object input and output using the specific handler's supported
+fields. The example demonstrates a bounded contract fixture. A reference is
+host-issued and scoped to the selected device, binding, item and version.
+Never substitute a path, inline file bytes or an account credential. Profile
+and capability availability are checked on the actual target. A valid
+descriptor alone does not guarantee a handler.
+
+| Capability | Action | Exact effects | Scope | Allowed callers |
+| --- | --- | --- | --- | --- |
+| file | list, read, preview | read | resource | agent, view, widget |
+| file | create | create | resource | agent, view |
+| file | update, move | update | resource | agent, view |
+| file | delete | delete | resource | agent, view |
+| format | inspect, render, transform | read | resource | agent, view, widget |
+| account | status | read | connection | agent, view, widget |
+| content | render | read | binding | agent, view, widget |
+| sync | refresh | read, outbound | optional connection | agent, view, automation |
+| service | read | read, outbound | optional connection | agent, view, widget |
+| service | create, send | create, outbound | optional connection | agent, view |
+| service | update | update, outbound | optional connection | agent, view |
+| service | delete | delete, outbound | optional connection | agent, view |
+| system | sample, ocr | read | resource | agent, view, widget |
+| command | read | read, execute | resource | agent, view |
+| model | generate | execute, outbound | binding | view |
+
+Require at least one resource reference in each resource-scoped operation.
+Only account, service and sync may name a connection. Endpoints always require
+host authorization, including when there is no connection declaration.
+Use each effect, caller and resource at most once. No host operation is a
+script child. Staging a transform does not save it. Always review final
+destination and effects via a separate authorized operation. The host owns
+verification and receipts. Do not declare a verification override.
+
+Unknown actions and unsupported versions fail closed. Ask for an upgrade
+when host or client capability negotiation fails. Keep the existing
+installation available if its replacement cannot be validated. Never change
+the selected device, provider or model to retry. Stop on denied or revoked
+authority. On conflict re-read the target. On uncertain delivery, reconcile
+the host receipt before offering another attempt. A scheduled refresh needs
+a separate grant. Reading a projection gives no onward access to a model.

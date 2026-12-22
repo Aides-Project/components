@@ -43,9 +43,12 @@
         "effects":{"type":"array","uniqueItems":true,"minItems":1,"items":{"enum":["read","create","update","delete","execute","outbound"]}},
         "availability":{"type":"array","uniqueItems":true,"minItems":1,"items":{"enum":["agent","view","widget","automation","script"]}},
         "execution":{"$ref":"#/$defs/execution"}
-      }
+      },
+      "if":{"properties":{"execution":{"properties":{"adapter":{"const":"host"}}}}},
+      "then":{"$ref":"host.json"}
     },
-    "execution":{
+    "execution":{"oneOf":[{"$ref":"#/$defs/legacyExecution"},{"$ref":"host.json#/$defs/execution"}]},
+    "legacyExecution":{
       "type":"object","additionalProperties":false,"required":["adapter"],
       "properties":{
         "adapter":{"enum":["http","files","storage","javascript","cli","mcp","browser"]},
