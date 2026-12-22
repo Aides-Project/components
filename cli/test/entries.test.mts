@@ -24,7 +24,7 @@ test('Reject unknown permissions, unsafe data flow, missing reads or orphaned as
   assert.throws(change(station,c=>c.operations[2].execution.url='http://example.org/'),{code:'operation'})
   assert.throws(change(station,c=>c.operations[3].execution.reads=['compare']),{code:'operation'})
   assert.throws(change(station,c=>c.operations[2].effects=['read']),{code:'operation'})
-  assert.throws(change(station,c=>c.operations.pop()),{code:'undeclared'})
+  assert.throws(change(station,c=>c.operations.pop()),{code:'dependency'})
   assert.throws(change(station,c=>c.configuration.properties.unit.default='typo'),{code:'schema'})
 })
 test('Only native page controls with declared references are allowed',()=>{
@@ -54,7 +54,7 @@ test('Detect duplicate authority fields before parsers can choose different valu
 })
 test('CLI, MCP and browser actions must use the host adapter profile',()=>{
   function replace(execution:any,effects:string[]) {
-    return change(station,c=>Object.assign(c.operations[0],{execution,effects}))
+    return change(station,c=>c.operations.push({id:'profile',name:'Profile',input:{type:'object'},output:{type:'object'},availability:['view'],execution,effects}))
   }
   const mcp = {adapter:'mcp',program:'provider',tool:'list',schemaDigest:'a'.repeat(64)}
   assert.doesNotThrow(replace(mcp,['execute']))

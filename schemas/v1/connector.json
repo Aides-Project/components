@@ -10,7 +10,11 @@
     "datasets":{"type":"array","items":{"$ref":"#/$defs/dataset"}},
     "operations":{"type":"array","items":{"$ref":"#/$defs/operation"}},
     "events":{"$ref":"#/$defs/list"},
-    "automations":{"$ref":"#/$defs/list"}
+    "automations":{"$ref":"#/$defs/list"},
+    "notices":{"type":"array","items":{"$ref":"#/$defs/item","required":["slot","collection","dateField","titleField"],"properties":{
+      "slot":{"type":"string"},"collection":{"type":"string"},"dateField":{"type":"string"},"titleField":{"type":"string"},
+      "timeField":{"type":"string"},"zoneField":{"type":"string"},"when":{"type":"object"}
+    }}}
   },
   "$defs":{
     "item":{"type":"object","required":["id"],"properties":{"id":{"$ref":"component.json#/$defs/id"}}},
@@ -19,6 +23,9 @@
       "$ref":"#/$defs/item","required":["version","collections"],
       "properties":{
         "version":{"type":"integer","minimum":1},
+        "civilTimes":{"type":"array","items":{"type":"object","required":["collection","date","time","timeZone"],"additionalProperties":false,"properties":{
+          "collection":{"type":"string"},"date":{"type":"string"},"time":{"type":"string"},"timeZone":{"type":"string"}
+        }}},
         "collections":{"type":"array","items":{
           "$ref":"#/$defs/item","required":["schema"],"properties":{"schema":{"$ref":"shape.json"}}
         }}
@@ -29,7 +36,7 @@
       "required":["id","name","input","output","execution","effects","availability"],
       "properties":{
         "id":{"$ref":"component.json#/$defs/id"},"name":{"$ref":"component.json#/$defs/text"},
-        "description":{"type":"string"},"examples":{"$ref":"component.json#/$defs/strings"},
+        "description":{"type":"string"},"aliases":{"$ref":"component.json#/$defs/strings"},"keywords":{"$ref":"component.json#/$defs/strings"},"examples":{"$ref":"component.json#/$defs/strings"},
         "input":{"$ref":"shape.json","properties":{"type":{"const":"object"}}},
         "output":{"$ref":"shape.json"},"resources":{"$ref":"component.json#/$defs/strings"},
         "connection":{"type":"string"},"verification":{"type":"object"},"limits":{"type":"object"},
@@ -47,6 +54,11 @@
         "body":{"$ref":"component.json#/$defs/strings"},"select":{"type":"string"},
         "resultKey":{"type":"string"},"ifMatch":{"type":"string"},
         "script":{"type":"string","pattern":"^connector/scripts/.+\\.js$"},
+        "slot":{"type":"string"},"proposes":{"type":"string"},
+        "resourceFields":{"$ref":"component.json#/$defs/strings"},"pagination":{"$ref":"component.json#/$defs/strings"},
+        "bind":{"$ref":"component.json#/$defs/strings"},"fixed":{"type":"object","additionalProperties":{"type":"string"}},
+        "map":{"type":"object","additionalProperties":{"type":"string"}},"errors":{"type":"object","additionalProperties":{"enum":["denied","limit","conflict","failed","unavailable"]}},
+        "refresh":{"const":true},"retries":{"type":"integer","minimum":0,"maximum":2},
         "reads":{"$ref":"component.json#/$defs/strings"},
         "action":{"type":"string"},"name":{"type":"string"},
         "collection":{"type":"string"},"field":{"type":"string"},

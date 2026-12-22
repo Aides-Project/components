@@ -37,7 +37,7 @@ function sample(kind:string,id:string) {
     case 'view':
     case 'widget': {
       const base='@l10n:'+kind+'.'+id+'.'
-      return json({presentationVersion:3,title:base+'title',layout:[{type:'text',text:base+'welcome'}]})
+      return json({presentationVersion:4,title:base+'title',layout:[{type:'text',text:base+'welcome'}]})
     }
     case 'connector': return json({
       resources:[{id:'documents',type:'documents'}],
@@ -61,7 +61,7 @@ export function add(path:string,kind:string,id:string) {
   const ui=kind==='view'||kind==='widget'
   if (ui) {
     const [major,minor]=manifest.minAidesVersion.split('.').map(Number)
-    if(major===0 && (minor<7 || /^0\.7\.0-/.test(manifest.minAidesVersion))) manifest.minAidesVersion='0.7.0'
+    if(major===0 && (minor<8 || /^0\.8\.0-/.test(manifest.minAidesVersion))) manifest.minAidesVersion='0.8.0'
     const dictionary=source?parseJSON(files,english,english):{}
     const base=kind+'.'+id+'.'
     dictionary[base+'title'] ??= id

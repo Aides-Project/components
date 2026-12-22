@@ -48,11 +48,11 @@ export function validate(files:Files) {
     } else {
       const data = json(files,path,field)
       if (kind==='connectors') {
-        fields(data,'configuration connections resources datasets operations events automations',path+'#')
-        for (const k of ['connections','resources','datasets','operations','events','automations']) entries(data[k],path+'#/'+k)
+        fields(data,'configuration connections resources datasets operations events automations notices',path+'#')
+        for (const k of ['connections','resources','datasets','operations','events','automations','notices']) entries(data[k],path+'#/'+k)
         for (const [index,op] of (data.operations??[]).entries()) {
           const f = path+'#/operations/'+index
-          fields(op,'id name description examples input output resources connection effects availability execution verification limits',f)
+          fields(op,'id name description aliases keywords examples input output resources connection effects availability execution verification limits',f)
           str(op.name,f+'/name')
           for (const k of ['input','output','execution']) object(op[k],f+'/'+k)
           strings(op.effects,f+'/effects',['read','create','update','delete','execute','outbound'])
@@ -66,13 +66,13 @@ export function validate(files:Files) {
             allow.add(script)
           }
         }
-        connector(data,path+"#")
+        connector(data,path+"#",m.minAidesVersion)
         connectors.push({id:e.id,...data})
       } else {
         fields(data,'presentationVersion translations title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')
         str(data.title,path+'#/title')
         if (!Array.isArray(data.layout)||!data.layout.length) fail('layout',path+'#/layout','Supply an array of native controls.')
-        page(data,path+"#",files,m.minAidesVersion)
+        page(data,path+"#",files,m.minAidesVersion,e,kind.slice(0,-1),connectors,m)
         pages.push(path)
       }
     }

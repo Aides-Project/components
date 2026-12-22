@@ -5,8 +5,11 @@ import example from '../../conformance/presentation.json' with {type:'json'}
 
 function check(page:unknown, minAidesVersion='0.6.0') {
   const component = {schemaVersion:1,version:'1.1.0',minAidesVersion,name:'Demo',id:'demo',
-    views:[{id:'example',name:'Example',entry:'views/example.json'}]}
-  return validate(new Map([['component.json',Buffer.from(JSON.stringify(component))],['views/example.json',Buffer.from(JSON.stringify(page))]]))
+    connectors:[{id:'data',name:'Data',entry:'connector/data.json'}],
+    views:[{requires:['connector:data'],id:'example',name:'Example',entry:'views/example.json'}]}
+  const connector={operations:[{id:'list',name:'List',input:{type:'object'},output:{type:'object'},
+    effects:['read'],availability:['view'],execution:{adapter:'files',action:'read',name:'example.txt'}}]}
+  return validate(new Map([['connector/data.json',Buffer.from(JSON.stringify(connector))],['component.json',Buffer.from(JSON.stringify(component))],['views/example.json',Buffer.from(JSON.stringify(page))]]))
 }
 
 test('legacy presentation and opted-in controls are independently versioned',()=>{

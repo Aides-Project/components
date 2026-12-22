@@ -8,10 +8,13 @@ function requireLayout(test:unknown, path:string) {
 }
 
 export function presentation(data:Obj, minimum:string, path:string, actions:Obj[]) {
+  const interactive = data.presentationVersion===4
   const modern = 'presentationVersion' in data
   if (modern) {
     const [major,minor] = minimum.split('.').map(Number)
-    if (data.presentationVersion===3) {
+    if (interactive) {
+      requireLayout((major>0 || minor>=8 && !/^0\.8\.0-/.test(minimum)) && !('translations' in data),path)
+    } else if (data.presentationVersion===3) {
       requireLayout((major>0 || minor>=7 && !/^0\.7\.0-/.test(minimum)) && !('translations' in data),path)
     } else requireLayout(data.presentationVersion===2 && (major>0 || minor>=6 && !/^0\.6\.0-/.test(minimum)),path)
   }
@@ -27,14 +30,31 @@ export function presentation(data:Obj, minimum:string, path:string, actions:Obj[
     const at = path+'/layout'
     object(node,at)
     fields(node,'type id title text source fields children action options asset target visibleWhen accessibility'+
-      (data.presentationVersion===3?' arguments optionLabels':'')+(modern?' columns createAction itemsKey documents highlight':''),'layout')
-    requireLayout(standard.includes(node.type) || modern && additional.includes(node.type),at)
+      (interactive?' required initialField scale integer reference':'')+(data.presentationVersion>=3?' arguments optionLabels':'')+(modern?' columns createAction itemsKey documents highlight':''),'layout')
+    const inputs = ['input','toggle','picker','date','time','dateRange','number','decimal','multiline','search','file','multiselect','segmented']
+    requireLayout(interactive && [...inputs,'badge','tag','progress'].includes(node.type) || standard.includes(node.type) || modern && additional.includes(node.type),at)
     if (!modern) return
     for (const k of ['id','title','text','source','action','asset','target','visibleWhen','accessibility','itemsKey','highlight','createAction'])
       if (k in node) str(node[k],at+'/'+k)
     if ('options' in node) strings(node.options,at)
     const names = 'fields' in node ? strings(node.fields,at) : []
     requireLayout(new Set(names).size===names.length,at)
+    if (interactive) {
+      const input = inputs.includes(node.type)
+      if (input) { str(node.id,at+'/id'); str(node.title,at+'/title') }
+      if ('initialField' in node) { requireLayout(input,at); str(node.initialField,at+'/initialField') }
+      if ('required' in node) requireLayout(input && typeof node.required==='boolean',at+'/required')
+      if ('integer' in node) requireLayout(node.type==='number' && typeof node.integer==='boolean',at+'/integer')
+      if ('scale' in node) requireLayout(node.type==='decimal' && Number.isInteger(node.scale) && node.scale>=0 && node.scale<=8,at+'/scale')
+      if (['picker','multiselect','segmented'].includes(node.type)) requireLayout(node.source
+        ? names.length===2 && !('options' in node)
+        : node.options?.length && new Set(node.options).size===node.options.length,at+'/options')
+      if ('reference' in node) {
+        const keys=strings(node.reference,at+'/reference')
+        requireLayout(['list','table'].includes(node.type)&&node.source&&!('documents'in node)&&keys.length&&
+          new Set(keys).size===keys.length&&keys.every(key=>names.includes(key)),at+'/reference')
+      }
+    }
     if (node.type==='sheet') requireLayout(node.title && node.children?.length,at)
     if (node.type==='result') requireLayout(node.action && names.length,at)
     if ('createAction'in node) requireLayout(node.type==='calendar' && actions.some(a=>a.id===node.createAction),at)

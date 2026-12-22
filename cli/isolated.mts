@@ -1,0 +1,114 @@
+// Disposable developer host. Only reviewed local dataset reads are eligible.
+import {spawn,execFileSync} from 'node:child_process'
+import {mkdtempSync,rmSync,readFileSync,realpathSync} from 'node:fs'
+import {join,resolve,isAbsolute} from 'node:path'
+import {tmpdir} from 'node:os'
+import {createServer} from 'node:net'
+import {randomUUID} from 'node:crypto'
+import {setTimeout as delay} from 'node:timers/promises'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+import {archive,sha256,unzip} from './lib/archive.mts'
+import {validate} from './lib/validator.mts'
+
+const [path,casePath,priorPath]=process.argv.slice(2)
+const executable=process.env.AIDES_DEBUG_SERVER
+assert(path && executable && isAbsolute(executable),'Set AIDES_DEBUG_SERVER to an absolute debug AidesServer executable. Pass a verified ZIP and optionally a local host case and previous ZIP.')
+function verified(path:string){
+  const zip=archive(path)
+  assert.equal(sha256(zip),readFileSync(path+'.sha256','utf8').trim().split(/\s+/)[0])
+  return {...validate(unzip(zip)),zip:zip.toString('base64')}
+}
+const current=verified(path), prior=priorPath?verified(priorPath):undefined
+if(prior) assert.equal(current.manifest.id,prior.manifest.id)
+const input=casePath && casePath!=='-'?JSON.parse(readFileSync(casePath,'utf8')):undefined
+const dir=realpathSync(mkdtempSync(join(tmpdir(),'aides-host-')))
+const data=join(dir,'workspace')
+const listener=createServer().listen(0,'127.0.0.1')
+await once(listener,'listening')
+const address=listener.address()
+assert(address&&typeof address!=='string')
+const env={PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:dir,TMPDIR:dir,AIDES_DATA_DIR:data,AIDES_TEST_COMPONENT_ROOT:data,
+  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:String(address.port)}
+listener.close()
+await once(listener,'close')
+const child=spawn(resolve(executable),['serve'],{env,cwd:dir,stdio:'ignore'})
+const stopped=once(child,'exit').catch(()=>[])
+const interrupt=()=>child.kill('SIGTERM')
+process.once('SIGINT',interrupt)
+process.once('SIGTERM',interrupt)
+let token=''
+async function call(route:string,body?:unknown){
+  const res=await fetch('http://127.0.0.1:'+address.port+'/api/v1/'+route,{
+    redirect:'error',signal:AbortSignal.timeout(10000),method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
+    headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}
+  })
+  assert(res.ok,route+' '+(body as any)?.action+' returned '+res.status)
+  return res.json() as Promise<any>
+}
+try {
+  for(let attempt=0;;attempt++){
+    assert(child.exitCode===null&&child.pid&&attempt<100,'Debug server unavailable')
+    if(await call('health').then(v=>v.status==='ok',()=>false)) break
+    await delay(100)
+  }
+  const code=execFileSync(executable,['invite'],{env,cwd:dir,encoding:'utf8'}).trim()
+  token=(await call('pair',{name:'Isolated developer',code})).token
+  assert(token)
+  const area=randomUUID().toUpperCase()
+  await call('areas',{name:'Disposable area',icon:'book',id:area})
+  const api=(action:string,fields={})=>call('components/manage',{action,...fields})
+  const catalog=()=>api('catalog',{area})
+  const edit=async(action:string,fields:object)=>api(action,{revision:(await catalog()).revision,...fields})
+  const {workspaceID,installations}=await catalog()
+  assert(workspaceID&&!installations.length)
+  let previous:string|undefined
+  if(prior) previous=(await edit('install',{zip:prior.zip})).installation
+  const {installation,generation}=await edit('install',{zip:current.zip,installation:previous})
+  assert(installation && (!previous || previous===installation))
+  await edit('join',{area,workspaceID,installation,generation})
+  assert.equal((await catalog()).bindings.length,0)
+  async function bind(kind:string,entry:string,fields={}){
+    await edit('bind',{binding:{area,installation,kind,entry,enabled:true,...fields}})
+    const row=(await catalog()).bindings.find((b:any)=>b.kind===kind&&b.entry===entry)
+    assert(row)
+    return row
+  }
+  let dataset:string|undefined
+  if(input){
+    const c=current.connectors.find(x=>x.id===input.connector)
+    assert(c && c.datasets?.length===1)
+    const op=c.operations.find((o:any)=>o.id===input.operation)
+    const ops=[op,...(op?.execution.reads??[]).map((id:string)=>c.operations.find((o:any)=>o.id===id))]
+    assert(ops.every(x=>x?.effects.join(',')==='read'&&['storage','javascript'].includes(x.execution.adapter)&&!x.execution.proposes))
+    const kind=input.kind==='widget'?'widget':'view'
+    const page=current.manifest[kind+'s'].find((x:any)=>x.id===input.page)
+    assert(page && op.availability.includes(kind))
+    const version=JSON.parse(unzip(archive(path)).get(page.entry)!.toString()).presentationVersion
+    await edit('createDataset',{area,installation,entry:c.id,name:'Synthetic dataset'})
+    dataset=(await catalog()).datasets[0].id
+    const grant=await bind('connector',c.id,{dataset,operations:ops.map(x=>x.id)})
+    const surface=await bind(kind,page.id,{connector:grant.id})
+    const result=await api('invoke',{area,binding:surface.id,version:surface.version,presentationVersion:version,operation:op.id,
+      requestID:randomUUID(),readOnly:true,input:input.input??{}})
+    assert.equal(result.status,'ok')
+    assert(result.data!==undefined)
+    await edit('remove',{binding:surface.id})
+  }else if(current.manifest.skills?.length){
+    await bind('skill',current.manifest.skills[0].id)
+  }
+  await edit('leave',{area,workspaceID,installation,generation})
+  await edit('uninstall',{installation})
+  const final=await catalog()
+  assert(!final.installations.length&&!final.bindings.length)
+  if(dataset) assert(final.datasets.some((s:any)=>s.id===dataset))
+  console.log(JSON.stringify({id:current.manifest.id,verified:true,updated:!!prior,read:input?.operation,retained:!!dataset,uninstalled:true}))
+}finally{
+  if(child.exitCode===null) {
+    child.kill('SIGTERM')
+    const timer=setTimeout(()=>child.kill('SIGKILL'),5000)
+    await stopped
+    clearTimeout(timer)
+  }
+  rmSync(dir,{recursive:true,force:true})
+}

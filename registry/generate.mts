@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { pointer, r2, type Store } from './r2.mts'
 import { signed, signingKey, type Signer } from './sign.mts'
-import { registered, requireThat, resolveSource, github, compare, toolsCommit, type Source, type Candidate } from './sources.mts'
+import { registered, requireThat, resolveSource, github, compare, type Source, type Candidate } from './sources.mts'
 import { lifetime, packagePath, validatePayload, verify, type Payload } from './verify.mts'
 import keys from './keys.json' with {type:'json'}
 
@@ -22,11 +22,18 @@ export async function scan(sources: Source[], prior?: Payload, resolve = resolve
   const output: Candidate[] = []
   for (const item of prior?.entries ?? [])
     requireThat(sources.some(s => s.id === item.id),'Keep registration and record withdrawal for ' + item.id)
+  // Serial reads bound upstream pressure. No writes until every source passes.
+  const history = new Map(prior?.entries.map(entry => [entry.id,entry]))
   for (const source of sources) {
-    const previous = prior?.entries.find(e => e.id === source.id)
-    const candidate = await resolve(source,previous)
-    if (candidate) output.push(candidate)
-    else if (previous) requireThat(source.withdrawnThrough && compare(source.withdrawnThrough,previous.version) >= 0,'Unplanned removal of ' + source.id)
+    const previous = history.get(source.id)
+    try {
+      const candidate = await resolve(source,previous)
+      if (candidate) output.push(candidate)
+      else if (previous) requireThat(source.withdrawnThrough && compare(source.withdrawnThrough,previous.version) >= 0,'Unplanned removal')
+    } catch (cause) {
+      throw new Error('Source ' + source.id + ' (previous ' + (previous?.version ?? 'none') + '): ' +
+        (cause instanceof Error ? cause.message : 'verification failed'),{cause})
+    }
   }
   return output
 }
@@ -61,10 +68,10 @@ export async function publish(store: Store, signer: Signer, sources: Source[], r
       const backup = await store.get(snapshot(prior.payload.revision))
       requireThat(backup?.bytes.equals(current!.bytes),'Pointer does not match its snapshot')
       if (Date.parse(prior.payload.expiresAt) - clock() <= 3 * 86400_000)
-        console.warn('::warning::Signed catalog expires within three days')
+        console.warn('::warning::Signed catalog expires at ' + prior.payload.expiresAt + ' UTC. Check source failures and renew immediately.')
     }
     const candidates = await scan(sources,prior?.payload,resolve)
-    for (const {entry,runID} of candidates)
+    for (const {entry,runID,toolsCommit} of candidates)
       console.log(JSON.stringify({id:entry.id,version:entry.version,commit:entry.commit,runID,toolsCommit,size:entry.size,digest:entry.digest}))
     const now = clock()
     let revision = (prior?.payload.revision ?? 0) + 1
@@ -128,7 +135,7 @@ async function main() {
   if (mode === '--scan') {
     const candidates = await scan(sources)
     next(1,candidates,Date.now())
-    for (const {entry,runID} of candidates) console.log(JSON.stringify({entry,runID,toolsCommit}))
+    for (const {entry,runID,toolsCommit} of candidates) console.log(JSON.stringify({entry,runID,toolsCommit}))
     console.log('Verified ' + candidates.length + ' eligible packages')
     return
   }

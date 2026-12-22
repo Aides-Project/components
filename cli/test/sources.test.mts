@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { folder, pack } from '../lib/archive.mts'
-import { compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
+import { reviewedChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
 import { scan } from '../../registry/generate.mts'
 
 const files = folder('examples/observations')
@@ -40,7 +40,9 @@ function fixture(format = 'sha256') {
 }
 
 test('official scanner uses full Git IDs, protected main, trusted workflow and canonical package bytes',async()=>{
-  assert.equal(registered().length,5)
+  const registrations = registered()
+  assert.ok(registrations.length > 0)
+  assert.deepEqual(registrations.map(r=>r.id),[...new Set(registrations.map(r=>r.id))].sort())
   assert.ok(compare('1.10.0','1.9.99')>0)
   for (const fmt of ['sha1','sha256']) {
     const {get,read,branch,history} = fixture(fmt)
@@ -90,4 +92,39 @@ test('streamed and declared sizes are enforced before consuming official bytes',
   await assert.rejects(bounded(new Response('xyz'),2),/Oversized/)
   await assert.rejects(bounded(new Response('xyz',{headers:{'Content-Length':'4'}}),3),/oversized/)
   assert.equal((await bounded(new Response('xyz'),3)).toString(),'xyz')
+})
+
+test('each reviewed immutable workflow resolves to its actual revision',async()=>{
+  for(const revision of reviewedChecks) {
+    const {get,read,run}=fixture()
+    const ref=run.referenced_workflows[0]
+    ref.sha=revision
+    ref.path='Aides-Project/components/.github/workflows/check.yml@'+revision
+    assert.equal((await resolveSource(source,undefined,get,read))?.toolsCommit,revision)
+    for(const path of [ref.path.replace('components/','fork/'),ref.path.replace(revision,'main'),ref.path.replace('check.yml','release.yml')]) {
+      ref.path=path
+      await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
+    }
+  }
+})
+test('mixed sources stay ordered, identify a failure and stop on rate limiting',async()=>{
+  const entries=Array.from({length:100},(_,i)=>({...source,id:'test-'+i,repositoryID:i+1}))
+  let calls=0
+  const {get,read}=fixture()
+  const candidate=(await resolveSource(source,undefined,get,read))!
+  const resolve=async (s:typeof source)=>{
+    calls++
+    return {...candidate,entry:{...candidate.entry,id:s.id},toolsCommit:reviewedChecks[s.repositoryID%2]}
+  }
+  for(const count of [6,10,100]){
+    const result=await scan(entries.slice(0,count),undefined,resolve)
+    assert.deepEqual(result.map(c=>c.entry.id),entries.slice(0,count).map(s=>s.id))
+    assert.equal(new Set(result.map(c=>c.toolsCommit)).size,2)
+  }
+  calls=0
+  await assert.rejects(scan(entries,undefined,async s=>{
+    if(s.repositoryID===6) throw Error('429 rate limit')
+    return resolve(s)
+  }),/test-5 .*429/)
+  assert.equal(calls,5)
 })

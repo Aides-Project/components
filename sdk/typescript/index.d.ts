@@ -4,7 +4,7 @@ export interface Operations { [id:string]: {input:Input, output:JSONValue} }
 export interface SDK<T extends Operations = Operations> {
   readonly config: Readonly<Input>
   readonly resources: Readonly<Input>
-  readonly context: Readonly<Input>
+  readonly context: Readonly<{now:string,timeZone:string,today:string,locale:string,offsetMinutes:number}>
   readonly runtime: Readonly<Input>
   readonly operations:{read<K extends keyof T>(id:K, input:T[K]['input']):T[K]['output']}
   readonly storage:{query<K extends keyof T>(id:K, input:T[K]['input']):T[K]['output']}
@@ -65,12 +65,14 @@ export interface Shape {
   maxItems?:number
 }
 export type Execution =
-  | {adapter:'http',method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE',url:string,query?:string[],body?:string[],select?:string,resultKey?:string,ifMatch?:string}
+  | {adapter:'http',method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE',url:string,query?:string[],body?:string[],select?:string,resultKey?:string,ifMatch?:string,
+     resourceFields?:string[],pagination?:string[],bind?:string[],fixed?:Record<string,string>,
+     map?:Record<string,string>,errors?:Record<string,'denied'|'limit'|'conflict'|'failed'|'unavailable'>,refresh?:true,retries?:0|1|2}
   | {adapter:'files',action:'read',name:string}
-  | {adapter:'javascript',script:string,reads?:string[]}
-  | {adapter:'storage',action:'documents'}
-  | {adapter:'storage',action:'get'|'list'|'commit'|'delete',collection:string}
-  | {adapter:'storage',action:'summary',collection:string,field:string}
+  | {adapter:'javascript',script:string,reads?:string[],proposes?:string}
+  | {adapter:'storage',slot?:string,action:'documents'}
+  | {adapter:'storage',slot?:string,action:'get'|'list'|'commit'|'delete',collection:string}
+  | {adapter:'storage',slot?:string,action:'summary',collection:string,field:string}
   | {adapter:'cli',program:string,arguments:string[]}
   | ({adapter:'mcp',tool:string,schemaDigest:string,arguments?:string[]} & ({url:string}|{program:string}))
   | {adapter:'browser',action:'navigate'|'submit',url:string,body?:string[]}
@@ -81,6 +83,8 @@ export interface Operation {
   output:Shape
   effects:Effect[]
   availability:Caller[]
+  aliases?:string[]
+  keywords?:string[]
   execution:Execution
   examples?:string[]
   description?:string
@@ -106,7 +110,8 @@ export type Cardinal = 'zero'|'one'|'two'|'few'|'many'|'other'
 export type ComponentDictionary = Record<string,string | ({other:string} & Partial<Record<Cardinal,string>>)>
 export interface PageControl {
   type:'stack'|'row'|'group'|'text'|'icon'|'image'|'markdown'|'list'|'table'|'stat'|'form'|'input'|
-       'toggle'|'picker'|'chart'|'calendar'|'code'|'diff'|'button'|'navigation'|'sheet'|'binding'|'result'
+       'toggle'|'picker'|'chart'|'calendar'|'code'|'diff'|'button'|'navigation'|'sheet'|'binding'|'result'|
+       'date'|'time'|'dateRange'|'number'|'decimal'|'multiline'|'search'|'file'|'multiselect'|'segmented'|'badge'|'tag'|'progress'
   id?:string
   title?:string
   text?:string
@@ -126,12 +131,17 @@ export interface PageControl {
   itemsKey?:string
   highlight?:string
   documents?:boolean
+  initialField?:string
+  required?:boolean
+  integer?:boolean
+  scale?:number
+  reference?:string[]
 }
 export interface PageOperation {id:string,operation:string,input?:Input,name?:string}
 export type NativePage = PageBody & (
   | {presentationVersion?:never,translations?:never}
   | {presentationVersion:2,translations?:Record<string,string>}
-  | {presentationVersion:3,translations?:never}
+  | {presentationVersion:3|4,translations?:never}
 )
 export interface PageBody {
   title:string
@@ -148,3 +158,18 @@ export interface PageBody {
   refresh?:number
   target?:string
 }
+
+export type Proposal = {proposal:{operation:string,input:Input}}
+export interface RecordNotice {
+  id:string; slot:string; collection:string; dateField:string; timeField?:string; zoneField?:string
+  titleField:string; when?:Input
+}
+export interface DatasetQuery {
+  filter?:Input
+  where?:{field:string,op:'eq'|'ne'|'lt'|'lte'|'gt'|'gte'|'contains',value:JSONValue}[]
+  ids?:string[]; fields?:string[]; sort?:string; descending?:boolean
+  offset?:number; limit?:number; revision?:number; groupBy?:string
+}
+
+export interface CivilTime { collection:string; date:string; time:string; timeZone:string }
+export interface Dataset { id:string; version:number; collections:{id:string; schema:Shape}[]; civilTimes?:CivilTime[] }

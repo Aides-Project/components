@@ -111,3 +111,92 @@ keys and tags, unsafe paths and parameter mismatches block installation.
 
 See [offline authoring](../../docs/development.md) and the shared
 [validation cases](../../conformance/localization.json).
+
+### Native presentation 4
+
+Keep schemaVersion 1. Set presentationVersion to 4 and minAidesVersion to
+0.8.0 or later. Retain the v3 English source dictionary and per-key fallback.
+The page capability is exact at load, invocation and approval. A client lacking
+the required renderer must ask for an upgrade before reading data.
+
+A page with operations binds to one connector in its installation. Declare
+it in requires, or in optionalRequires when there is no required connector.
+Every operation must allow the actual view or widget caller. Automatic
+dataSources require read and can additionally declare outbound. They cannot
+use MCP or mutation effects. The installer and CLI check literal parameters,
+required fields, declared result columns, source names, action targets and
+mapped fields before activation. An open shape defers unknown fields to the
+host. Runtime permission and value checks still apply to every invocation.
+
+Use id and title on each editor. Set required to true for mandatory values.
+A list or table can contain an editor in children. Its initialField names a
+field of the selected row. Changing the selection restores the appropriate
+initial value. Map edited values with $state.field and preserve the observed
+$row.id, $row.version and $data.rows.revision when saving an edit. Use
+$new.id in a create action for one host-generated UUID per submission.
+A result being reviewed is invalidated by changes to the draft.
+
+| Type | Value or presentation |
+| --- | --- |
+| date, time | Local civil date YYYY-MM-DD and wall time HH:mm. Declare a separate IANA zone when a reminder or event needs one. |
+| dateRange | Object with start and end civil dates in ascending order. |
+| number | Finite JSON number. Set integer to true for a safe whole number. |
+| decimal | Exact decimal string with up to 24 integer digits and scale 0–8. The editor accepts the local decimal separator. |
+| multiline, search | Text. A search with an action submits it on Return. A search without an action refreshes its page sources. |
+| picker, segmented, multiselect | Supply distinct options with parallel localized optionLabels, or a source with fields naming the string identifier and display column. A multiselect emits an array of identifiers. |
+| file | Select a document already listed for this binding. Returns id and version. A pointer never grants access to bytes. |
+| progress | Fraction between zero and one from source and fields. |
+| badge, tag | Short localized text or a projected field. |
+
+~~~json
+{"type":"table","source":"rows","fields":["title","due"],"reference":["title","due"],
+ "children":[{"type":"date","id":"editedDue","title":"@l10n:field.due","initialField":"due","required":true},
+             {"type":"button","action":"edit","title":"@l10n:action.save"}]}
+~~~
+
+A list or table can offer a record to Chat by listing a nonempty subset of
+displayed fields in reference. Return a stable id and a version for local rows.
+The server issues bounded scalar projections only after an authorized read.
+A user reviews the exact projection and timestamp before selection. Cloud
+use also requires an eligible binding and explicit one-turn consent. The
+host checks device, workspace, Area, installation, binding and revision again
+before use. An external reference is a timestamped snapshot, never permission
+to repeat the external call. Expired selections must be made again.
+
+## Host 0.8 component capabilities
+
+This is a development contract. Production installations require a signed official catalog recommendation. Keep schemaVersion 1 and require minAidesVersion 0.8.0 for new descriptors. A dataset version tracks its record structure independently. Review changes in callers, scripts, data definitions, UI, destinations and permissions before renewing a grant. Previously signed packages keep their original bytes.
+
+### Caller eligibility
+
+The SDK and validators share [caller vectors](../../conformance/eligibility.json) and [page cases](../../conformance/page-contract.json). These are upper bounds. An explicit caller, active installation, enabled Area, matching workspace and project, selected connector, operation, target, resource, account and unexpired grant are still required. Bind each page to a compatible connector. Both required and optional references resolve inside one installation. Automatic reads must use a declared read operation without execute or mutation effects.
+
+| Adapter | Agent | View | Widget | Automation | Script |
+| --- | --- | --- | --- | --- | --- |
+| Storage | Read or propose mutation | Read or review mutation | Read | Read | Read |
+| JavaScript | Read or return a proposal | Read or prepare | Read | Local read | No |
+| HTTP | Scoped GET or verified write proposal | Read or approve write | GET | Opt-in projected GET | Scoped GET |
+| Files | No | Fixed leaf | Read | No | Read |
+| CLI | Local model proposal | Approve fixed command | No | No | No |
+| Browser | No | Static navigation or reviewed submit | Navigate | No | No |
+| MCP | No | Fixed verified tool | No | No | No |
+
+Declare object input and a bounded result schema. The host validates both. A button does not grant consent to send model data elsewhere. Use explicit destination and intent for external calls. HTTP Agent operations require a declared connection, resource or fixed bound configuration. Writes require a verification id or equality map. Include read and outbound for external reads. Effectful calls pass through host policy and receipts. An unknown result stops automatic retries. Agents receive a fresh, scoped handle from capability search. Use aliases, keywords and examples for multilingual discovery, up to 32 short strings per property.
+
+### Records, scripts and time
+
+Use execution.slot for a named dataset or document resource. A single slot may be implicit. A manager and each reader need separate grants. Readers see only projected fields. Explicitly imported copies live in a workspace collection independently of source file grants. Prefer versioned references to copying source text into records.
+
+List and summary support filter, where, ids, fields, sort, descending, offset, limit and revision. A where clause has field, op and value. Operators are eq, ne, lt, lte, gt, gte and contains. Use up to 500 ids or results. Read items, total, partial and revision. Restart pagination on a conflict. Use groupBy with summary to obtain groups and count, sum, average, min and max. Submit records with the observed revision and record versions. For delete send revision, id and version. Keep exact decimals as strings.
+
+The script context supplies now, today, timeZone, locale and offsetMinutes. Use local calendar dates for day arithmetic. The [date helper](../../sdk/typescript/civil-date.mjs) is a build-time source module. Bundle only the functions you need. A dataset civilTimes entry names collection, date, time and timeZone fields. A missing time and zone denotes an all-day record. For a timed event, supply a local HH:mm and an IANA zone.
+
+A script may read only listed operations also available to script. Every child repeats live permission checks. To request review, set execution.proposes to one Agent mutation ID on a local read script. Return a proposal object with operation and input. The host verifies its shape, resolves the actual target and asks for approval. No script can submit a write or call another installation.
+
+### Network and scheduled delivery
+
+For a single slash-separated resource use execution.resourceFields to name its ordered segments. Use bind for configuration keys and fixed for short constant strings. Bound names are distinct from operation inputs. Only listed query and body fields are sent. Child HTTP reads preserve parent arguments except declared pagination keys. Each is an integer query field bounded to 1 through 100. Only the compatibility decoder supplies implicit legacy path and pagination fields.
+
+Select a subtree with select, then map output names to dotted paths including zero-based array indexes. Map errors by HTTP status to denied, limit, unavailable, conflict or failed. The host rejects redirects, strips secrets, and enforces byte and request limits. An unavailable GET may retry at most twice. Writes never retry automatically. A refresh GET must declare automation, a result map and refresh true. It requires a separate time zone, schedule, request budget and user network consent. A rule can reuse an ETag only within the same authorization. Render fetchedAt and cacheState and label stale data.
+
+A connector may declare notices with id, slot, collection, dateField, titleField and optional timeField, zoneField and when equality filters. Enable a storage list operation with automation availability for that collection. Scheduling requires a separate record rule on the chosen receiving device. The host uses strict local time, chooses the first repeated instant, and rechecks the record version on delivery and click. A notification can be private. Denied or missed delivery is visible in automation status. Removal or pause invalidates old notification handles.

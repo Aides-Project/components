@@ -7,7 +7,7 @@ import { verify, packagePath, lifetime } from '../../registry/verify.mts'
 import { describe } from '../../registry/package.mts'
 import { pointer, signedRequest, type Store, type Stored } from '../../registry/r2.mts'
 import { folder, pack, sha256 } from '../lib/archive.mts'
-import { resolveSource } from '../../registry/sources.mts'
+import { resolveSource, toolsCommit } from '../../registry/sources.mts'
 
 const epoch = Date.parse('2026-01-01T00:00:00Z')
 const now = () => epoch
@@ -22,7 +22,7 @@ const signer = key('test')
 const source = {id:'writing',repositoryID:123,category:'demo'}
 const zip = pack(folder('examples/writing'))
 const entry = describe(zip,{...source,commit:'0'.repeat(40)})
-const resolve = async () => ({entry,zip,runID:75})
+const resolve = async () => ({entry,zip,runID:75,toolsCommit})
 const first = 'v1/snapshots/1.json'
 function memory() {
   const objects = new Map<string,Stored>()

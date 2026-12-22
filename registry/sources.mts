@@ -11,10 +11,15 @@ export type Source = {
   id: string, category: string, repositoryID: number,
   withdrawnThrough?: string, paused?: boolean
 }
-export type Candidate = {entry: Entry, zip: Buffer, runID: number}
+export type Candidate = {entry: Entry, zip: Buffer, runID: number, toolsCommit: string}
 type Tag = {name: string, commit:{sha:string}}
 export const toolsCommit = '85825e0a2c09f1f55bbec3be90db24d296250c60'
-const checkPath = 'Aides-Project/components/.github/workflows/check.yml@' + toolsCommit
+// Remove a revision only after upgrading or withdrawing all affected sources.
+export const reviewedChecks = Object.freeze([
+  toolsCommit,
+  'b58845d235b7188a2ed166bd270c2f92950e85e4'
+])
+const checkPath = 'Aides-Project/components/.github/workflows/check.yml@'
 
 export function requireThat(condition: unknown, reason: string): asserts condition {
   if (!condition) throw new Error(reason)
@@ -63,9 +68,14 @@ export async function github(path: string) {
   })
   let response = await request(token)
   // A repository token may not have Actions read permission on another public repository.
-  if (token && [403,404].includes(response.status)) {
+  if (token && [403,404].includes(response.status) && response.headers.get('x-ratelimit-remaining') !== '0' && !response.headers.has('retry-after')) {
     await response.body?.cancel()
     response = await request()
+  }
+  if (response.status === 429 || response.status === 403) {
+    await response.body?.cancel()
+    throw new Error('GitHub access or rate limit at ' + path + ' (retry-after seconds ' +
+      Number(response.headers.get('retry-after') ?? -1) + ', reset epoch ' + Number(response.headers.get('x-ratelimit-reset') ?? -1) + ')')
   }
   requireThat(response.status === 200,'GitHub read failed for ' + path + ' (' + response.status + ')')
   return JSON.parse((await bounded(response)).toString('utf8'))
@@ -138,10 +148,12 @@ export async function resolveSource(source: Source, previous?: Entry, get = gith
   }
   const response = await get(root + '/actions/workflows/check.yml/runs?event=push&branch=main&head_sha=' + commit + '&per_page=1')
   const run = response.workflow_runs?.[0]
+  const workflow = run?.referenced_workflows?.[0]
   requireThat(run?.head_sha === commit && run.head_branch === 'main' && run.event === 'push'
     && run.path === '.github/workflows/check.yml' && run.conclusion === 'success'
     && run.repository?.id === repositoryID && run.head_repository?.id === repositoryID
-    && run.referenced_workflows?.some((w:any) => w.path === checkPath && w.sha === toolsCommit),
+    && Number.isSafeInteger(run.id) && run.id > 0 && run.referenced_workflows?.length === 1
+    && reviewedChecks.includes(workflow?.sha) && workflow.path === checkPath + workflow.sha,
     'Expected successful main CI at approved tools revision for ' + id)
   const zip = await readPackage(root,repository,commit,get,read)
   const entry = describe(zip,{commit,category,repositoryID})
@@ -153,5 +165,5 @@ export async function resolveSource(source: Source, previous?: Entry, get = gith
   }
   const current = (await stableTags(root,get))[0]
   requireThat(current?.name === tag.name && current.commit.sha === commit,'Tag moved during verification')
-  return {entry,zip,runID:run.id}
+  return {entry,zip,runID:run.id,toolsCommit:workflow.sha}
 }

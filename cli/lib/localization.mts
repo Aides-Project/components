@@ -40,7 +40,7 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
     } else if(value && typeof value==='object') {
       let params=''
       if(role==='control') {
-        if('optionLabels'in value) requireText(value.type==='picker' && Array.isArray(value.options) &&
+        if('optionLabels'in value) requireText(['picker','multiselect','segmented'].includes(value.type) && Array.isArray(value.options) &&
           Array.isArray(value.optionLabels) && value.options.length===value.optionLabels.length &&
           value.optionLabels.every((s:any)=>typeof s==='string'&&s.trim()),at,'Supply one label per picker value.')
         if('arguments'in value) {
@@ -91,7 +91,7 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
 
 export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<string>) {
   const uses=new Map<string,string>(), locales=new Map<string,Obj>()
-  const modern=pages.map(path=>({path,page:json(files,path,path)})).filter(({page})=>page.presentationVersion===3)
+  const modern=pages.map(path=>({path,page:json(files,path,path)})).filter(({page})=>page.presentationVersion>=3)
   for(const {page,path} of modern) collect(page,path,uses)
   for(const path of files.keys()) if(path.startsWith('locales/')) {
     const raw=path.match(/^locales\/([A-Za-z0-9-]+)\.json$/)?.[1]
@@ -102,7 +102,7 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
     allow.add(path)
   }
   if(!modern.length) {
-    requireText(!locales.size,'locales','Declare a presentationVersion 3 view or widget.')
+    requireText(!locales.size,'locales','Declare a presentationVersion 3 or 4 view or widget.')
     return
   }
   const en=locales.get('en')

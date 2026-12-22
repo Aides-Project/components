@@ -1,3 +1,5 @@
+import {checkAccess,checkNotices} from './eligibility.mts'
+import {pageContract} from './page-contract.mts'
 import {presentation} from './presentation.mts'
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
@@ -5,13 +7,13 @@ import {object,entries,fields,str,strings} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
-  http:'method url query body select resultKey ifMatch',
-  javascript:'script reads',
+  http:'method url query body select resultKey ifMatch resourceFields pagination bind fixed map errors refresh retries',
+  javascript:'script reads proposes',
   cli:'program arguments',
   mcp:'program url tool schemaDigest arguments',
   browser:'url action body',
   files:'action name',
-  storage:'action collection field'
+  storage:'action collection field slot'
 }
 function required(obj:Obj,names:string,at:string) {
   for(const key of names.split(' ')) str(obj[key],at+'/'+key)
@@ -20,12 +22,28 @@ function claim(condition:boolean,at:string) {
   if (!condition) fail('operation',at,'Check operation effects, bindings and adapter fields.')
 }
 
-export function connector(c:Obj,path:string) {
+export function connector(c:Obj,path:string,minimum='0.5.0') {
+  const [major,minor]=minimum.split('.').map(Number)
+  const modern=major>0 || minor>=8 && !minimum.startsWith('0.8.0-')
+  checkNotices(c,path,modern)
   if ('configuration'in c) schema(c.configuration,path+'/configuration')
   for (const [i,d] of (c.datasets??[]).entries()) {
     const at = path+'/datasets/'+i
     if (!Number.isSafeInteger(d.version)||d.version<1||!Array.isArray(d.collections)) fail('dataset',at,'Provide a positive version and collections.')
     for (const [j,item] of entries(d.collections,at+'/collections').entries()) schema(item.schema,at+'/collections/'+j+'/schema')
+    if ('civilTimes' in d) {
+      if (!Array.isArray(d.civilTimes) || d.civilTimes.length<1 || d.civilTimes.length>16)
+        fail('dataset',at+'/civilTimes','Declare 1–16 local time constraints.')
+      for (const [j,rule] of d.civilTimes.entries()) {
+        const field=at+'/civilTimes/'+j
+        object(rule,field)
+        fields(rule,'collection date time timeZone',field)
+        const props=d.collections.find((v:Obj)=>v.id===rule.collection)?.schema?.properties
+        if (![rule.date,rule.time,rule.timeZone].every(k=>typeof k==='string' && props?.[k]?.type==='string') ||
+            new Set([rule.date,rule.time,rule.timeZone]).size!==3 || props[rule.date].format!=='date')
+          fail('dataset',field,'Choose a date field and two distinct string fields for local time and time zone.')
+      }
+    }
   }
   for (const [i,op] of (c.operations??[]).entries()) {
     const f = path+'/operations/'+i
@@ -42,6 +60,7 @@ export function connector(c:Obj,path:string) {
       required(e,'url',at)
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
     }
+    checkAccess(c,op,f,modern)
     switch(e.adapter) {
       case 'http':
         claim(['GET','POST','PUT','PATCH','DELETE'].includes(e.method),at+'/method')
@@ -87,7 +106,7 @@ export function connector(c:Obj,path:string) {
 }
 
 const controls = 'stack row group text icon image markdown list table stat form input toggle picker chart calendar code diff button navigation'.split(' ')
-export function page(data:Obj,path:string,files:Files,minimum="0.5.0") {
+export function page(data:Obj,path:string,files:Files,minimum:string,entry:Obj,caller:string,connectors:Obj[],manifest:Obj) {
   if ('configuration'in data) schema(data.configuration,path+'/configuration')
   const sources = entries(data.dataSources,path+'/dataSources')
   const actions = entries(data.actions,path+'/actions')
@@ -111,4 +130,5 @@ export function page(data:Obj,path:string,files:Files,minimum="0.5.0") {
     }
   }
   visit(data.layout,0)
+  pageContract(data,path,entry,caller,connectors,manifest)
 }

@@ -67,3 +67,19 @@ see missing keys, unused English keys and translated counts. The same report
 is returned by validate, test, package and verify. Use normal, empty, error
 and denied previews before release. Verify old clients reject v3 pages and
 that input values stay unchanged when switching language in General.
+
+## Reproduce an isolated installation
+
+Start from a clean template. Use Node 24.12 or newer and a matching debug AidesServer executable with AidesComponentRunner beside it. The developer only needs the public tools, the component repository and those binaries. The CLI does not open the installed app. From a template checkout, run the README commands first, then run
+
+~~~sh
+node .aides-tools/cli/isolated.mts dist/writing-1.0.0.zip
+~~~
+
+Set AIDES_DEBUG_SERVER to the absolute executable path. The helper verifies the adjacent checksum, creates a private data directory and model cache, starts one loopback process, pairs a disposable client and installs the final ZIP. It joins an Area, grants a Skill, removes the membership, uninstalls and stops its own process. A packaged production server refuses the import. For a dataset with one local read operation, pass a second argument pointing to a host fixture. A third argument may name the previous ZIP for an upgrade rehearsal. Use a dash for an omitted fixture. The test selects the declared entry, invokes its read through a real page and checks that data survives removal.
+
+~~~json
+{"connector":"tasks","kind":"widget","page":"due","operation":"due","input":{}}
+~~~
+
+Review the [caller matrix](../specifications/v1/README.md) and the field reported by validation. Unknown references need a same-installation dependency. A source needs a readable operation. A network read needs explicit scope and outbound permission. Use a mock service for writes, and separately review the real approval screen. Isolated preview and mock tests alone cannot verify a live grant.

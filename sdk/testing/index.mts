@@ -26,7 +26,7 @@ export function mockHost(opts:MockOptions={}) {
   }
   const sdk = {
     config:structuredClone(opts.config??{}),resources:structuredClone(opts.resources??{}),
-    context:structuredClone(opts.context??{}),runtime:{limit},operations:{read},storage:{query:read},
+    context:structuredClone({now:'2026-01-01T00:00:00Z',today:'2026-01-01',timeZone:'UTC',locale:'en',offsetMinutes:0,...opts.context}),runtime:{limit},operations:{read},storage:{query:read},
     proposals:{create},log:(s:string)=>{ if(log.length<16) log.push(String(s).slice(0,128)) }
   }
   return {sdk,calls,log}

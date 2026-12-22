@@ -10,7 +10,7 @@ node cli/index.mts verify dist/writing-1.0.0.zip dist/writing-1.0.0.zip.sha256
 node --test cli/test/*.test.mts
 ~~~
 
-For native presentation 3, keep English in `component/locales/en.json` and add
+For native presentations 3 and 4, keep English in `component/locales/en.json` and add
 one file per optional language. Run `node cli/index.mts locales component`
 to list coverage, untranslated keys and unused English messages.
 
@@ -20,3 +20,5 @@ and [runtime types](sdk/typescript/index.d.ts). Append --json for machine-readab
 [Development and release guide](docs/development.md) · [Validation cases](conformance) · [Official catalog](registry/README.md) · [Contributing](CONTRIBUTING.md)
 
 The official catalog uses a [signed envelope](specifications/registry/v1/README.md) and canonical ZIPs built from verified Git tags. Anyone can develop, test and distribute an independent component without a registry entry.
+
+Production installation uses the signed official catalog. For local testing, follow the [isolated debug walkthrough](docs/development.md#reproduce-an-isolated-installation).

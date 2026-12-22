@@ -39,3 +39,9 @@ Withdraw an affected version using withdrawnThrough, or suspend the source compl
 For key rotation, distribute both trusted keys through reviewed client and website updates, verify recovery of the new key, switch the signer and signingID, republish, and retire the prior key deliberately. If a key may have leaked, disable publication immediately, revoke access, and distribute replacement trust through an independently authenticated application update.
 
 After an outage longer than the signing lifetime, consumers still reject the expired catalog. The publisher can recover its revision and identity history by rechecking the old signed bytes at their last valid instant and matching the archived snapshot. It must finish a fresh upstream validation and publish a higher signed revision. Invalid signatures and missing snapshots always block recovery.
+
+## Reusable workflow rotation
+
+Audit the full commit of check.yml in the tools repository. Compare its checkout permissions and companion release workflow. Add a reviewed immutable revision to reviewedChecks in registry/sources.mts before migrating package workflows. For each tag, the resolver requires the successful push on protected main, the same repository IDs, and a single referenced check workflow whose full path and resolved SHA agree. The scanner records the actual revision per package. Keep previous pins until every eligible tag using them has been replaced or deliberately withdrawn. A retired pin fails closed.
+
+A failed source stops the scan before storage writes. Inspect the reported ID and prior version. On rate limiting, wait until the reported reset or retry interval and rerun the full scan. The expiry warning includes the absolute deadline. Restore a healthy source or use a reviewed withdrawal before that time. Never renew from unchecked data or restore an expired pointer.
