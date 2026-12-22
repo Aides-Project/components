@@ -20,3 +20,15 @@ Preserve the effects and availability arrays in order with unique members. Inclu
 These declarations describe requests. Only the host can install, authorize, select resources or schedule operations. Match updates by numeric source identity and ID. Reject downgrades, same-version changes, removed entries and source conflicts. Historical snapshots at /v1/snapshots/REVISION.json serve audit only. Remove an entry in a newer signed revision to withdraw it. Existing independent GitHub and local installations retain their sources.
 
 See the [Node verifier](../../../registry/verify.mts) and [synthetic cross-platform test vectors](../../../conformance/registry/vectors.json). Pin the verifier and trusted keys through a reviewed application or build update. During key rotation, ship both public keys first, switch the signer with a higher revision, then retire the old key after migration.
+
+### Development compatibility
+
+Development mirrors with independent test keys may exercise the host adapter
+and require minAidesVersion 0.9.0 or later. Keep the adapter and exact effects
+in the signed projection. An older reader rejects the entire catalog on an
+unknown adapter before checking individual minimum versions. Never substitute
+a legacy adapter or downplay the requested authority. The publisher blocks
+these entries for pinned production signing IDs before writing any object.
+Use a separately versioned catalog and coordinated client and website support
+before publishing packages that require this capability. The legacy v1
+production channel must remain readable by existing installations.

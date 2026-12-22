@@ -76,6 +76,11 @@ export async function publish(store: Store, signer: Signer, sources: Source[], r
     const now = clock()
     let revision = (prior?.payload.revision ?? 0) + 1
     const proposed = next(revision,candidates,now)
+    // Legacy readers reject an entire v1 catalog containing an unknown adapter.
+    // Keep the extension on independently signed development mirrors only.
+    if (Object.hasOwn(keys,signer.keyId))
+      requireThat(!proposed.entries.some(e=>e.capabilities.some(c=>c.adapter==='host')),
+        'Host operations require a separately versioned production catalog')
     for (const {entry,zip} of candidates) await immutable(store,packagePath(entry),zip)
     if (current && prior && prior.keyId === signer.keyId && Date.parse(prior.payload.expiresAt) > now + week
       && isDeepStrictEqual(prior.payload.entries,proposed.entries)) {

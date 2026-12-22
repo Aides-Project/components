@@ -40,7 +40,9 @@
             "properties":{"kind":{"enum":["connector","skill","view","widget"]},"id":{"$ref":"#/$defs/id"}}}
         },
         "capabilities":{"type":"array","items":{"$ref":"#/$defs/capability"}}
-      }
+      },
+      "if":{"properties":{"capabilities":{"contains":{"properties":{"adapter":{"const":"host"}}}}}},
+      "then":{"properties":{"minAidesVersion":{"not":{"pattern":"^0\\.[0-8]\\."}}}}
     },
     "capability":{
       "type":"object","additionalProperties":false,"required":["connector","operation","effects","availability","adapter","resources"],
@@ -49,7 +51,7 @@
         "operation":{"$ref":"#/$defs/id"},
         "effects":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["read","create","update","delete","execute","outbound"]}},
         "availability":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["agent","view","widget","automation","script"]}},
-        "adapter":{"enum":["http","storage","files","javascript","cli","mcp","browser"]},
+        "adapter":{"enum":["http","storage","files","javascript","cli","mcp","browser","host"]},
         "resources":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
         "connection":{"$ref":"#/$defs/id"},
         "destination":{"type":"string","pattern":"^https://[a-z0-9.-]+$"},

@@ -1,9 +1,10 @@
 import { test } from 'node:test'
+import hosts from '../../conformance/host.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
-import { signingKey } from '../../registry/sign.mts'
+import { signingKey, signingID } from '../../registry/sign.mts'
 import { publish } from '../../registry/generate.mts'
-import { verify, packagePath, lifetime } from '../../registry/verify.mts'
+import { verify, packagePath, lifetime, validatePayload } from '../../registry/verify.mts'
 import { describe } from '../../registry/package.mts'
 import { pointer, signedRequest, type Store, type Stored } from '../../registry/r2.mts'
 import { folder, pack, sha256 } from '../lib/archive.mts'
@@ -132,4 +133,26 @@ test('recovery after expiry preserves the origin revision and still requires a f
   assert.equal((await run(late)).revision,2)
   assert.equal(verify(objects.get(pointer)!.bytes,signer.keys,undefined,late()).payload.revision,2)
   assert.throws(()=>verify(original,signer.keys,undefined,late()),/expired/)
+})
+
+test('Host operations survive signed test projection and stay out of the legacy production catalog',async()=>{
+  const sample=hosts.find(v=>v.name==='service.read')!
+  const manifest={id:'demo',name:'Demo',schemaVersion:1,minAidesVersion:sample.minimum,version:'1.0.0',
+    connectors:[{id:'demo',name:'Demo',entry:'connector/demo.json'}]}
+  const files=new Map([['component.json',Buffer.from(JSON.stringify(manifest))],
+    ['connector/demo.json',Buffer.from(JSON.stringify({...sample.connector,resources:[{id:'extra'}]}))]])
+  const zip=pack(files)
+  const origin={...source,id:'demo'}
+  const entry=describe(zip,{...origin,commit:'1'.repeat(40)})
+  assert.deepEqual(entry.capabilities,[{connector:'demo',operation:'run',adapter:'host',effects:['read','outbound'],
+    availability:['view','agent','widget'],resources:[],connection:'account',destination:'https://example.org'}])
+  const candidate=async()=>({entry,zip,runID:75,toolsCommit})
+  const {store,objects}=memory()
+  await assert.rejects(publish(store,key(signingID),[origin],candidate,now),/separately versioned/)
+  assert.equal(objects.size,0)
+  await publish(store,signer,[origin],candidate,now)
+  const {payload}=verify(objects.get(pointer)!.bytes,signer.keys,undefined,epoch)
+  assert.deepEqual(payload.entries,[entry])
+  for(const minAidesVersion of ['0.8.999','0.7.1'])
+    assert.throws(()=>validatePayload({...payload,entries:[{...entry,minAidesVersion}]},epoch),/require 0.9.0/)
 })

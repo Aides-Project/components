@@ -9,7 +9,7 @@ export function capabilities(connectors: Connector[]): Capability[] {
     const origin = url ?? c.connections?.find((item:any) => item.id === op.connection)?.origin
     return {
       connector:c.id, operation:op.id, effects:op.effects, availability:op.availability, adapter,
-      resources:[...new Set<string>((c.resources ?? []).map((item:any) => item.type))],
+      resources:[...new Set<string>((c.resources ?? []).map((item:any) => item.type).filter((type:unknown)=>type!==undefined))],
       ...(op.connection && {connection:op.connection}),
       ...(origin && {destination:new URL(origin).origin}),
       ...(program && {program})
