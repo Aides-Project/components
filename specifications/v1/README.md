@@ -309,3 +309,12 @@ commit, select all staged paths and supply a nonempty `message` of at most
 2048 UTF-8 bytes. The host checks the repository and identity. If the
 selection changes, refresh the status and request new approval. These
 actions cannot run on page load, in a script or in the background.
+
+### Standard OAuth references
+
+The reserved `oauth.` prefix selects a separately signed
+[OAuth v1 profile](../oauth/v1/README.md). This narrows the service/read
+row to a single dedicated View operation with an explicit connection,
+a service resource, empty input and a fixed scalar projection. Run the
+[registration cross-check](../../docs/development.md#check-a-standard-oauth-reference)
+on the final ZIP. A profile reference alone grants no access.

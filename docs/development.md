@@ -137,3 +137,38 @@ Run `node --test cli/test/host.test.mts` to check the shared declarations
 and automatic page loads. In an isolated workspace, use a disposable
 repository and confirm the Widget needs an active binding. Check that
 switching targets or revoking the directory blocks future reads.
+
+## Check a standard OAuth reference
+
+Start with the [OAuth v1 contract](../specifications/oauth/v1/README.md).
+From the tools root, create a temporary connector-only test component.
+The snapshot and the independently supplied source record stay outside it.
+
+~~~sh
+work=$(mktemp -d)
+mkdir -p "$work/component/connector"
+cp conformance/oauth/component.json "$work/component/"
+cp conformance/oauth/connector.json "$work/component/connector/demo.json"
+node cli/index.mts oauth conformance/oauth/payload.json
+node cli/index.mts inspect "$work/component"
+node cli/index.mts validate "$work/component"
+node cli/index.mts oauth conformance/oauth/payload.json "$work/component" conformance/oauth/source.json
+node cli/index.mts package "$work/component" "$work/dist"
+node cli/index.mts verify "$work/dist/demo-1.0.0.zip" "$work/dist/demo-1.0.0.zip.sha256"
+node cli/index.mts oauth conformance/oauth/payload.json "$work/dist/demo-1.0.0.zip" conformance/oauth/source.json --json
+node --test cli/test/oauth-*.test.mts
+~~~
+
+The ordinary package commands check the dedicated connector shape.
+The oauth command accepts an unsigned payload and optionally matches every
+OAuth reference in a directory or canonical ZIP. Supply repository,
+repositoryID and ownerID from the independently reviewed registration as
+shown in [source.json](../conformance/oauth/source.json). An optional id
+must also match the manifest. The command checks structure offline and can
+inspect expired or withdrawn records for debugging. It cannot authenticate
+the source, verify the signature or grant access.
+
+Use the [isolated signing exercise](../registry/README.md#exercise-the-oauth-mirror-offline)
+with a matching native View and synthetic provider before considering a
+real integration. Verify denied access before connection and after revocation,
+including with a second installation and an unregistered copy.
