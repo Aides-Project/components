@@ -120,3 +120,8 @@ away from new endpoints. Restore a withdrawn service only with a higher
 reviewed revision. A failed download may use an unexpired verified cache.
 Never infer trust from the component's display fields, a user URL or a stale
 cache. Existing signed catalog v1 and v2 packages stay byte-for-byte intact.
+
+The IDs `googledrive` and `googledriveagent` are reserved. Use the
+[dedicated Drive host profiles](../../v1/README.md#google-drive-services)
+for the separate human and Agent workflows. Neither accepts a standard
+OAuth reference or a package-selected Google endpoint.

@@ -245,3 +245,36 @@ support, denial, revocation after review, concurrent edits and uncertain
 delivery. Verify the actual target and receipt. Leave the prior offline
 source available under its own binding. Changing sources always requires
 an explicit choice.
+
+## Check Google Drive declarations offline
+
+The [Drive contract](../specifications/v1/README.md#google-drive-services)
+defines two distinct callers. Use Node.js 24.12 or later from the tools
+root. This connector-only demonstration has no account access.
+
+~~~sh
+work=$(mktemp -d)
+mkdir -p "$work/component/connector"
+cp conformance/drive/component.json "$work/component/"
+cp conformance/drive/googledrive*.json "$work/component/connector/"
+node cli/index.mts inspect "$work/component" "$work/types.d.ts"
+node cli/index.mts validate "$work/component"
+node cli/index.mts test "$work/component" conformance/drive/contracts.json
+node cli/index.mts package "$work/component" "$work/dist"
+node cli/index.mts verify "$work/dist/demo-1.0.0.zip" "$work/dist/demo-1.0.0.zip.sha256"
+node --test cli/test/drive-*.test.mts
+~~~
+
+Check `hostRequirements` for file, service and driveView at version 1.
+The SDK [driveConnector](../sdk/testing/drive.mts) factory returns a new
+declaration for `googledrive` or `googledriveagent`. Ship only the selected
+static declarations with your package. Use the
+[typed inputs](../sdk/typescript/drive.d.ts) and the generated types for
+each connector. Check the offline [rejection cases](../conformance/drive/invalid.json)
+before changing any contract. Regenerate the schema with
+`node cli/lib/generate-drive-schema.mts` and check the matching host fixtures.
+
+For installation testing, use the [isolated debug host](#reproduce-an-isolated-installation)
+with a build supporting driveView. Leave out the optional read fixture.
+The isolated helper refuses outbound operations. A successful ZIP check
+cannot verify Google registration, eligibility, approval or delivery.

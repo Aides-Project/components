@@ -30,3 +30,6 @@ For a host-managed, read-only OAuth service, see the
 For device-bound Apple services, see the [Apple v1 contract](specifications/v1/README.md#apple-services),
 [operation table](specifications/v1/apple-routes.json) and
 [offline declaration example](docs/development.md#declare-an-apple-service).
+
+For Google Drive, review the separate [View and Agent contracts](specifications/v1/README.md#google-drive-services)
+and [check both declarations offline](docs/development.md#check-google-drive-declarations-offline).

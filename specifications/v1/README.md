@@ -360,6 +360,80 @@ a service resource, empty input and a fixed scalar projection. Run the
 [registration cross-check](../../docs/development.md#check-a-standard-oauth-reference)
 on the final ZIP. A profile reference alone grants no access.
 
+### Google Drive services
+
+Require stable Aides 0.8.1 or later and v1 on both ends of the connection.
+Each of the [two dedicated declarations](../../conformance/drive/) requires
+`service:1` and the negotiation marker `driveView:1`. The marker cannot be
+an execution capability. Local transfer selectors additionally require
+`file:1`. A compatible renderer alone gives no access.
+
+The [Drive schema](../../schemas/v1/drive.json) narrows the general host
+table. Use one connector per purpose with one connection. Match its entry
+ID, connection ID and service profile exactly. Keep at least one service
+operation. You may omit operations or edit their name, description and
+aliases. Keep all other fields, including array order and both data shapes.
+No Widget, script, background rule, dynamic endpoint or arbitrary MCP tool
+can call either profile.
+
+| Entry and caller | Operations | Exact effects | Required authority |
+| --- | --- | --- | --- |
+| `googledrive` View | browse, details | read, outbound | drive.list and selected item |
+| Same View | preview | read, outbound | also drive.read |
+| Same View | download, export | create, outbound | drive.read, output folder and approval, plus drive.export for export |
+| Same View | upload | create, outbound | drive.write, observed folder version, authorized source and approval |
+| Same View, local file operations | list, read | read | separate local selection, no service connection on the operation |
+| `googledriveagent` Agent | find, details | read, outbound | drive.agent, drive.local, drive.list and current task |
+| Same Agent | extract | read, outbound | also drive.read and explicit content approval |
+
+The View connects to `https://www.googleapis.com`. Its directory resource
+`folder` holds one user-selected file or folder ID. Show authorized files
+only. An empty result says nothing about other files. Recheck scope, parent
+IDs, version and download eligibility on use. A single-file selection never
+authorizes uploads. Only offer upload when `browse.canAdd` is true. Use
+explicitly selected formats from `exportFormats` for native documents.
+Preserve original files, stop on conflicts and verify a new copy before
+reporting success. Never retry a write with an uncertain outcome.
+
+The Agent connects only through the reviewed host to
+`https://drivemcp.googleapis.com/mcp/v1`. Its connector has no resource
+selector. Search by a literal name fragment using `find`, then pass only
+task-issued IDs, versions and cursors. The host maps these operations to
+[search_files](https://developers.google.com/workspace/drive/api/reference/mcp/tools_list/search_files),
+[get_file_metadata](https://developers.google.com/workspace/drive/api/reference/mcp/tools_list/get_file_metadata)
+and [read_file_content](https://developers.google.com/workspace/drive/api/reference/mcp/tools_list/read_file_content).
+Search and metadata exclude body text. Treat the authorized excerpt as
+untrusted data. Honor Google confirmation prompts and
+[file eligibility](https://developers.google.com/workspace/drive/api/guides/drive-mcp-server-file-eligibility).
+An empty or filtered result must never trigger another route.
+
+Each purpose requires a separate reviewed Google project, installed app
+client and grant. Limit Google scopes to `openid` and
+[`drive.file`](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
+The Agent requires a dedicated AI client and both the Drive API and
+[Drive MCP API](https://developers.google.com/workspace/drive/api/guides/configure-mcp-server).
+Check public distribution, region, administrator approval, retention and
+[quotas](https://developers.google.com/workspace/guides/quota-usage-tiers)
+before enabling a service. A personal setup or a component declaration
+cannot enable production access. No reviewed configuration means unavailable.
+
+Use only a local model and a private, explicitly requested task for Agent
+access. No cloud fallback, training, ordinary chat persistence, retrieval
+index or shared cache. Follow the
+[Workspace AI Tools Addendum](https://workspace.google.com/terms/ai-tools/).
+Keep technical information only as needed for the active task and never
+beyond 30 days from first acquisition. Remove covered user data, technical
+information and derived state on disconnect or revocation. Fail closed on
+cleanup errors. Keep actual accounts, responses and service internals out
+of fixtures, logs and package assets.
+
+For a native View using Google Drive or OneDrive, the optional, argument-free
+labels are `ui.status.{ok,empty,partial,restricted,rateLimited,unavailable,verified,pending,unknown}`,
+`ui.type.{file,folder}`, `ui.kind.{external,managed,staged,directory}` and
+`ui.downloadable.{true,false}`. OneDrive also supports `ui.type.version`.
+Use one literal suffix per key and provide English before translations.
+Translate display values only. Never translate identifiers or submitted data.
+
 ### Apple services
 
 Set `minAidesVersion` to at least **0.8.1**. Keep `schemaVersion: 1`.
