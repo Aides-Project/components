@@ -116,6 +116,9 @@ weather restrictions and native localization checks with the same workflow
 permissions. [The map preview revision](https://github.com/Aides-Project/components/actions/runs/51358604033)
 (`bb2d56b006abea5aeef6d83cda1ef158d635e01b`) verifies declared map actions
 and limits optional localized labels to dedicated map controls.
+[Panel and configuration labels](https://github.com/Aides-Project/components/actions/runs/51359733317)
+(`5e3d8703b6fb866105a1fd88a3a529104d2b8a6e`) match the native contexts
+and the Dictionary example now uses the desktop lookup response.
 Existing releases keep their original workflow revisions.
 
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
