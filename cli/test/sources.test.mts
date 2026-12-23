@@ -107,6 +107,30 @@ test('each reviewed immutable workflow resolves to its actual revision',async()=
     }
   }
 })
+test('the OAuth template check pin qualifies only with matching protected main evidence',async()=>{
+  // The single reference from template-comp-repo d00d6d2, run 51331506430.
+  // Only the workflow reference transfers to a registered package's own CI.
+  const sha='979c7e822a3f569750b74ede48faa4b0455fa79f'
+  const previous='e1337eb75ffa3eab055106543100abb69d5bdae2'
+  const check=(sha:string)=>({path:'Aides-Project/components/.github/workflows/check.yml@'+sha,sha})
+  const {get,read,run}=fixture()
+  run.referenced_workflows=[check(sha)]
+  assert.equal((await resolveSource(source,undefined,get,read))?.toolsCommit,sha)
+  run.head_branch='development/authorization'
+  await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
+  run.head_branch='main'
+  for(const references of [
+    [check('c'.repeat(40))],
+    [{...check(previous),sha}],
+    [{...check(sha),sha:previous}],
+    [check(sha),check(previous)]
+  ]) {
+    run.referenced_workflows=references
+    await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
+  }
+  run.referenced_workflows=[check(previous)]
+  assert.equal((await resolveSource(source,undefined,get,read))?.toolsCommit,previous)
+})
 test('mixed sources stay ordered, identify a failure and stop on rate limiting',async()=>{
   const entries=Array.from({length:100},(_,i)=>({...source,id:'test-'+i,repositoryID:i+1}))
   let calls=0
