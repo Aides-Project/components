@@ -43,7 +43,9 @@ test('A mixed connector keeps the prior operation and cannot smuggle in a second
   const {connector}=vectors.find(v=>v.name==='apple.dictionary.lookup')!
   const mix=(...operations:object[])=>({...connector,operations:[reader,...connector.operations,...operations]})
   assert.deepEqual(requirements(validate(files(mix())).connectors),{content:1,apple:1})
-  assert.throws(()=>validate(files(mix(),'0.8.1-rc.1')),{code:'version'})
+  for(const minimum of ['0.8.1-rc.1','0.8.9223372036854775808','1.'+'9'.repeat(400)+'.0'])
+    assert.throws(()=>validate(files(mix(),minimum)),{code:'version'})
+  assert.doesNotThrow(()=>validate(files(mix(),'0.8.9223372036854775807')))
   assert.throws(()=>validate(files(mix(vectors[0].connector.operations[0]))),{code:'host',field:'connector/demo.json#/operations'})
 })
 
