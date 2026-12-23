@@ -89,9 +89,9 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
   walk(page,path,'page')
 }
 
-// The native storage renderer translates only known display values. Never
+// The native renderer translates only known display values. Never
 // promote arbitrary service text, filenames or status strings to locale keys.
-function storageLabels(manifest:Obj,views:Set<string>,connectors:Obj[]) {
+function nativeViewLabels(manifest:Obj,views:Set<string>,connectors:Obj[]) {
   const links=new Set<string>()
   for(const entry of manifest.views??[]) {
     if(!views.has(entry.entry)) continue
@@ -101,10 +101,27 @@ function storageLabels(manifest:Obj,views:Set<string>,connectors:Obj[]) {
   const labels=new Set<string>()
   for(const c of connectors) {
     if(!links.has('connector:'+c.id)) continue
-    for(const {execution:e,availability} of c.operations??[]) {
+    for(const {id:operation,execution:e,availability} of c.operations??[]) {
       const id=e.profile?.id
-      if(e.adapter!=='host'||e.capability!=='service'||!availability.includes('view')||
-        !['googledrive','onedrive'].includes(id)) continue
+      if(e.adapter!=='host'||!availability.includes('view')) continue
+      if(e.capability==='apple' && ['apple.pages','apple.numbers','apple.keynote'].includes(id)) {
+        if(operation==='templates') {
+          for(const suffix of ['default','clear','next']) labels.add('ui.template_'+suffix)
+        } else if(id==='apple.numbers') {
+          if(['inspect','cells','formula','format','sort'].includes(operation))
+            for(const kind of ['text','number','boolean','date','empty']) labels.add('ui.kind.'+kind)
+        } else if(operation==='open') labels.add('ui.status.opened')
+        else if(['present','next','previous','stop'].includes(operation)) {
+          labels.add('ui.status.playing')
+          labels.add('ui.status.stopped')
+        } else if(operation!=='inspect') {
+          labels.add('ui.status.verified')
+          for(const state of ['local','cloudOnly','downloading','pendingUpload','synced','conflict','error','unknown'])
+            labels.add('ui.state.'+state)
+        }
+        continue
+      }
+      if(e.capability!=='service'||!['googledrive','onedrive'].includes(id)) continue
       for(const status of ['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown'])
         labels.add('ui.status.'+status)
       for(const kind of ['external','managed','staged','directory']) labels.add('ui.kind.'+kind)
@@ -135,8 +152,8 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   }
   const en=locales.get('en')
   requireText(en,'locales/en.json','Every v3 UI needs the English source dictionary.')
-  const optional=['component.name','component.description','ui.previous_week','ui.next_week','ui.today','ui.start_date','ui.new_event','ui.move_event','ui.event_title','ui.all_day_date','ui.cancel','ui.create_event','ui.filter','ui.no_results','ui.no_visible_entries','ui.copy']
-  optional.push(...storageLabels(manifest,new Set(modern.map(({path})=>path)),connectors))
+  const optional=['component.name','component.description','ui.previous_week','ui.next_week','ui.today','ui.start_date','ui.new_event','ui.move_event','ui.event_title','ui.all_day_date','ui.cancel','ui.create_event','ui.filter','ui.no_results','ui.no_visible_entries','ui.copy','ui.bool.true','ui.bool.false']
+  optional.push(...nativeViewLabels(manifest,new Set(modern.map(({path})=>path)),connectors))
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
   for(const k of optional) if(Object.hasOwn(en,k)) {

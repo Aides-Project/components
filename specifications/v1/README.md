@@ -124,6 +124,9 @@ Plain display strings are literals. References are valid in the following slots.
 - Optional native UI labels use `ui.` followed by previous_week, next_week,
   today, start_date, new_event, move_event, event_title, all_day_date, cancel,
   create_event, filter, no_results, no_visible_entries or copy.
+  From 0.8.1, `ui.bool.true` and `ui.bool.false` label JSON booleans in
+  display columns. The strings "true" and "false" remain literal. Explicit
+  option labels and dedicated Drive labels take precedence.
 
 A text control can bind 1–16 named arguments to a single row or state field.
 Names start with an ASCII letter and contain letters, digits or underscores.
@@ -487,6 +490,23 @@ automatic data source. Use an explicit reviewed action.
 | notes, shortcuts | Protect locked and complex notes. Bind a specific shortcut and constrain its inputs and outputs. |
 | photos, music | Scope access to the authorized selection or collection. Music is limited to metadata, navigation and playlist management. |
 | files | Bind the selected device resource. Distinguish metadata, downloading, reading, creating a copy and opening a viewer. |
+
+On a View linked to Pages, Numbers or Keynote, use these optional native
+labels without arguments. Provide one literal English key per suffix before
+adding translations. The selected component language applies to display only.
+
+- For `templates`, provide `ui.template_default`, `ui.template_clear` and
+  `ui.template_next` for the default, clear selection and next offset labels.
+- Pages and Keynote use `ui.status.opened` for opening, `ui.status.verified`
+  for saved copies and `ui.state.{local,cloudOnly,downloading,pendingUpload,synced,conflict,error,unknown}`
+  for file state. Keynote also uses `ui.status.playing` and `ui.status.stopped`
+  for presentation controls.
+- Numbers uses `ui.kind.{text,number,boolean,date,empty}` for cell kinds.
+  Preserve the cell content, formulas, display text and names as supplied.
+
+Unknown values remain literal. A matching word in another operation, field or
+file name does not select a message. Keep all operation inputs, approvals and
+receipt data unchanged when switching languages.
 
 Both input and output use object schemas. Every object in the input,
 including an array item, requires `additionalProperties: false`. Give each
