@@ -10,6 +10,7 @@ import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {archive,sha256,unzip} from './lib/archive.mts'
 import {validate} from './lib/validator.mts'
+import {manageRequest,requirements,checkServer,checkInstallation} from './lib/isolated.mts'
 
 const [path,casePath,priorPath]=process.argv.slice(2)
 const executable=process.env.AIDES_DEBUG_SERVER
@@ -17,7 +18,8 @@ assert(path && executable && isAbsolute(executable),'Set AIDES_DEBUG_SERVER to a
 function verified(path:string){
   const zip=archive(path)
   assert.equal(sha256(zip),readFileSync(path+'.sha256','utf8').trim().split(/\s+/)[0])
-  return {...validate(unzip(zip)),zip:zip.toString('base64')}
+  const files=unzip(zip), parsed=validate(files)
+  return {...parsed,files,required:requirements(parsed.connectors),zip:zip.toString('base64')}
 }
 const current=verified(path), prior=priorPath?verified(priorPath):undefined
 if(prior) assert.equal(current.manifest.id,prior.manifest.id)
@@ -57,20 +59,27 @@ try {
   assert(token)
   const area=randomUUID().toUpperCase()
   await call('areas',{name:'Disposable area',icon:'book',id:area})
-  const api=(action:string,fields={})=>call('components/manage',{action,...fields})
+  const api=(action:string,fields={})=>call('components/manage',manageRequest(action,fields))
   const catalog=()=>api('catalog',{area})
   const edit=async(action:string,fields:object)=>api(action,{revision:(await catalog()).revision,...fields})
-  const {workspaceID,installations}=await catalog()
+  const initial=await catalog(), {workspaceID,installations}=initial
   assert(workspaceID&&!installations.length)
-  let previous:string|undefined
-  if(prior) previous=(await edit('install',{zip:prior.zip})).installation
-  const {installation,generation}=await edit('install',{zip:current.zip,installation:previous})
-  assert(installation && (!previous || previous===installation))
+  checkServer(initial,current.required)
+  async function install(pkg:typeof current,previous?:string){
+    const before=await catalog()
+    checkServer(before,pkg.required)
+    const result=await api('install',{revision:before.revision,zip:pkg.zip,installation:previous})
+    assert(result.installation && (!previous || previous===result.installation))
+    checkInstallation(await catalog(),pkg.required,result.installation,result.generation)
+    return result
+  }
+  const previous=prior?(await install(prior)).installation:undefined
+  const {installation,generation}=await install(current,previous)
   await edit('join',{area,workspaceID,installation,generation})
   assert.equal((await catalog()).bindings.length,0)
   async function bind(kind:string,entry:string,fields={}){
     await edit('bind',{binding:{area,installation,kind,entry,enabled:true,...fields}})
-    const row=(await catalog()).bindings.find((b:any)=>b.kind===kind&&b.entry===entry)
+    const row=(await catalog()).bindings.find((b:any)=>b.installation===installation&&b.area===area&&b.kind===kind&&b.entry===entry)
     assert(row)
     return row
   }
@@ -84,7 +93,7 @@ try {
     const kind=input.kind==='widget'?'widget':'view'
     const page=current.manifest[kind+'s'].find((x:any)=>x.id===input.page)
     assert(page && op.availability.includes(kind))
-    const version=JSON.parse(unzip(archive(path)).get(page.entry)!.toString()).presentationVersion
+    const version=JSON.parse(current.files.get(page.entry)!.toString()).presentationVersion
     await edit('createDataset',{area,installation,entry:c.id,name:'Synthetic dataset'})
     dataset=(await catalog()).datasets[0].id
     const grant=await bind('connector',c.id,{dataset,operations:ops.map(x=>x.id)})
@@ -102,7 +111,7 @@ try {
   const final=await catalog()
   assert(!final.installations.length&&!final.bindings.length)
   if(dataset) assert(final.datasets.some((s:any)=>s.id===dataset))
-  console.log(JSON.stringify({id:current.manifest.id,verified:true,updated:!!prior,read:input?.operation,retained:!!dataset,uninstalled:true}))
+  console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,read:input?.operation,retained:!!dataset,uninstalled:true}))
 }finally{
   if(child.exitCode===null) {
     child.kill('SIGTERM')
