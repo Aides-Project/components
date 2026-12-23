@@ -54,6 +54,12 @@ function agent(id:'find'|'details'|'extract',name:string,description:string,inpu
   return operation('googledriveagent',id,name,description,input,result(id))
 }
 
+const file={handle:token,name,size,mediaType:text,kind:choice('external','managed','staged','directory')}
+function local(id:'list'|'read',name:string,description:string,input:Shape,output:Shape) {
+  return {id,name,description,input,output,resources:['folder'],availability:['view'],effects:['read'],
+    execution:{adapter:'host',version:1,capability:'file',action:id}}
+}
+
 const declarations:Record<DriveProfile,Obj>={
   googledrive:{
     connections:[{id:'googledrive',origin:'https://www.googleapis.com'}],
@@ -71,7 +77,13 @@ const declarations:Record<DriveProfile,Obj>={
         object({...save,format},[...saveKeys,'format']),receipt,'create'),
       view('upload','Upload a copy','Create one new file. Stop on conflict and verify the saved content.',
         object({resource,folder,folderVersion:string(1,1024),handle:token,name,digest:token},
-          ['resource','folderVersion','handle','name','digest']),listing(true),'create')
+          ['resource','folderVersion','handle','name','digest']),listing(true),'create'),
+      local('list','List selected local files','Show only the separately authorized local source and output folder.',
+        object({resource,limit:{type:'integer',minimum:1,maximum:200},offset:{type:'integer',minimum:0,maximum:10000}},[]),
+        object({items:array(object({...file,more:{type:'boolean'}},Object.keys(file)),200),
+          offset:size,more:{type:'boolean'},directory:token},['items','offset','more'])),
+      local('read','Check the selected file','Verify a local file handle, name and digest for upload.',
+        object({resource,handle:token},['handle']),object({...file,digest:token}))
     ]
   },
   googledriveagent:{
