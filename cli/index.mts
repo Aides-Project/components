@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, mkdirSync, writeFileSync, lstatSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
+import { controlRefs, previewControls } from './lib/controls.mts'
 import { requirements } from './lib/isolated.mts'
 import { checkCases } from './lib/cases.mts'
 import { checkOAuth } from './lib/oauth-command.mts'
@@ -35,12 +36,17 @@ function run() {
   const {manifest,connectors,pages,locales} = validate(files)
   const {id,version} = manifest
   if (command==='locales') return {id,locales:locales??null}
-  if (command==='preview') return preview(path,pages,target,extra,fixture,language)
+  if (command==='preview') {
+    if(!extra||extra==='normal') previewControls(controlRefs(manifest,files),target??pages[0],fixture)
+    return preview(path,pages,target,extra,fixture,language)
+  }
   if (command==='inspect') {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
     const hostOperations=connectors.flatMap(c=>(c.operations??[]).filter((op:any)=>op.execution.adapter==='host')
       .map((op:any)=>({connector:c.id,operation:op.id,...op.execution})))
-    return {manifest,pages,locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations,hostRequirements:requirements(connectors)})}
+    const hostRequirements=requirements(connectors,controlRefs(manifest,files))
+    return {manifest,pages,locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations}),
+      ...(Object.keys(hostRequirements).length && {hostRequirements})}
   }
   if (command==='validate') return {id,version,locales,files:[...files.keys()]}
   if (command==='migrate') {
@@ -61,7 +67,7 @@ function run() {
         renameSync(tmp,join(out,file))
       }
     }
-    const cases = command==='test'&&target?checkCases(target,connectors):undefined
+    const cases = command==='test'&&target?checkCases(target,connectors,controlRefs(manifest,files)):undefined
     return {id,version,filename,sha256:digest,cases,locales}
   }
   fail('command','command','Run aides-component --help for available commands.')

@@ -1,3 +1,4 @@
+import type {ControlRef} from './controls.mts'
 // The client knows the ABI. Neither the package nor the server may add support.
 import assert from 'node:assert/strict'
 import type {HostExecution} from '../../sdk/typescript/index.d.ts'
@@ -11,8 +12,8 @@ const supported:Record<HostExecution['capability'],HostExecution['version']>={
   file:1,format:1,account:1,content:1,sync:1,service:1,system:1,command:1,model:1,apple:1
 }
 
-// driveView is a negotiation marker, never an executable host capability.
-const advertised={...supported,driveView:1}
+// Display markers negotiate rendering support only.
+const advertised={...supported,driveView:1,plotView:1}
 
 export function manageRequest(action:string,fields:Obj={}){
   // Debug ZIP installation has a closed set of fields, unlike registry delivery.
@@ -21,7 +22,7 @@ export function manageRequest(action:string,fields:Obj={}){
   return {...fields,action,...(advertise?{hostCapabilities:advertised}:{})}
 }
 
-export function requirements(connectors:Obj[]){
+export function requirements(connectors:Obj[],controls:ControlRef[]=[]){
   const required:Record<string,number>={}
   for(const connector of connectors) for(const op of connector.operations??[]){
     const {execution}=op
@@ -37,6 +38,7 @@ export function requirements(connectors:Obj[]){
       if(driveProfile(profile)||paginated) required.driveView=advertised.driveView
     }
   }
+  if(controls.some(c=>c.node.type!=='map')) required.plotView=advertised.plotView
   return required
 }
 
@@ -84,8 +86,11 @@ export function planRead(pkg:{manifest:Obj,connectors:Obj[],files:Files},fixture
   const render=e.adapter==='host' && e.capability==='content' && e.action==='render' &&
     !e.profile && kind==='view' && !automatic
   assert(read(op) && (render || ['storage','javascript'].includes(e.adapter)),
-    'Only local dataset reads and explicit offline content previews are supported.')
-  if(!render) assert(connector.datasets?.length===1,'Select a connector with one local dataset.')
+    'Only local dataset reads, isolated calculations and explicit offline content previews are supported.')
+  const pure=e.adapter==='javascript'&&!e.reads?.length&&!connector.datasets?.length&&
+    !connector.resources?.length&&!connector.connections?.length
+  const dataset=!render&&!pure
+  if(dataset) assert(connector.datasets?.length===1,'Select a connector with one local dataset.')
   const operations=[op.id]
   for(const id of e.reads??[]){
     const child=connector.operations.find((x:Obj)=>x.id===id)
@@ -95,5 +100,5 @@ export function planRead(pkg:{manifest:Obj,connectors:Obj[],files:Files},fixture
   }
   assert(matches(op.input,input),'Fixture input does not match the operation.')
   const invocation={operation:op.id,input,...(automatic?{readOnly:true}:{})}
-  return {kind,entry:entry.id,connector:connector.id,page,dataset:!render,operations,invocation}
+  return {kind,entry:entry.id,connector:connector.id,page,dataset,operations,invocation}
 }
