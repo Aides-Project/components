@@ -264,6 +264,7 @@ descriptor alone does not guarantee a handler.
 | command, profile `git` | status, history, branches, diff | read | resource | agent, view |
 | command, profile `git` | stage, commit | update, execute | resource | agent, view |
 | model | generate | execute, outbound | binding | view |
+| apple (0.8.1+) | [per operation](apple-routes.json) | exact row | [selected source](#apple-services) | explicit subset of row |
 
 Require at least one resource reference in each resource-scoped operation.
 Only account, service and sync may name a connection. Endpoints always require
@@ -318,3 +319,94 @@ row to a single dedicated View operation with an explicit connection,
 a service resource, empty input and a fixed scalar projection. Run the
 [registration cross-check](../../docs/development.md#check-a-standard-oauth-reference)
 on the final ZIP. A profile reference alone grants no access.
+
+### Apple services
+
+Set `minAidesVersion` to at least **0.8.1**. Keep `schemaVersion: 1`.
+Require `apple: 1` in host capability negotiation independently of the
+release floor and page renderer. A compatible client still needs the
+selected device, service, application, entitlement and current authorization.
+An incompatible client must keep the previous compatible package. Never
+rewrite a signed package to add a capability.
+
+A connector declares exactly one resource entry with the following fields.
+Other resource IDs may coexist. The host binds the actual source and target
+device. Select the source in host UI on an explicit user request.
+
+~~~json
+{"id":"apple","type":"resource"}
+~~~
+
+For each operation, select a row from the [Apple v1 table](apple-routes.json)
+by **profile and operation**. Set the operation's `id` to the row's
+`operation`. Set `execution.profile.id` to its `profile` and
+`execution.action` to its `action`. Declare all and only the row's
+`effects` once each, in any order. Select a nonempty subset of its
+`callers` in `availability`, without duplicates. Set `resources` to
+`["apple"]` and omit `connection` and `verification`. The `apple.` prefix
+is reserved for this capability. Unknown routes and versions fail closed.
+
+~~~json
+{"adapter":"host","capability":"apple","version":1,"profile":{"id":"apple.dictionary"},"action":"read"}
+~~~
+
+A connector can retain non-Apple operations, but can select only one
+Apple profile. Use separate connectors if operation IDs collide or sources
+need independent bindings. An Apple operation never accepts a script or
+automation caller. Only a weather forecast permits a Widget. Some operations
+require a user-facing View even when the data is readable. For example,
+running a selected shortcut requires `execute` and `outbound`. Inspecting a
+Pages document requires `read` and `execute`, so a page cannot run it as an
+automatic data source. Use an explicit reviewed action.
+
+| Profile suffix | Source boundary |
+| --- | --- |
+| calendar, reminders | Use the selected calendar or list. Write-only calendar access cannot read events. Keep system reminders separate from local notifications. |
+| contacts, dictionary, translation | Project only selected fields or text. Language downloads and sharing selected text require separate user choices. |
+| weather, maps | Preserve source, attribution and legal notices. Manual locations require no current-device location grant. |
+| pages, numbers, keynote | Use authorized documents and destinations. Keep edits on approved copies and verify explicit exports. |
+| notes, shortcuts | Protect locked and complex notes. Bind a specific shortcut and constrain its inputs and outputs. |
+| photos, music | Scope access to the authorized selection or collection. Music is limited to metadata, navigation and playlist management. |
+| files | Bind the selected device resource. Distinguish metadata, downloading, reading, creating a copy and opening a viewer. |
+
+Both input and output use object schemas. Every object in the input,
+including an array item, requires `additionalProperties: false`. Give each
+array an item schema. The generic v1 schema limits apply. Each concrete
+input object has at most 128 fields, each array at most 10,000 items, and
+nesting ends at depth eight with the root at zero. Adapters can impose
+tighter limits. Use only the typed fields supported by the target handler.
+Do not pass a second operation, an arbitrary payload or executable content.
+
+The following input keys are reserved at every level, ignoring ASCII case.
+The same rules cover defaults, enum choices and runtime values.
+
+~~~text
+action operation profile capability device targetDevice deviceID targetDeviceID
+path url script command payload arguments bookmark credential token endpoint
+account workspace binding installation effects caller approval
+~~~
+
+Omit `resource` unless needed. Its only allowed spelling, location and
+value are the root string `"resource":"apple"`. The actual grant, account,
+device, resource identity and revision stay under host control. Output is
+a bounded data projection. It cannot authorize another read, transmission
+or model use. Keep imported copies distinct from references to originals.
+
+Confirm proposed changes against the selected service, real device, affected
+items and destination. Recheck the binding, source revision and permission
+at execution. Scope each outbound transfer separately, including sending
+content to a cloud model. Do not interpret a shared account label, a local
+sync folder or a similarly named file on another device as a substitute.
+A paused account, revoked binding or changed resource blocks further use.
+A fresh user selection and review are required before changing targets.
+
+Distinguish a denied grant, an unsupported service, an offline device,
+a locked or unavailable session and a conflict from an empty result.
+Offer recovery on the selected device where the OS requires it. Preserve
+the host's minimal receipt and report partial completion accurately.
+After cancellation, timeout or disconnect, a dispatched change may have
+an unknown result. Reconcile it before another attempt. Never imply that
+a local save confirms cloud synchronization.
+
+See the [SDK example](../../docs/development.md#declare-an-apple-service)
+and [positive and negative cases](../../conformance/apple/vectors.json).

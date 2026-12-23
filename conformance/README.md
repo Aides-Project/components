@@ -24,3 +24,18 @@ during parsing and connector mutations in both directory and ZIP validation.
 For source mutations, reject the independent origin check. A match mutation
 applies to connector.json and remains structurally valid but must fail
 against the approved profile. Run the [offline procedure](../docs/development.md#check-a-standard-oauth-reference).
+
+[Apple host v1](apple/vectors.json) follows the host.json format above.
+Replay the same connector at the listed minimum in directory, canonical ZIP
+and host checks. Use [the route table](../specifications/v1/apple-routes.json)
+for the complete set of caller ceilings and effects. Reordered effects and
+caller subsets can be valid. The SDK checks the operation, the connector
+check enforces selection scope, and the package check enforces the release
+floor. A valid operation can still belong to a rejected package.
+
+Use [the offline recipe](../docs/development.md#declare-an-apple-service)
+to generate a dictionary declaration, run its [input cases](apple/contracts.json)
+and verify its archive. For maintenance, regenerate TypeScript with
+`node sdk/typescript/generate-apple.mts > sdk/typescript/apple-routes.d.ts`
+after reviewing the table. Keep the vectors and host implementation in sync.
+The SDK test compares the generated declarations and cases with the table.
