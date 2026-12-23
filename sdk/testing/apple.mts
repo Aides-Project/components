@@ -82,6 +82,20 @@ export function appleConnectorIssue(connector:Obj):string|undefined {
   if(slots.length!==1 || slots[0].type!=='resource' || Object.keys(slots[0]).length!==2) return 'resources'
 }
 
+// Native WeatherKit attribution must accompany every observation and alert.
+// The package can explain the binding but cannot render forecast data itself.
+export function appleWeatherPageAllowed(page:Obj):boolean {
+  if(!Array.isArray(page.dataSources)) return false
+  const [source]=page.dataSources
+  if(page.dataSources.length!==1 || source?.id!=='forecast' || source.operation!=='forecast' ||
+     !record(source.input) || Object.keys(source.input).length ||
+     'actions' in page && (!Array.isArray(page.actions) || page.actions.length) || 'refresh' in page) return false
+  const staticLayout=(nodes:unknown,depth:number):boolean=>depth<=8 && Array.isArray(nodes) && nodes.every(
+    node=>record(node) && !('source' in node) && !('action' in node) && !('createAction' in node) &&
+      (!('children' in node) || staticLayout(node.children,depth+1)))
+  return staticLayout(page.layout,0)
+}
+
 // Generate a static connector operation from a reviewed profile. No package
 // scripts or host services are executed while authoring the descriptor.
 export function appleOperation<P extends AppleProfile>(profile:P, declaration:AppleDeclaration<NoInfer<P>>):AppleOperation<P>

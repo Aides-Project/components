@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {mkdirSync,mkdtempSync,realpathSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
+import weatherPages from '../../conformance/apple/weather-pages.json' with {type:'json'}
 import vectors from '../../conformance/apple/vectors.json' with {type:'json'}
 import legacy from '../../conformance/host.json' with {type:'json'}
 import {describe} from '../../registry/package.mts'
@@ -122,4 +123,20 @@ test('Only the current catalog can describe a verified Apple package and it keep
   validatePayload({...catalog,schemaVersion:2},now,2)
   assert.throws(()=>validatePayload({...catalog,schemaVersion:1},now,1),/require catalog v2/)
   assert.throws(()=>describe(pack(files(vectors[0].connector,'0.8.0')),source),{code:'version'})
+})
+
+test('Both Apple Weather surfaces require a single native read without generic bindings',()=>{
+  const sample=vectors.find(v=>v.name==='apple.weather.forecast')!.connector
+  for(const kind of ['view','widget']) for(const {name,page,valid} of weatherPages) {
+    const source=files(sample)
+    const manifest=JSON.parse(source.get('component.json')!.toString())
+    const entry=kind+'s/display.json'
+    manifest[kind+'s']=[{id:'display',name:'Display',entry,requires:['connector:demo']}]
+    source.set('component.json',json(manifest))
+    source.set(entry,json(page))
+    for(const contents of [source,unzip(pack(source))]) {
+      if(valid) assert.doesNotThrow(()=>validate(contents),kind+'/'+name)
+      else assert.throws(()=>validate(contents),{code:'dependency'},kind+'/'+name)
+    }
+  }
 })

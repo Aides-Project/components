@@ -246,6 +246,14 @@ delivery. Verify the actual target and receipt. Leave the prior offline
 source available under its own binding. Changing sources always requires
 an explicit choice.
 
+For [Apple Weather](../specifications/v1/README.md#apple-weather-forecasts),
+use a dedicated connector even if another provider has a `forecast` operation.
+Run `node --test cli/test/apple-*.test.mts` to check both native surfaces
+against the [page fixtures](../conformance/apple/weather-pages.json). The
+View and Widget may explain how to select a location. Their layouts cannot
+bind returned data or trigger forecast actions. On an eligible Mac verify
+the native attribution and each warning link before enabling the source.
+
 ## Check Google Drive declarations offline
 
 The [Drive contract](../specifications/v1/README.md#google-drive-services)
