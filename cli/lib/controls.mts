@@ -48,7 +48,9 @@ export function controlRefs(manifest:Obj,files:Files) {
     const connector=dependency(entry.requires)??dependency(entry.optionalRequires)
     function visit(nodes:Obj[]) {
       for(const node of nodes) {
-        if(['map','slider','plot','formula'].includes(node.type)) {
+        if(node.type==='map') {
+          for(const ref of page.actions) result.push({path,caller,connector,node,ref})
+        } else if(['slider','plot','formula'].includes(node.type)) {
           const refs=node.action?page.actions:page.dataSources
           const ref=refs?.find((x:Obj)=>x.id===(node.action??node.source))
           result.push({path,caller,connector,node,ref})
@@ -74,11 +76,14 @@ export function previewControls(controls:ControlRef[],path:string,fixture?:strin
   const stat=lstatSync(fixture)
   if(!stat.isFile()||stat.size>524288) fail('preview',fixture,'Use a regular fixture up to 512 KiB.')
   const data=json(new Map([[fixture,readFileSync(fixture)]]),fixture,fixture)
+  if(refs[0].node.type==='map') {
+    for(const [action,value] of Object.entries(data))
+      if(!refs.some(c=>c.ref?.id===action)||!validMapOutput(action,value))
+        fail('preview',fixture,'Use a bounded synthetic response for a declared map action.')
+    return
+  }
   for(const {node,ref} of refs) {
-    if(node.type==='map') {
-      for(const [action,value] of Object.entries(data))
-        if(!validMapOutput(action,value)) fail('preview',fixture,'Use a bounded synthetic map response.')
-    } else if(ref&&Object.hasOwn(data,ref.id)&&!validProjection(node,data[ref.id]))
+    if(ref&&Object.hasOwn(data,ref.id)&&!validProjection(node,data[ref.id]))
       fail('preview',fixture,'Use a bounded graph or a supported display formula.')
   }
 }
