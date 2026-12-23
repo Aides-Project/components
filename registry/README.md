@@ -141,3 +141,39 @@ releases. Apply the same conditional writes and public read-back as for
 catalogs, using `oauth/v1/snapshots/REVISION.json` for immutable history.
 No workflow here writes those objects. The protected publisher and storage
 allowlist require a separate rollout before production use.
+
+### Exercise the OAuth mirror offline
+
+Use only synthetic data. The mirror command ignores production credentials.
+It uses a new in-memory Ed25519 key per invocation and exports only the
+public key. The sample has a dedicated connector. For an end-to-end test,
+use your validated component with its native View and matching reviewed
+test profile and source in the last command.
+
+~~~sh
+demo=$(mktemp -d)
+mkdir -p "$demo/component/connector"
+cp conformance/oauth/component.json "$demo/component/"
+cp conformance/oauth/connector.json "$demo/component/connector/demo.json"
+node cli/index.mts package "$demo/component" "$demo/dist"
+node cli/index.mts verify "$demo/dist/demo-1.0.0.zip" "$demo/dist/demo-1.0.0.zip.sha256"
+node registry/oauth-mirror.mts conformance/oauth/payload.json conformance/oauth/source.json "$demo/dist/demo-1.0.0.zip" "$demo/mirror" --series
+~~~
+
+The input must have one active service and both revisions set to 1. The
+source contains id, category and repositoryID. Optional repository and
+ownerID must agree. The mirror sets a fresh seven-day validity period and
+uses the ZIP digest as a synthetic commit identifier. Choose a new output
+directory. Pin the generated keys.json only in your isolated test harness.
+Feed the harness local bytes for v2/index.json, packages/ and
+oauth/v1/index.json at the normal registry paths. Never trust a downloaded
+key or copy these files to a production workspace.
+
+With `--series`, deliver oauth/v1/snapshots/1.json through 5.json as the
+OAuth pointer one at a time. Verify initial access, a display-only update,
+a simulated provider scope reduction to `items.summary` (or `items.preview`
+when already using the former), withdrawal and a reviewed restoration.
+The synthetic provider must enforce the changed scope. Restoration still
+requires a valid new authorization. Run
+`node --test cli/test/oauth-*.test.mts` for offline contract, signature
+and mirror checks. The production verifier rejects all mirror credentials.
