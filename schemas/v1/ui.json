@@ -172,9 +172,63 @@
         ]
       }
     },
+    "mapPage":{
+      "required":["actions","state"],
+      "properties":{
+        "layout":{"minItems":1,"maxItems":1,"items":{
+          "type":"object","required":["type","title"],"additionalProperties":false,
+          "properties":{"type":{"const":"map"},"title":{"$ref":"#/$defs/label"},"accessibility":{"$ref":"#/$defs/label"}}
+        }},
+        "actions":{"minItems":1,"maxItems":5,"items":{
+          "required":["input"],
+          "oneOf":[
+            {"properties":{"id":{"const":"search"},"operation":{"const":"search"},"input":{"const":{"query":"$state.query"}}}},
+            {"properties":{"id":{"const":"geocode"},"operation":{"const":"geocode"},"input":{"const":{"query":"$state.query"}}}},
+            {"properties":{"id":{"const":"locate"},"operation":{"const":"locate"},"input":{"const":{}}}},
+            {"properties":{"id":{"const":"route"},"operation":{"const":"route"},"input":{"const":{"from":"$state.from","to":"$state.to","mode":"$state.mode"}}}},
+            {"properties":{"id":{"const":"open"},"operation":{"const":"open"},"input":{"const":{"to":"$state.to"}}}}
+          ]
+        }},
+        "state":{"propertyNames":{"enum":["query","from","to","mode"]},"additionalProperties":{"const":""}},
+        "dataSources":{"maxItems":0},"configuration":false,"navigation":false,"target":false,"refresh":false,"size":false
+      },
+      "allOf":[
+        {"if":{"properties":{"actions":{"contains":{"properties":{"id":{"enum":["search","geocode"]}}}}}},
+         "then":{"properties":{"state":{"required":["query"]}}},"else":{"properties":{"state":{"properties":{"query":false}}}}},
+        {"if":{"properties":{"actions":{"contains":{"properties":{"id":{"enum":["route","open"]}}}}}},
+         "then":{"properties":{"state":{"required":["to"]}}},"else":{"properties":{"state":{"properties":{"to":false}}}}},
+        {"if":{"properties":{"actions":{"contains":{"properties":{"id":{"const":"route"}}}}}},
+         "then":{"properties":{"state":{"required":["from","mode"]}}},"else":{"properties":{"state":{"properties":{"from":false,"mode":false}}}}}
+      ]
+    },
+    "label":{"type":"string","pattern":"\\S"},
+    "coordinate":{"type":"number","minimum":-1000000000000,"maximum":1000000000000},
+    "slider":{
+      "type":"object","additionalProperties":false,"required":["type","title","id","range"],
+      "properties":{
+        "type":{"const":"slider"},"title":{"$ref":"#/$defs/label"},"id":{"$ref":"#/$defs/label"},
+        "accessibility":{"$ref":"#/$defs/label"},"visibleWhen":{"$ref":"#/$defs/label"},
+        "range":{"type":"array","minItems":3,"maxItems":3,"prefixItems":[
+          {"$ref":"#/$defs/coordinate"},{"$ref":"#/$defs/coordinate"},{"$ref":"#/$defs/coordinate","minimum":1e-9}
+        ]}
+      }
+    },
+    "projection":{
+      "type":"object","additionalProperties":false,"required":["type","title","fields"],
+      "properties":{
+        "type":{"enum":["plot","formula"]},"title":{"$ref":"#/$defs/label"},
+        "accessibility":{"$ref":"#/$defs/label"},"visibleWhen":{"$ref":"#/$defs/label"},
+        "action":{"$ref":"component.json#/$defs/id"},"source":{"$ref":"component.json#/$defs/id"},
+        "fields":{"type":"array","minItems":1,"maxItems":1,"items":{"$ref":"#/$defs/label"}}
+      },
+      "oneOf":[{"required":["action"]},{"required":["source"]}]
+    },
     "v4controls":{
-      "type":"array",
-      "items":{
+      "type":"array","items":{"oneOf":[
+        {"$ref":"#/$defs/standardV4"},{"$ref":"#/$defs/slider"},{"$ref":"#/$defs/projection"}
+      ]}
+    },
+    "standardV4":{
         "type":"object",
         "additionalProperties":false,
         "required":["type"],
@@ -252,7 +306,6 @@
           {"if":{"required":["type"],"properties":{"type":{"enum":["calendar"]}}},"then":{},"else":{"properties":{"createAction":false}}},
           {"if":{"required":["type"],"properties":{"type":{"enum":["table","list","result"]}}},"then":{},"else":{"properties":{"documents":false}}}
         ]
-      }
     },
     "v3controls":{
       "type":"array",
@@ -326,7 +379,7 @@
     }
   },
   "if":{"required":["presentationVersion"],"properties":{"presentationVersion":{"const":4}}},
-  "then":{"properties":{"layout":{"$ref":"#/$defs/v4controls"},"translations":false}},
+  "then":{"properties":{"translations":false},"oneOf":[{"$ref":"#/$defs/mapPage"},{"properties":{"layout":{"$ref":"#/$defs/v4controls"}}}]},
   "else":{"if":{"required":["presentationVersion"],"properties":{"presentationVersion":{"const":3}}},
   "then":{"properties":{"layout":{"$ref":"#/$defs/v3controls"},"translations":false}},
   "else":{"if":{"required":["presentationVersion"]},

@@ -1,3 +1,4 @@
+import {nativeControl} from './controls.mts'
 import {fail} from './archive.mts'
 import {fields,object,str,strings,type Obj} from './fields.mts'
 
@@ -26,9 +27,14 @@ export function presentation(data:Obj, minimum:string, path:string, actions:Obj[
       str(to,path)
     }
   }
+  let plots=0
   return (node:Obj, standard:string[])=>{
     const at = path+'/layout'
     object(node,at)
+    if(interactive && ['map','slider','plot','formula'].includes(node.type)) {
+      if(node.type==='plot') requireLayout(++plots<=4,at)
+      return nativeControl(node,data,at,minimum)
+    }
     fields(node,'type id title text source fields children action options asset target visibleWhen accessibility'+
       (interactive?' required initialField scale integer reference':'')+(data.presentationVersion>=3?' arguments optionLabels':'')+(modern?' columns createAction itemsKey documents highlight':''),'layout')
     const inputs = ['input','toggle','picker','date','time','dateRange','number','decimal','multiline','search','file','multiselect','segmented']
