@@ -26,3 +26,7 @@ Production installation uses the signed official catalog. For local testing, fol
 For a host-managed, read-only OAuth service, see the
 [configuration contract](specifications/oauth/v1/README.md) and
 [offline reference checks](docs/development.md#check-a-standard-oauth-reference).
+
+For device-bound Apple services, see the [Apple v1 contract](specifications/v1/README.md#apple-services),
+[operation table](specifications/v1/apple-routes.json) and
+[offline declaration example](docs/development.md#declare-an-apple-service).

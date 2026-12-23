@@ -172,3 +172,49 @@ Use the [isolated signing exercise](../registry/README.md#exercise-the-oauth-mir
 with a matching native View and synthetic provider before considering a
 real integration. Verify denied access before connection and after revocation,
 including with a second installation and an unregistered copy.
+
+## Declare an Apple service
+
+Use the [Apple v1 table](../specifications/v1/apple-routes.json) to select a
+profile and operation. Read [the device and resource rules](../specifications/v1/README.md#apple-services)
+before requesting access. The [dictionary example](../conformance/apple/lookup.mts)
+builds a View-only declaration outside the package. The input and output
+are synthetic contract fixtures. Verify handler-specific fields against
+the intended host before enabling a real service.
+
+From a trusted tools checkout, run the following offline exercise.
+
+~~~sh
+work=$(mktemp -d)
+mkdir -p "$work/component/connector"
+cp conformance/apple/component.json "$work/component/"
+node conformance/apple/lookup.mts > "$work/component/connector/dictionary.json"
+node cli/index.mts inspect "$work/component" "$work/types.d.ts" --json
+node cli/index.mts validate "$work/component"
+node cli/index.mts test "$work/component" conformance/apple/contracts.json
+node cli/index.mts package "$work/component" "$work/dist"
+node cli/index.mts verify "$work/dist/demo-1.0.0.zip" "$work/dist/demo-1.0.0.zip.sha256"
+node --test cli/test/apple-sdk.test.mts
+~~~
+
+The [authoring helper](../sdk/testing/apple.mts) takes a profile and a
+declaration with `id`, `name`, `input`, `output` and `availability`.
+It derives the exact resource list, execution descriptor and effects.
+The connector must also declare the Apple resource. Package only the
+resulting JSON. Never include the generator or test fixtures. Inspect
+the generated types for `term` and `definition`. The test cases accept
+two View inputs and reject seven unsupported calls or value shapes.
+
+Use the [SDK types](../sdk/typescript/index.d.ts) to check an
+`AppleOperation<'apple.dictionary'>` or a complete `HostExecution`.
+With a local TypeScript compiler, check the [type examples](../conformance/apple/types.mts)
+using `tsc --strict --noEmit --module nodenext --allowImportingTsExtensions conformance/apple/types.mts`.
+These checks make no calls to the selected device.
+
+For a real component, bind a native View to the same connector, declare
+only the allowed action and test in an isolated workspace with synthetic
+data. Confirm that no source is selected at startup. Test missing device
+support, denial, revocation after review, concurrent edits and uncertain
+delivery. Verify the actual target and receipt. Leave the prior offline
+source available under its own binding. Changing sources always requires
+an explicit choice.

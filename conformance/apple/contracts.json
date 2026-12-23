@@ -1,0 +1,11 @@
+[
+  {"connector":"dictionary","operation":"lookup","caller":"view","input":{"term":"demo"},"output":{"definition":"Example entry."},"expect":"accept"},
+  {"connector":"dictionary","operation":"lookup","caller":"view","input":{"term":"风筝"},"output":{"definition":"A toy flown on a string."},"expect":"accept"},
+  {"connector":"dictionary","operation":"lookup","caller":"agent","input":{"term":"demo"},"expect":"deny"},
+  {"connector":"dictionary","operation":"lookup","caller":"widget","input":{"term":"demo"},"expect":"deny"},
+  {"connector":"dictionary","operation":"lookup","caller":"script","input":{"term":"demo"},"expect":"deny"},
+  {"connector":"dictionary","operation":"lookup","caller":"automation","input":{"term":"demo"},"expect":"deny"},
+  {"connector":"dictionary","operation":"lookup","caller":"view","input":{"term":""},"expect":"deny"},
+  {"connector":"dictionary","operation":"lookup","caller":"view","input":{"term":"demo","device":"another"},"expect":"deny"},
+  {"connector":"dictionary","operation":"lookup","caller":"view","input":{"term":"demo"},"output":{"definition":false},"expect":"deny"}
+]
