@@ -16,6 +16,21 @@
       "timeField":{"type":"string"},"zoneField":{"type":"string"},"when":{"type":"object"}
     }}}
   },
+  "if":{"required":["operations"],"properties":{"operations":{"contains":{"$ref":"host.json#/$defs/oauthReference"}}}},
+  "then":{
+    "required":["connections","resources","operations"],"maxProperties":3,
+    "properties":{
+      "connections":{"minItems":1,"maxItems":1,"items":{
+        "required":["id","origin"],"additionalProperties":false,
+        "properties":{
+          "id":{"pattern":"^[a-z][a-z0-9-]{0,57}$"},
+          "origin":{"type":"string","maxLength":261,"pattern":"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"}
+        }
+      }},
+      "resources":{"const":[{"id":"service","type":"resource"}]},
+      "operations":{"maxItems":1}
+    }
+  },
   "$defs":{
     "item":{"type":"object","required":["id"],"properties":{"id":{"$ref":"component.json#/$defs/id"}}},
     "list":{"type":"array","items":{"$ref":"#/$defs/item"}},
