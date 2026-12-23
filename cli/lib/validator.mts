@@ -85,7 +85,7 @@ export function validate(files:Files) {
       }
     }
   }
-  const locales = localization(files,m,pages,allow)
+  const locales = localization(files,m,pages,allow,connectors)
   for (const path of files.keys()) if (!allow.has(path) && !/^licenses\/[\w.-]+\.txt$/.test(path) && !/^assets\/[\w.-]+\.png$/.test(path))
     fail('undeclared',path,'Remove this file or declare it as an entry.')
   return {manifest:m,connectors,pages,locales}

@@ -89,7 +89,35 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
   walk(page,path,'page')
 }
 
-export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<string>) {
+// The native storage renderer translates only known display values. Never
+// promote arbitrary service text, filenames or status strings to locale keys.
+function storageLabels(manifest:Obj,views:Set<string>,connectors:Obj[]) {
+  const links=new Set<string>()
+  for(const entry of manifest.views??[]) {
+    if(!views.has(entry.entry)) continue
+    const required=entry.requires?.filter((r:string)=>r.startsWith('connector:'))
+    for(const ref of required?.length?required:entry.optionalRequires??[]) links.add(ref)
+  }
+  const labels=new Set<string>()
+  for(const c of connectors) {
+    if(!links.has('connector:'+c.id)) continue
+    for(const {execution:e,availability} of c.operations??[]) {
+      const id=e.profile?.id
+      if(e.adapter!=='host'||e.capability!=='service'||!availability.includes('view')||
+        !['googledrive','onedrive'].includes(id)) continue
+      for(const status of ['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown'])
+        labels.add('ui.status.'+status)
+      for(const kind of ['external','managed','staged','directory']) labels.add('ui.kind.'+kind)
+      for(const value of ['true','false']) labels.add('ui.downloadable.'+value)
+      labels.add('ui.type.file')
+      labels.add('ui.type.folder')
+      if(id==='onedrive') labels.add('ui.type.version')
+    }
+  }
+  return labels
+}
+
+export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<string>,connectors:Obj[]) {
   const uses=new Map<string,string>(), locales=new Map<string,Obj>()
   const modern=pages.map(path=>({path,page:json(files,path,path)})).filter(({page})=>page.presentationVersion>=3)
   for(const {page,path} of modern) collect(page,path,uses)
@@ -108,6 +136,7 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   const en=locales.get('en')
   requireText(en,'locales/en.json','Every v3 UI needs the English source dictionary.')
   const optional=['component.name','component.description','ui.previous_week','ui.next_week','ui.today','ui.start_date','ui.new_event','ui.move_event','ui.event_title','ui.all_day_date','ui.cancel','ui.create_event','ui.filter','ui.no_results','ui.no_visible_entries','ui.copy']
+  optional.push(...storageLabels(manifest,new Set(modern.map(({path})=>path)),connectors))
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
   for(const k of optional) if(Object.hasOwn(en,k)) {
