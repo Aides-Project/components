@@ -30,7 +30,15 @@
       }
     }
   },
+  "if":{"$ref":"#/$defs/weather"},
+  "then":{"properties":{"input":{"properties":{
+    "properties":{"const":{}},"required":{"const":[]},"default":{"const":{}},"enum":false
+  }}}},
   "$defs":{
+    "weather":{
+      "required":["execution"],
+      "properties":{"execution":{"required":["profile"],"properties":{"profile":{"const":{"id":"apple.weather"}}}}}
+    },
     "rootName":{"anyOf":[{"const":"resource"},{"$ref":"apple-matrix.json#/$defs/field"}]},
     "nested":{
       "if":{"properties":{"type":{"const":"object"}}},
@@ -60,7 +68,10 @@
             "contains":{"const":{"id":"apple","type":"resource"}},"maxContains":1,
             "items":{"if":{"properties":{"id":{"const":"apple"}}},"then":{"const":{"id":"apple","type":"resource"}}}
           },
-          "operations":{"$ref":"apple-matrix.json#/$defs/singleProfile"}
+          "operations":{
+            "$ref":"apple-matrix.json#/$defs/singleProfile",
+            "if":{"contains":{"$ref":"#/$defs/weather"}},"then":{"maxItems":1}
+          }
         }
       }
     }

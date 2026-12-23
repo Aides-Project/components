@@ -23,3 +23,9 @@ appleOperation('apple.dictionary',{...shapes,id:'lookup',availability:['view','v
 const weakened:AppleOperation<'apple.calendar'>={...reversed,effects:['create']}
 // @ts-expect-error No execution overrides.
 const override:AppleOperation={...lookup,execution:{...lookup.execution,action:'create'}}
+
+const forecast=appleOperation('apple.weather',{...shapes,id:'forecast',availability:['widget','view']})
+// @ts-expect-error Apple forecasts require an attributed native display even if a View is also declared.
+appleOperation('apple.weather',{...shapes,id:'forecast',availability:['view','agent']})
+// @ts-expect-error The selected device owns the forecast location.
+const overrideLocation:AppleOperation<'apple.weather'>={...forecast,input:{...shapes.input,properties:{latitude:{type:'number'}}}}
