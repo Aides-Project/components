@@ -110,7 +110,10 @@ separate keys for distinct meanings. Legacy per-page translations are v2 only.
 Plain display strings are literals. References are valid in the following slots.
 
 - Page title, emptyState, errorState and accessibility, action and data source
-  names, and configuration property titles and descriptions.
+  names, and configuration property titles and descriptions. In a package
+  with localized pages, connector configuration forms also resolve top-level
+  property titles and descriptions as argument-free labels. Default values
+  and enum members remain literal.
 - Control title, accessibility and display text. Code, diff, icon identifiers,
   assets and operation arguments retain their raw values. A picker may declare
   optionLabels parallel to options. Only the label is translated.

@@ -30,3 +30,27 @@ test('named parameters in declarations and every plural form must agree',()=>{
   files.set('locales/fr.json',Buffer.from('{"items":{"other":"{count} objets"}}'))
   assert.throws(()=>validate(files))
 })
+
+test('modern connector setup labels require English without interpreting option values',()=>{
+  const bytes=(data:unknown)=>Buffer.from(JSON.stringify(data))
+  const manifest={schemaVersion:1,id:'demo',name:'Demo',version:'1.0.0',minAidesVersion:'0.7.0',
+    connectors:[{id:'custom',entry:'connector/custom.json',name:'Source'}],
+    views:[{id:'demo',entry:'views/demo.json',name:'Demo'}]}
+  const property={type:'string',title:'@l10n:field.name',description:'@l10n:field.help',
+    default:'@l10n:literal',enum:['@l10n:literal']}
+  const connector={configuration:{type:'object',properties:{field:property}}}
+  const page={presentationVersion:3,title:'Demo',layout:[{type:'text',text:'Demo'}]}
+  const files=new Map([['component.json',bytes(manifest)],['views/demo.json',bytes(page)],
+    ['connector/custom.json',bytes(connector)]])
+  const check=(messages:object)=>{
+    files.set('locales/en.json',bytes(messages))
+    return validate(unzip(pack(files))).locales!
+  }
+  const labels={'field.name':'Choose','field.help':'Help','literal':'Unused'}
+  assert.deepEqual(check(labels).unused,['literal'])
+  assert.throws(()=>check({'field.name':'Only title'}),{code:'localization'})
+  assert.throws(()=>check({...labels,'field.name':'{value}'}),{code:'localization'})
+  files.delete('locales/en.json')
+  files.set('views/demo.json',bytes({...page,presentationVersion:2}))
+  assert.equal(validate(files).locales,undefined)
+})

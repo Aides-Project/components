@@ -39,6 +39,8 @@ function run(profile:Profile,en=dictionary,{kind='view',link='requires',agent=fa
 }
 
 test('SDK exposes only caller-specific, fixed Apple panel labels and cannot mutate the table',()=>{
+  assert(applePanelLabels('apple.weather','widget').includes('ui.weather.temp'))
+  assert(applePanelLabels('apple.weather','view').includes('ui.weather.temp'))
   assert.deepEqual(applePanelLabels('apple.calendar','view'),[])
   assert.deepEqual(applePanelLabels('toString' as AppleProfile,'view'),[])
   for(const p of profiles) {
