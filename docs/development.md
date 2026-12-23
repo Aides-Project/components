@@ -279,8 +279,22 @@ declaration with `id`, `name`, `input`, `output` and `availability`.
 It derives the exact resource list, execution descriptor and effects.
 The connector must also declare the Apple resource. Package only the
 resulting JSON. Never include the generator or test fixtures. Inspect
-the generated types for `term` and `definition`. The test cases accept
-two View inputs and reject seven unsupported calls or value shapes.
+the generated types for required `text` and optional integer `offset`.
+The fixtures cover an exact phrase, Chinese text, a UTF-16 offset and a miss.
+They also reject the obsolete `term` input and definition-only output.
+
+Send only the selected text. Omit `offset` for the whole word or phrase.
+The device checks for nonblank text of at most 256 UTF-16 units and rejects
+internal control characters. An explicit zero-based offset must point inside
+the original selection and cannot split a surrogate pair. Schema checks
+alone cannot validate those relationships.
+
+Display the first match as plain text with its system attribution. The
+response contains `source` (always `system`), `term`, `found`, `definition`
+and `truncated`. A miss returns `found: false` and an empty definition.
+Suggest checking enabled dictionaries on the selected Mac. Indicate when
+a definition was shortened to fit the 8,192 UTF-16 unit limit. Do not
+store or forward dictionary definitions.
 
 Use the [SDK types](../sdk/typescript/index.d.ts) to check an
 `AppleOperation<'apple.dictionary'>` or a complete `HostExecution`.

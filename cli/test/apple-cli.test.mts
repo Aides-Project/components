@@ -50,6 +50,8 @@ test('A mixed connector keeps the prior operation and cannot smuggle in a second
   assert.throws(()=>validate(files(mix(vectors[0].connector.operations[0]))),{code:'host',field:'connector/demo.json#/operations'})
 })
 
+const definition={source:'system',term:'demo',found:true,definition:'Example entry.',truncated:false}
+
 test('Offline fixtures reject a different resource even for an unconstrained selector string',t=>{
   const root=mkdtempSync(join(tmpdir(),'apple-contract-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
@@ -57,10 +59,10 @@ test('Offline fixtures reject a different resource even for an unconstrained sel
   const op=connector.operations[0]
   Object.assign(op.input.properties!,{resource:{type:'string'}})
   const {connectors}=validate(files(connector))
-  const input={term:'demo',resource:'apple'}
-  const entry={connector:'demo',operation:'lookup',caller:'view',input,output:{definition:'Example entry.'},expect:'accept'}
-  const cases=[entry,{...entry,input:{term:'demo'}},{...entry,caller:'script',expect:'deny'},
-    {...entry,input:{...input,resource:'other'},expect:'deny'},{...entry,output:{definition:1},expect:'deny'}]
+  const input={text:'demo',resource:'apple'}
+  const entry={connector:'demo',operation:'lookup',caller:'view',input,output:definition,expect:'accept'}
+  const cases=[entry,{...entry,input:{text:'demo'}},{...entry,caller:'script',expect:'deny'},
+    {...entry,input:{...input,resource:'other'},expect:'deny'},{...entry,output:{...definition,definition:1},expect:'deny'}]
   const path=join(root,'cases.json')
   writeFileSync(path,json(cases))
   assert.equal(checkCases(path,connectors),cases.length)
@@ -73,7 +75,7 @@ function dictionary(){
   source.set('component.json',json(manifest))
   source.set('locales/en.json',json({'words.title':'Words'}))
   source.set('views/words.json',json({presentationVersion:4,title:'@l10n:words.title',
-    dataSources:[{id:'word',operation:'lookup',input:{term:'demo'}}],
+    dataSources:[{id:'word',operation:'lookup',input:{text:'demo'}}],
     layout:[{type:'text',source:'word',fields:['definition']}]}))
   return source
 }
@@ -83,12 +85,12 @@ test('The offline preview launches only a declared synthetic page and never disp
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const source=dictionary()
   assert.throws(()=>planRead({...validate(source),files:source},
-    {connector:'demo',page:'words',operation:'lookup',input:{term:'demo'}}),/Only local dataset/)
+    {connector:'demo',page:'words',operation:'lookup',input:{text:'demo'}}),/Only local dataset/)
   for(const [path,bytes] of source) {
     mkdirSync(dirname(join(root,'component',path)),{recursive:true})
     writeFileSync(join(root,'component',path),bytes)
   }
-  writeFileSync(join(root,'fixture.json'),json({word:{definition:'Example entry.'}}))
+  writeFileSync(join(root,'fixture.json'),json({word:definition}))
   const target=join(root,'capture.mjs')
   writeFileSync(target,"#!/usr/bin/env node\nimport {appendFileSync} from 'node:fs'\n"+
     "appendFileSync('args.jsonl',JSON.stringify(process.argv.slice(2))+'\\n')\n",{mode:0o700})
