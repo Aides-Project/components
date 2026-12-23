@@ -100,6 +100,15 @@ OAuth connectors and the CLI can match a ZIP against a separate profile
 and source record. Keep all three references in the template's check and
 release workflows aligned when rotating this pin.
 
+Two reviewed Apple workflow revisions remain eligible for existing callers.
+[The first](https://github.com/Aides-Project/components/actions/runs/51343410275)
+(`f2e094764acd8a3b23902e90431e4d6588d29020`) adds Apple tests to the shared
+check. [The second](https://github.com/Aides-Project/components/actions/runs/51350464365)
+(`07850b93df625466e0aa34ba7fdd6c41aa94cb81`) keeps those workflow files
+and adds optional dataset migrations to the CLI. Neither revision supports
+the dedicated Drive contracts. Review and pin a revision with those checks
+before using them.
+
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
 check the workflow evidence and project test discovery offline. A successful
 template run confirms which workflow was used. Each registered package

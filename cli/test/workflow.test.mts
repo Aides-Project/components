@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
@@ -10,6 +10,18 @@ const tools = resolve(import.meta.dirname, '../..')
 const workflow = readFileSync(join(tools, '.github/workflows/check.yml'), 'utf8')
 const loop = workflow.split('node tools/cli/index.mts test project/component\n')[1]
   .split('node tools/cli/index.mts locales')[0]
+
+test('The reusable check includes every Apple, Drive and migration suite before package verification', ()=>{
+  const inspect = workflow.indexOf('node tools/cli/index.mts inspect project/component')
+  const command = workflow.match(/^ +node --test (tools\/cli\/test\/.+)$/m)
+  assert(command && command.index! < inspect)
+  const selected = globSync(command[1].replaceAll('tools/cli/test/', '').split(/\s+/), {cwd:import.meta.dirname})
+  for(const pattern of ['apple-*.test.mts','drive-*.test.mts','migration.test.mts','eligibility.test.mts','host.test.mts']){
+    const suites = globSync(pattern, {cwd:import.meta.dirname})
+    assert(suites.length, pattern)
+    for(const suite of suites) assert(selected.includes(suite), suite)
+  }
+})
 
 test('Check component validates every contract suite and rejects unsafe paths', t=>{
   const root = mkdtempSync(join(tmpdir(), 'aides-workflow-'))
