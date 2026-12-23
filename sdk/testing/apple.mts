@@ -1,5 +1,6 @@
 // Build-time helpers only. The host separately binds the selected device,
 // validates each adapter's fields, and checks authority at dispatch.
+import type { AppleDeclaration, AppleOperation, AppleProfile } from '../typescript/index.d.ts'
 import routes from '../../specifications/v1/apple-routes.json' with {type:'json'}
 
 type Obj = Record<string,any>
@@ -13,9 +14,9 @@ const selector = (key:string, depth:number) => key==='resource' && depth===0
 
 function safeValue(value:unknown,depth:number):boolean {
   if(depth>8) return false
-  if(Array.isArray(value)) return value.every(item=>safeValue(item,depth+1))
+  if(Array.isArray(value)) return value.length<=10_000 && value.every(item=>safeValue(item,depth+1))
   if(!record(value)) return value===null || ['string','boolean'].includes(typeof value) || Number.isFinite(value)
-  return Object.entries(value).every(([key,child])=>{
+  return Object.keys(value).length<=128 && Object.entries(value).every(([key,child])=>{
     const field=key.toLowerCase()
     if(field==='resource') return selector(key,depth) && child==='apple'
     return !reserved.has(field) && safeValue(child,depth+1)
@@ -72,4 +73,21 @@ export function appleConnectorIssue(connector:Obj):string|undefined {
   if(profiles.size!==1) return 'operations'
   const slots=(connector.resources??[]).filter((r:Obj)=>r.id==='apple')
   if(slots.length!==1 || slots[0].type!=='resource' || Object.keys(slots[0]).length!==2) return 'resources'
+}
+
+// Generate a static connector operation from a reviewed profile. No package
+// scripts or host services are executed while authoring the descriptor.
+export function appleOperation<P extends AppleProfile>(profile:P, declaration:AppleDeclaration<NoInfer<P>>):AppleOperation<P>
+export function appleOperation(profile:AppleProfile,declaration:AppleDeclaration<AppleProfile>):Obj {
+  const route=routeFor(profile,declaration.id)
+  if(!route) throw new Error('Unknown Apple profile or operation.')
+  if(['resources','effects','execution'].some(key=>key in declaration))
+    throw new Error('Apple route fields are derived from the profile and operation.')
+  const op={
+    ...structuredClone(declaration),resources:['apple'],effects:[...route.effects],
+    execution:{adapter:'host',capability:'apple',version:1,profile:{id:profile},action:route.action}
+  }
+  const issue=appleIssue(op)
+  if(issue) throw new Error('Invalid Apple operation field: '+issue)
+  return op
 }
