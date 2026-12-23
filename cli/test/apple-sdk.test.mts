@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import vectors from '../../conformance/apple/vectors.json' with {type:'json'}
 import routes from '../../specifications/v1/apple-routes.json' with {type:'json'}
-import {appleConnectorIssue,appleInputAllowed,appleReservedFields} from '../../sdk/testing/apple.mts'
+import {readFileSync} from 'node:fs'
+import {appleDeclarations} from '../../sdk/typescript/generate-apple.mts'
+import {appleConnectorIssue,appleInputAllowed,appleOperation,appleReservedFields} from '../../sdk/testing/apple.mts'
 import {hostIssue} from '../../sdk/testing/host.mts'
 import {eligible} from '../../sdk/testing/eligibility.mts'
 
@@ -56,4 +58,28 @@ test('Apple inputs cannot supply nested host instructions or select a different 
   for(const input of [null,[],true,'apple',{resource:'other'},{resource:null},{rows:[{resource:'apple'}]},
       {value:Infinity},{value:undefined},{a:{b:{c:{d:{e:{f:{g:{h:{i:0}}}}}}}}}])
     assert(!appleInputAllowed(input))
+})
+
+test('Apple v1 validates each object and array budget before authorizing a value',()=>{
+  const fields=Object.fromEntries(Array.from({length:128},(_,i)=>['key'+i,i]))
+  assert(appleInputAllowed({rows:[fields]}))
+  assert(!appleInputAllowed({rows:[{...fields,extra:true}]}))
+  assert(appleInputAllowed({rows:Array(10_000).fill(0)}))
+  assert(!appleInputAllowed({rows:Array(10_001).fill(0)}))
+})
+
+test('TypeScript routes and generated descriptors match the independent conformance cases',()=>{
+  const path=new URL('../../sdk/typescript/apple-routes.d.ts',import.meta.url)
+  assert.equal(readFileSync(path,'utf8'),appleDeclarations())
+  for(const {profile,operation} of routes){
+    const sample=vectors.find(v=>v.name===profile+'.'+operation)!.connector.operations[0]
+    const {resources,effects,execution,...declaration}=sample
+    const result=appleOperation(profile,declaration)
+    assert.deepEqual(result,sample)
+    result.effects.pop()
+    assert.deepEqual(appleOperation(profile,declaration),sample)
+    assert.throws(()=>appleOperation(profile,sample),/derived/)
+    assert.throws(()=>appleOperation(profile,{...declaration,id:'unknown'}),/Unknown/)
+    assert.throws(()=>appleOperation(profile,{...declaration,availability:['script']}),/availability/)
+  }
 })
