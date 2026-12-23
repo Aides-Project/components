@@ -1,0 +1,20 @@
+[
+  {"connector":"googledrive","operation":"browse","caller":"view","input":{"folder":"","query":"example","offset":0},"output":{"status":"empty","resource":"selection","source":"Drive","asOf":"now","folder":"","version":"sample","items":[],"canAdd":false},"expect":"accept"},
+  {"connector":"googledrive","operation":"browse","caller":"agent","input":{},"expect":"deny"},
+  {"connector":"googledrive","operation":"list","caller":"agent","input":{},"expect":"deny"},
+  {"connector":"googledrive","operation":"read","caller":"view","input":{"path":"sample.txt"},"expect":"deny"},
+  {"connector":"googledrive","operation":"preview","caller":"view","input":{"id":"sample","version":"one","page":1},"expect":"accept"},
+  {"connector":"googledrive","operation":"export","caller":"view","input":{"resource":"selection","name":"sample.pdf","id":"sample","version":"one","format":"pdf","directory":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"expect":"accept"},
+  {"connector":"googledrive","operation":"export","caller":"view","input":{"resource":"selection","name":"sample.zip","id":"sample","version":"one","format":"zip","directory":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"expect":"deny"},
+  {"connector":"googledrive","operation":"download","caller":"view","input":{"resource":"selection","name":"sample.txt","id":"sample","version":"one","directory":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","overwrite":true},"expect":"deny"},
+  {"connector":"googledrive","operation":"upload","caller":"view","input":{"resource":"selection","name":"sample.txt","folderVersion":"one","handle":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"expect":"accept"},
+  {"connector":"googledriveagent","operation":"find","caller":"agent","input":{"query":"example"},"output":{"status":"empty","items":[]},"expect":"accept"},
+  {"connector":"googledriveagent","operation":"find","caller":"agent","input":{"query":"example","cursor":"next"},"output":{"status":"partial","items":[{"id":"sample","version":"one","title":"Example","type":"file"}]},"expect":"accept"},
+  {"connector":"googledriveagent","operation":"find","caller":"agent","input":{"query":"example"},"output":{"status":"ok","items":[{"id":"sample","version":"one","title":"Example","type":"file","text":"extra"}]},"expect":"deny"},
+  {"connector":"googledriveagent","operation":"find","caller":"agent","input":{"query":"example","url":"https://example.org"},"expect":"deny"},
+  {"connector":"googledriveagent","operation":"find","caller":"view","input":{"query":"example"},"expect":"deny"},
+  {"connector":"googledriveagent","operation":"details","caller":"agent","input":{"id":"sample","version":"one"},"expect":"accept"},
+  {"connector":"googledriveagent","operation":"details","caller":"agent","input":{"id":"sample"},"expect":"deny"},
+  {"connector":"googledriveagent","operation":"extract","caller":"agent","input":{"id":"sample","version":"one"},"output":{"status":"ok","items":[{"id":"sample","version":"one","title":"Example","type":"file","text":"Sample excerpt."}]},"expect":"accept"},
+  {"connector":"googledriveagent","operation":"extract","caller":"script","input":{"id":"sample","version":"one"},"expect":"deny"}
+]
