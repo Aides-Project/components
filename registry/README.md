@@ -93,3 +93,51 @@ After an outage longer than the signing lifetime, consumers still reject the exp
 Audit the full commit of check.yml in the tools repository. Compare its checkout permissions and companion release workflow. Add a reviewed immutable revision to reviewedChecks in registry/sources.mts before migrating package workflows. For each tag, the resolver requires the successful push on protected main, the same repository IDs, and a single referenced check workflow whose full path and resolved SHA agree. The scanner records the actual revision per package. Keep previous pins until every eligible tag using them has been replaced or deliberately withdrawn. A retired pin fails closed.
 
 A failed source stops the scan before storage writes. Inspect the reported ID and prior version. On rate limiting, wait until the reported reset or retry interval and rerun the full scan. The expiry warning includes the absolute deadline. Restore a healthy source or use a reviewed withdrawal before that time. Never renew from unchecked data or restore an expired pointer.
+
+## OAuth service profiles
+
+The independent `oauth/v1/index.json` channel uses the same pinned Ed25519
+envelope. Its signed payload has kind `aides.oauth` and schemaVersion 1.
+A v1 or v2 catalog cannot substitute for this document. The endpoint is
+reserved at https://registry.aides.dev/oauth/v1/index.json. This repository
+does not enable OAuth publication or register a live service by default.
+
+Check a downloaded envelope with the reviewed public keys. After bootstrap
+always supply the last accepted signed envelope as the second file.
+
+~~~sh
+node registry/generate.mts --verify-oauth current.json previous.json
+~~~
+
+The command reports only the revision, expiry, count, digest and signing key
+identifier. Persist the complete last accepted envelope and its revision and
+digest atomically in the workspace, separate from both catalogs. The signer
+and verifier require a valid signature even on an expired predecessor. Expiry
+never resets history. Reject malformed, oversized, expired or future-dated
+updates. Allow at most 300 seconds of clock skew on issuance and 14 days of
+validity, with at most 2 MiB for an envelope and 1 MiB for the signed bytes.
+
+Keep all prior profile IDs, including disabled and withdrawn services.
+Increment the snapshot revision for any byte change. Increase the individual
+revision for any profile change, including display text. A label change can
+preserve an existing grant. Changing the authority, source, scope, status or
+operation requires reevaluation by the host. Recover a withdrawal with a
+higher revision after review. Never replace an old snapshot.
+
+For a separately authorized protected build, use `signedOAuth` in
+[oauth.mts](oauth.mts). Supply reviewed payload bytes, the protected signer
+and an object with the last audited `previous` envelope, verified current v2
+`catalog` envelope and a `packages` Map from catalog package path to exact ZIP
+bytes. Bootstrap accepts revision 1 only. Pin the published heads out of band
+and require each to match its immutable archive. Use the default reviewed
+registration list. For each active profile the signer verifies registration,
+catalog signature and lifetime, withdrawal floor, repository and owner IDs,
+reconstructed ZIP projection and the exact connector reference. An inactive
+profile still requires registration and can be withdrawn without a live ZIP.
+A signed declaration does not grant an account or approve a binding.
+
+Keep OAuth review and pointer management separate from ordinary package
+releases. Apply the same conditional writes and public read-back as for
+catalogs, using `oauth/v1/snapshots/REVISION.json` for immutable history.
+No workflow here writes those objects. The protected publisher and storage
+allowlist require a separate rollout before production use.

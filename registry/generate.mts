@@ -51,6 +51,14 @@ async function main() {
     console.log('Validated ' + sources.length + ' registrations')
     return
   }
+  if (mode === '--verify-oauth') {
+    const { readOAuthFile, verifyOAuth } = await import('./oauth.mts')
+    const previous = process.argv[4]
+    requireThat(file && process.argv.length <= 5,'Expected OAuth envelope and optional previous envelope')
+    const {payload,digest,keyId} = verifyOAuth(readOAuthFile(file),keys,previous === undefined ? undefined : readOAuthFile(previous))
+    console.log(JSON.stringify({revision:payload.revision,expiresAt:payload.expiresAt,profiles:payload.profiles.length,digest,keyId}))
+    return
+  }
   if (mode === '--verify') {
     requireThat(channel === 'v1' || channel === 'v2','Invalid verification channel')
     const {payload,digest,keyId} = verify(readFileSync(file),keys,undefined,Date.now(),channel === 'v2' ? 2 : 1)
