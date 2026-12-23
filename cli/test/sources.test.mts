@@ -114,7 +114,8 @@ test('Apple, migration and Drive pins qualify individually, never as mixed refer
   const controls='45e231ea32c70aa662420b04540234324b89ae4a'
   const maps='bb2d56b006abea5aeef6d83cda1ef158d635e01b'
   const panels='5e3d8703b6fb866105a1fd88a3a529104d2b8a6e'
-  const revisions=[first,migrations,drive,controls,maps,panels]
+  const lookup='1e0dbc31301348e69835eaa5a08df7d876e994f8'
+  const revisions=[first,migrations,drive,controls,maps,panels,lookup]
   const {get,read,run}=fixture()
   for(const sha of revisions){
     const ref={path:'Aides-Project/components/.github/workflows/check.yml@'+sha,sha}
