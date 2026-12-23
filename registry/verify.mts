@@ -62,7 +62,7 @@ function decode(data: unknown, length?: number) {
 
 // JSON.parse validates syntax. Tokenize the original text so duplicate keys
 // (including escaped keys) and unsafe numeric literals cannot be normalized away.
-function parse(bytes: Uint8Array): unknown {
+export function parseRegistryJSON(bytes: Uint8Array): unknown {
   check(bytes.byteLength <= limit, 'too large')
   const input = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
   const parsed = JSON.parse(input)
@@ -155,8 +155,10 @@ export function validatePayload(value: unknown, now: number, channel: Channel = 
   }
 }
 
-export function verify(document: Uint8Array, keys: Record<string,string>, previous?: Watermark, now = Date.now(), channel: Channel = 1) {
-  const envelope = parse(document)
+// Only authenticates bytes. Each consumer must pin its own payload kind,
+// schema, validity window and revision history before trusting those bytes.
+export function verifyEnvelope(document: Uint8Array, keys: Record<string,string>) {
+  const envelope = parseRegistryJSON(document)
   fields(envelope,'keyId payload signature')
   const {keyId} = envelope
   string(keyId,idPattern)
@@ -165,9 +167,13 @@ export function verify(document: Uint8Array, keys: Record<string,string>, previo
   const key = createPublicKey({key:{kty:'OKP',crv:'Ed25519',x:raw.toString('base64url')},format:'jwk'})
   const bytes = decode(envelope.payload)
   check(verifySignature(null,bytes,key,decode(envelope.signature,64)), 'signature failed')
-  const payload = parse(bytes)
+  return {bytes,keyId,digest:createHash('sha256').update(bytes).digest('hex')}
+}
+
+export function verify(document: Uint8Array, keys: Record<string,string>, previous?: Watermark, now = Date.now(), channel: Channel = 1) {
+  const {bytes,keyId,digest} = verifyEnvelope(document,keys)
+  const payload = parseRegistryJSON(bytes)
   validatePayload(payload,now,channel)
-  const digest = createHash('sha256').update(bytes).digest('hex')
   if (previous) {
     check((previous.schemaVersion === undefined ? 1 : previous.schemaVersion) === channel,'wrong watermark channel')
     integer(previous.revision)

@@ -21,12 +21,17 @@ export function signingKey(encoded: string | undefined, keyId = signingID, ring:
   requireThat(verifySignature(null,challenge,publicKey,sign(null,challenge,privateKey)),'Signer self-test failed')
   return {keyId,privateKey,keys:ring}
 }
-export function signed(payload: Payload, signer: Signer, now: number) {
-  validatePayload(payload,now,payload.schemaVersion)
-  const bytes = Buffer.from(JSON.stringify(payload))
-  const document = Buffer.from(JSON.stringify({
+
+// Internal framing shared by channel-specific signers after payload validation.
+export function signedEnvelope(bytes: Buffer, signer: Signer) {
+  return Buffer.from(JSON.stringify({
     keyId:signer.keyId,payload:bytes.toString('base64'),signature:sign(null,bytes,signer.privateKey).toString('base64')
   }) + '\n')
+}
+
+export function signed(payload: Payload, signer: Signer, now: number) {
+  validatePayload(payload,now,payload.schemaVersion)
+  const document = signedEnvelope(Buffer.from(JSON.stringify(payload)),signer)
   verify(document,signer.keys,undefined,now,payload.schemaVersion)
   return document
 }
