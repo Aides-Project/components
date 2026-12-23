@@ -1,5 +1,6 @@
 // Structural limits shared by the offline CLI and SDK. A live target still
 // needs a compatible handler and a separate grant for the requested effect.
+import {oauthIssue} from './oauth.mts'
 import type {Effect,HostExecution} from '../typescript/index.d.ts'
 
 type Obj = Record<string,any>
@@ -43,6 +44,7 @@ export function hostIssue(op:Obj):string | undefined {
   const expected=available[e.action]
   if (!unique(op.effects)||op.effects.length!==expected.length||!expected.every(x=>op.effects.includes(x))) return 'effects'
   if (!unique(op.availability)||!op.availability.length) return 'availability'
+  if (e.profile?.id.startsWith('oauth.')) return oauthIssue(op)
   if (!op.availability.every((caller:string)=>{
     switch(caller){
       case 'view': return true

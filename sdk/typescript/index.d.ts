@@ -186,3 +186,66 @@ export interface DatasetQuery {
 
 export interface CivilTime { collection:string; date:string; time:string; timeZone:string }
 export interface Dataset { id:string; version:number; collections:{id:string; schema:Shape}[]; civilTimes?:CivilTime[] }
+
+// Build-time descriptors only. The host resolves a signed profile independently
+// and never exposes OAuth credentials through the component SDK.
+export interface OAuthSource {
+  repository:string
+  repositoryID:number
+  ownerID:number
+}
+export interface OAuthServiceProfile extends OAuthSource {
+  id:string
+  revision:number
+  status:'active'|'disabled'|'withdrawn'
+  name:string
+  nameZh?:string
+  minimumCapability:number
+  component:string
+  entry:string
+  declaration:string
+  origin:string
+  clientType:'public'
+  clientID:string
+  issuer:string
+  authorizationURL:string
+  tokenURL:string
+  revocationURL:string
+  callbackType:'loopback'
+  callbackPath:string
+  identityPath:string
+  identityField:string
+  apiRoot:string
+  scopes:{read:string}
+  read:{
+    operation:string
+    method:'GET'
+    path:string
+    fields:string[]
+    scope:'read'
+    callers:['view']
+  }
+}
+export interface OAuthServiceSnapshot {
+  kind:'aides.oauth'
+  schemaVersion:1
+  revision:number
+  issuedAt:string
+  expiresAt:string
+  profiles:OAuthServiceProfile[]
+}
+export interface OAuthServiceOperation extends Operation {
+  execution:{adapter:'host',version:1,capability:'service',action:'read',profile:{id:`oauth.${string}`}}
+  connection:string
+  resources:['service']
+  effects:['read','outbound']|['outbound','read']
+  availability:['view']
+  input:{type:'object',properties:Record<string,never>,required:[],additionalProperties:false}
+  output:{type:'object',properties:Record<string,{type:'string'|'boolean'|'integer'|'number'}>,required:string[],additionalProperties:false}
+  verification?:never
+}
+export interface OAuthServiceConnector {
+  connections:[{id:string,origin:string}]
+  resources:[{id:'service',type:'resource'}]
+  operations:[OAuthServiceOperation]
+}

@@ -1,3 +1,4 @@
+import {checkOAuthConnector} from './oauth.mts'
 import {localization} from './localization.mts'
 import {fail,type Files} from './archive.mts'
 import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, type Obj} from './fields.mts'
@@ -24,7 +25,7 @@ export function validate(files:Files) {
   if ('configuration' in m) schema(m.configuration,root+'/configuration')
 
   const allow = new Set(['component.json']), refs = new Set<string>()
-  const connectors:Obj[] = [], pages:Obj[] = []
+  const connectors:Obj[] = [], pages:string[] = []
   for (const kind of kinds)
     for (const entry of entries(m[kind],root+'/'+kind)) refs.add(kind.slice(0,-1)+':'+entry.id)
   if (!refs.size) fail('empty',root,'Register at least one entry.')
@@ -67,6 +68,7 @@ export function validate(files:Files) {
           }
         }
         connector(data,path+"#",m.minAidesVersion)
+        checkOAuthConnector(data,e.id,path+"#")
         connectors.push({id:e.id,...data})
       } else {
         fields(data,'presentationVersion translations title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')
