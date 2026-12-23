@@ -589,6 +589,11 @@ automatic data source. Use an explicit reviewed action.
 | photos, music | Scope access to the authorized selection or collection. Music is limited to metadata, navigation and playlist management. |
 | files | Bind the selected device resource. Distinguish metadata, downloading, reading, creating a copy and opening a viewer. |
 
+A dedicated `map` View can supply argument-free labels under `ui.maps.`
+for search, geocode, query, from, to, walking, driving, route, latitude,
+longitude, select, center, choose and clear. Location consent, opening
+Maps and approval messages use trusted host text.
+
 On a View linked to Pages, Numbers or Keynote, use these optional native
 labels without arguments. Provide one literal English key per suffix before
 adding translations. The selected component language applies to display only.

@@ -153,6 +153,13 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   const en=locales.get('en')
   requireText(en,'locales/en.json','Every v3 UI needs the English source dictionary.')
   const optional=['component.name','component.description','ui.previous_week','ui.next_week','ui.today','ui.start_date','ui.new_event','ui.move_event','ui.event_title','ui.all_day_date','ui.cancel','ui.create_event','ui.filter','ui.no_results','ui.no_visible_entries','ui.copy','ui.bool.true','ui.bool.false']
+  // Valid map pages are single-control Views linked to apple.maps. The
+  // host owns location consent, opening Maps and the approval wording.
+  if(modern.some(({page})=>page.layout?.length===1 && page.layout[0]?.type==='map')) {
+    for(const suffix of ['search','geocode','query','from','to','walking','driving','route',
+                         'latitude','longitude','select','center','choose','clear'])
+      optional.push('ui.maps.'+suffix)
+  }
   optional.push(...nativeViewLabels(manifest,new Set(modern.map(({path})=>path)),connectors))
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
