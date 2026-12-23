@@ -47,8 +47,17 @@ export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connec
         const rows=node.itemsKey?property(output,node.itemsKey):output.properties?.items??output
         const row=rows?.type==='array'?rows.items:rows
         if(['list','table','calendar'].includes(node.type)) scope=row
-        if(!rows || node.itemsKey && rows.type && rows.type!=='array' || node.fields?.some((k:string)=>!property(row,k)))
-          error('layout/fields','Select fields declared on the operation result.')
+        if(!rows || node.itemsKey && rows.type && rows.type!=='array')
+          error('layout/itemsKey','Select a declared array on the operation result.')
+        // Single-value displays resolve the response before its first row.
+        // Keep collection fields, references and action origins row-scoped.
+        const header=page.presentationVersion===4 && output.properties?.items?.type==='array' &&
+          ['text','stat','badge','tag','code','diff'].includes(node.type)
+        for(const key of node.fields??[]) {
+          const top=header && property(output,key)
+          if(top ? node.fields.length!==1 || !['string','integer','number','boolean'].includes(top.type) : !property(row,key))
+            error('layout/fields','Select a declared row field or a single scalar display field.')
+        }
       }
       if(node.action&&node.type!=='result') origins.set(node.action,[...(origins.get(node.action)??[]),scope])
       if(node.createAction) origins.set(node.createAction,[...(origins.get(node.createAction)??[]),

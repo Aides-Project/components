@@ -128,6 +128,24 @@ required fields, declared result columns, source names, action targets and
 mapped fields before activation. An open shape defers unknown fields to the
 host. Runtime permission and value checks still apply to every invocation.
 
+When a data source returns an object with an `items` array, a text, stat,
+badge, tag, code or diff control can display one declared top-level string,
+integer, number or boolean. Use one field per control. The renderer reads
+the top-level value first, then the first row if that value is absent. A
+header such as a read-only reason remains visible with zero rows. Keep row
+and header field names distinct to avoid an ambiguous fallback.
+
+~~~json
+[{"type":"text","source":"changes","fields":["reason"]},
+ {"type":"code","source":"changes","fields":["head"]},
+ {"type":"table","source":"changes","fields":["path","label"]}]
+~~~
+
+Collections, record references, picker choices and result columns still
+use row fields. A header is never added to the selected row. Use
+`$data.changes.head` to map an explicit source value to an action input.
+See the [mixed output cases](../../conformance/page-fields.json).
+
 Use id and title on each editor. Set required to true for mandatory values.
 A list or table can contain an editor in children. Its initialField names a
 field of the selected row. Changing the selection restores the appropriate
