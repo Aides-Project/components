@@ -70,3 +70,32 @@ test('Inspect, check typed cases and verify a host ZIP from an unrelated checkou
   const path='dist/'+result.filename
   assert.equal(invoke('verify',path,path+'.sha256').sha256,result.sha256)
 })
+
+test('Git page sources allow only summaries on widgets and never run a mutation on load',()=>{
+  function source(action:string,kind:'view'|'widget') {
+    const vector=vectors.find(v=>v.name==='command.'+action)!
+    const input=files(vector)
+    const entry=kind+'s/status.json'
+    const manifest=JSON.parse(input.get('component.json')!.toString())
+    manifest[kind+'s']=[{id:'status',name:'Status',requires:['connector:demo'],entry}]
+    input.set('component.json',Buffer.from(JSON.stringify(manifest)))
+    input.set('locales/en.json',Buffer.from('{"component.name":"Demo"}'))
+    input.set(entry,Buffer.from(JSON.stringify({presentationVersion:4,title:'Status',
+      dataSources:[{id:'repo',operation:'run'}],layout:[{type:'text',source:'repo',fields:['branch']}]})))
+    validate(unzip(pack(input)))
+  }
+  assert.doesNotThrow(()=>source('summary','widget'))
+  assert.doesNotThrow(()=>source('status','view'))
+  assert.throws(()=>source('status','widget'),{code:'dependency'})
+  for (const action of ['stage','commit','read'])
+    assert.throws(()=>source(action,'view'),{code:'dependency'})
+})
+
+test('Git declarations report the profile responsible for a rejected operation',()=>{
+  for (const name of ['summary without git profile','stage with other profile']) {
+    const vector=vectors.find(v=>v.name===name)!
+    assert.throws(()=>validate(files(vector)),{
+      code:'host',field:'connector/demo.json#/operations/0/execution/profile',message:/\{"id":"git"\}/
+    })
+  }
+})

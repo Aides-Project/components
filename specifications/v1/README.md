@@ -242,6 +242,9 @@ descriptor alone does not guarantee a handler.
 | service | delete | delete, outbound | optional connection | agent, view |
 | system | sample, ocr | read | resource | agent, view, widget |
 | command | read | read, execute | resource | agent, view |
+| command, profile `git` | summary | read | resource | agent, view, widget |
+| command, profile `git` | status, history, branches, diff | read | resource | agent, view |
+| command, profile `git` | stage, commit | update, execute | resource | agent, view |
 | model | generate | execute, outbound | binding | view |
 
 Require at least one resource reference in each resource-scoped operation.
@@ -265,3 +268,26 @@ the selected device, provider or model to retry. Stop on denied or revoked
 authority. On conflict re-read the target. On uncertain delivery, reconcile
 the host receipt before offering another attempt. A scheduled refresh needs
 a separate grant. Reading a projection gives no onward access to a model.
+
+### Selected Git repository
+
+The seven typed Git actions require `"profile":{"id":"git"}` on execution.
+The legacy `command.read` descriptor keeps its existing effect requirements.
+None accepts a connection. The user grants a repository directory on the
+target host. For multiple repositories, supply the selected alias as
+`input.resource`. Never submit an absolute path, command line, environment
+or credentials. Agent access requires a local model.
+
+A Widget may request only `summary`, which returns the repository alias,
+branch and change count. A View can also load `status`, list local
+`branches`, request `history` or inspect a single repository-relative
+`path` with `diff`. For history or diff, pass full commit IDs for any
+`from` or `to` values. History accepts a limit from 1 to 50. The host
+can withhold sensitive or oversized content.
+
+Offer `stage` and `commit` as separate reviewed actions. Specify one
+relative `path` or an explicit `paths` list of up to 32 entries. For a
+commit, select all staged paths and supply a nonempty `message` of at most
+2048 UTF-8 bytes. The host checks the repository and identity. If the
+selection changes, refresh the status and request new approval. These
+actions cannot run on page load, in a script or in the background.

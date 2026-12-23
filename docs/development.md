@@ -105,3 +105,25 @@ checks the minimum version and validates the canonical ZIP. Always repeat
 the request against the intended handler in an isolated host and test grant
 revocation. A successful mock cannot establish live access or authorize
 another device.
+
+### Declare a Git summary for a Widget
+
+Use [the Git action table](../specifications/v1/README.md#host-v1-operations)
+and [repository selection rules](../specifications/v1/README.md#selected-git-repository).
+This single-directory example declares a connector. Refer to its operation
+from the Widget's dataSources and require this connector on the Widget entry.
+
+~~~json
+{"resources":[{"id":"repository","type":"directory"}],
+ "operations":[{"id":"summary","name":"Repository summary",
+   "input":{"type":"object","additionalProperties":false},
+   "output":{"type":"object","properties":{"repository":{"type":"string"},"branch":{"type":"string"},"count":{"type":"integer","minimum":0}},
+     "required":["repository","branch","count"],"additionalProperties":false},
+   "resources":["repository"],"availability":["widget"],"effects":["read"],
+   "execution":{"adapter":"host","version":1,"capability":"command","profile":{"id":"git"},"action":"summary"}}]}
+~~~
+
+Run `node --test cli/test/host.test.mts` to check the shared declarations
+and automatic page loads. In an isolated workspace, use a disposable
+repository and confirm the Widget needs an active binding. Check that
+switching targets or revoking the directory blocks future reads.
