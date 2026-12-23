@@ -99,6 +99,7 @@
   {"profile":"apple.files","operation":"open","action":"execute","effects":["read","execute"],"callers":["view"]},
   {"profile":"apple.files","operation":"preview","action":"execute","effects":["read","execute"],"callers":["view"]},
   {"profile":"apple.files","operation":"grapher","action":"execute","effects":["read","execute"],"callers":["view"]},
+  {"profile":"apple.files","operation":"download","action":"execute","effects":["read","execute"],"callers":["view"]},
   {"profile":"apple.files","operation":"browse","action":"read","effects":["read"],"callers":["view"]},
   {"profile":"apple.files","operation":"details","action":"read","effects":["read"],"callers":["view"]},
   {"profile":"apple.files","operation":"read","action":"read","effects":["read"],"callers":["view"]},
