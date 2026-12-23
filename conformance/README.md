@@ -14,3 +14,13 @@ structure, effects and callers. The package validator additionally checks
 minimum version and resolves resource and connection references. Each
 positive case is an authoring contract, independent of live grants, device
 support or protocol handler availability.
+
+[OAuth v1](oauth) provides a synthetic unsigned payload, independent
+registration and connector-only package. Copy component.json to the package
+root and connector.json to connector/demo.json. Apply each invalid.json
+case separately by replacing or adding the value at the listed path.
+A numeric path element selects an array index. Reject payload mutations
+during parsing and connector mutations in both directory and ZIP validation.
+For source mutations, reject the independent origin check. A match mutation
+applies to connector.json and remains structurally valid but must fail
+against the approved profile. Run the [offline procedure](../docs/development.md#check-a-standard-oauth-reference).
