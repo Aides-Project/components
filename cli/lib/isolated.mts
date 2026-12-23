@@ -7,7 +7,7 @@ import {matches} from './shapes.mts'
 import {eligible} from '../../sdk/testing/eligibility.mts'
 
 const supported:Record<HostExecution['capability'],HostExecution['version']>={
-  file:1,format:1,account:1,content:1,sync:1,service:1,system:1,command:1,model:1
+  file:1,format:1,account:1,content:1,sync:1,service:1,system:1,command:1,model:1,apple:1
 }
 
 export function manageRequest(action:string,fields:Obj={}){

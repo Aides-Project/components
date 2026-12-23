@@ -10,7 +10,7 @@ import {manageRequest,requirements,checkServer,checkInstallation,planRead} from 
 import vectors from '../../conformance/host.json' with {type:'json'}
 
 test('Isolated client advertises all reviewed protocols only on negotiated routes',()=>{
-  const expected=requirements(vectors.filter(v=>v.valid).map(v=>v.connector))
+  const expected={...requirements(vectors.filter(v=>v.valid).map(v=>v.connector)),apple:1}
   for(const action of ['catalog','index','bind','page','invoke','approve','automate','connect','rotateAccount','oauthBegin'])
     assert.deepEqual(manageRequest(action,{hostCapabilities:{untrusted:1}}),{action,hostCapabilities:expected})
   assert.deepEqual(manageRequest('install',{delivery:'registry'}),{action:'install',delivery:'registry',hostCapabilities:expected})
@@ -24,7 +24,12 @@ test('The verified package sets requirements across all connectors independently
   const mixed=[{operations:[host('file'),{execution:{adapter:'storage'}}]},{operations:[host('format'),host('file')]}]
   assert.deepEqual(requirements(mixed),{file:1,format:1})
   assert.deepEqual(requirements([]),{})
-  for(const bad of [host('file',2),host('other'),host('__proto__')])
+  const upgraded=requirements([...mixed,{operations:[host('apple')]}])
+  assert.deepEqual(upgraded,{file:1,format:1,apple:1})
+  for(const apple of [undefined,0,2,'1'])
+    assert.throws(()=>checkServer({hostCapabilities:{file:1,format:1,apple}},upgraded),/incompatible.*apple/)
+  checkServer({hostCapabilities:{file:1,format:1,apple:1}},upgraded)
+  for(const bad of [host('file',2),host('apple',2),host('other'),host('__proto__')])
     assert.throws(()=>requirements([...mixed,{operations:[bad]}]),/Upgrade/)
 })
 

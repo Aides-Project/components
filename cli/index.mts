@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, mkdirSync, writeFileSync, lstatSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
+import { requirements } from './lib/isolated.mts'
 import { checkCases } from './lib/cases.mts'
 import { checkOAuth } from './lib/oauth-command.mts'
 import { validate } from './lib/validator.mts'
@@ -39,7 +40,7 @@ function run() {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
     const hostOperations=connectors.flatMap(c=>(c.operations??[]).filter((op:any)=>op.execution.adapter==='host')
       .map((op:any)=>({connector:c.id,operation:op.id,...op.execution})))
-    return {manifest,pages,locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations})}
+    return {manifest,pages,locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations,hostRequirements:requirements(connectors)})}
   }
   if (command==='validate') return {id,version,locales,files:[...files.keys()]}
   if (command==='migrate') {

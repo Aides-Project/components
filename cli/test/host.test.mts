@@ -60,6 +60,7 @@ test('Inspect, check typed cases and verify a host ZIP from an unrelated checkou
   const vector=vectors.find(v=>v.name==='file.read')!
   for(const [path,bytes] of files(vector)) writeFileSync(join(root,'component',path),bytes)
   const info=invoke('inspect','component','types.d.ts')
+  assert.deepEqual(info.hostRequirements,{file:1})
   assert.deepEqual(info.hostOperations,[{connector:'demo',operation:'run',...vector.connector.operations[0].execution}])
   assert.match(readFileSync(join(root,'types.d.ts'),'utf8'),/"reference": string/)
   const sample={connector:'demo',operation:'run',caller:'agent',input:{reference:'synthetic'},output:{size:3},expect:'accept'}
