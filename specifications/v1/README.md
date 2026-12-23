@@ -540,6 +540,11 @@ labels are `ui.status.{ok,empty,partial,restricted,rateLimited,unavailable,verif
 `ui.type.{file,folder}`, `ui.kind.{external,managed,staged,directory}` and
 `ui.downloadable.{true,false}`. OneDrive also supports `ui.type.version`.
 Use one literal suffix per key and provide English before translations.
+For a native View or Widget linked to a WebDAV service with the corresponding
+caller, the optional labels are `ui.kind.{file,folder,error}` and
+`ui.status.{ok,empty,partial,restricted,rateLimited,unavailable,verified,pending,unknown,offline,unsupported}`.
+These argument-free labels apply to service results and the status of a local
+save from the same View. A missing label preserves the original value.
 Translate display values only. Never translate identifiers or submitted data.
 
 ### Apple services
