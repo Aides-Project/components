@@ -1,7 +1,10 @@
 // The client knows the ABI. Neither the package nor the server may add support.
 import assert from 'node:assert/strict'
 import type {HostExecution} from '../../sdk/typescript/index.d.ts'
-import type {Obj} from './fields.mts'
+import {fields,json,type Obj} from './fields.mts'
+import type {Files} from './archive.mts'
+import {matches} from './shapes.mts'
+import {eligible} from '../../sdk/testing/eligibility.mts'
 
 const supported:Record<HostExecution['capability'],HostExecution['version']>={
   file:1,format:1,account:1,content:1,sync:1,service:1,system:1,command:1,model:1
@@ -41,4 +44,45 @@ export function checkInstallation(catalog:Obj,required:Record<string,number>,ins
     assert.deepEqual(row.hostRequirements,required,'Host requirements disagree with the verified ZIP.')
     assert(row.upgradeClient===false && row.incompatible===false,'Missing capability negotiation result.')
   }
+}
+
+export function planRead(pkg:{manifest:Obj,connectors:Obj[],files:Files},fixture:Obj){
+  fields(fixture,'connector kind page operation input trigger','fixture')
+  const {kind='view',trigger,input={}}=fixture
+  assert(kind==='view'||kind==='widget','Select a view or widget.')
+  const entry=pkg.manifest[kind+'s']?.find((x:Obj)=>x.id===fixture.page)
+  const connector=pkg.connectors.find(c=>c.id===fixture.connector)
+  assert(entry && connector,'Unknown page or connector.')
+  const required=entry.requires?.filter((id:string)=>id.startsWith('connector:'))
+  const refs=required?.length?required:entry.optionalRequires
+  assert(refs?.includes('connector:'+connector.id),'Select the connector declared by this page.')
+  const page=json(pkg.files,entry.entry,entry.entry)
+  const op=connector.operations?.find((x:Obj)=>x.id===fixture.operation)
+  assert(op && eligible(op,kind),'Operation unavailable to this caller.')
+  const source=page.dataSources?.some((x:Obj)=>x.operation===op.id)??false
+  const action=page.actions?.some((x:Obj)=>x.operation===op.id)??false
+  if(trigger===undefined) assert(source!==action,'Select one declared trigger: source or action.')
+  else assert(trigger==='source' && source || trigger==='action' && action,'Unknown trigger on this page.')
+  const automatic=trigger===undefined?source:trigger==='source'
+
+  // An explicit action can still be a read. Never grant a write, a proposal,
+  // outbound traffic, or access to a real account, directory or device.
+  const read=(x:Obj)=>x.effects.length===1 && x.effects[0]==='read' &&
+    !x.resources?.length && !x.connection && !x.execution.proposes
+  const e=op.execution
+  const render=e.adapter==='host' && e.capability==='content' && e.action==='render' &&
+    !e.profile && kind==='view' && !automatic
+  assert(read(op) && (render || ['storage','javascript'].includes(e.adapter)),
+    'Only local dataset reads and explicit offline content previews are supported.')
+  if(!render) assert(connector.datasets?.length===1,'Select a connector with one local dataset.')
+  const operations=[op.id]
+  for(const id of e.reads??[]){
+    const child=connector.operations.find((x:Obj)=>x.id===id)
+    assert(child && eligible(child,'script') && read(child) && child.execution.adapter==='storage',
+      'Only script children reading the local dataset are supported.')
+    operations.push(id)
+  }
+  assert(matches(op.input,input),'Fixture input does not match the operation.')
+  const invocation={operation:op.id,input,...(automatic?{readOnly:true}:{})}
+  return {kind,entry:entry.id,connector:connector.id,page,dataset:!render,operations,invocation}
 }

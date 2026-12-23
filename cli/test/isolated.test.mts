@@ -1,6 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {manageRequest,requirements,checkServer,checkInstallation} from '../lib/isolated.mts'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {pack,sha256,unzip} from '../lib/archive.mts'
+import {validate} from '../lib/validator.mts'
+import {manageRequest,requirements,checkServer,checkInstallation,planRead} from '../lib/isolated.mts'
 import vectors from '../../conformance/host.json' with {type:'json'}
 
 test('Isolated client advertises all reviewed protocols only on negotiated routes',()=>{
@@ -36,3 +42,90 @@ test('Missing, partial and wrong-version advertisements or stale installations f
     {upgradeClient:undefined},{incompatible:undefined}]) assert.throws(()=>verify(changes))
   checkInstallation({installations:[{id:'abc',generation:'new'}]}, {}, 'abc','new')
 })
+
+const fixture={page:'reader',connector:'local',operation:'preview'}
+const argumentsForPreview={source:'Fixture',body:'Local sample',mediaType:'text/plain'}
+function previewPackage(version='1.0.0'){
+  const path='views/reader.json'
+  const data={
+    'component.json':{schemaVersion:1,id:'reader',name:'Reader',version,minAidesVersion:'0.8.0',
+      connectors:[{id:'local',name:'Local',entry:'connector/local.json'}],
+      views:[{id:'reader',name:'Reader',entry:path,requires:['connector:local']}]},
+    'connector/local.json':{operations:[{id:'preview',name:'Preview',effects:['read'],availability:['view'],
+      execution:{adapter:'host',version:1,capability:'content',action:'render'},
+      input:{type:'object',properties:{source:{type:'string'},body:{type:'string'},mediaType:{type:'string'}},
+        required:['source','body','mediaType'],additionalProperties:false},
+      output:{type:'object',properties:{contentPreview:{type:'object'}},required:['contentPreview']}}]},
+    'locales/en.json':{'component.name':'Reader'},
+    [path]:{presentationVersion:4,title:'Reader',actions:[{id:'show',operation:'preview',input:argumentsForPreview}],
+      layout:[{type:'button',title:'Show',action:'show'}]}
+  }
+  const zip=pack(new Map(Object.entries(data).map(([name,item])=>[name,Buffer.from(JSON.stringify(item))])))
+  const files=unzip(zip)
+  return {zip,files,...validate(files)}
+}
+
+test('An offline content preview requires an explicit page action, with no ambient resources',()=>{
+  const pkg=previewPackage(), input={...fixture,input:argumentsForPreview}
+  const plan=planRead(pkg,input)
+  assert.deepEqual(plan.invocation,{operation:'preview',input:argumentsForPreview})
+  assert.equal(plan.dataset,false)
+  for(const invalid of [{kind:'agent'},{page:'other'},{trigger:'source'},{readOnly:true},{allow:true},{input:{}}])
+    assert.throws(()=>planRead(pkg,{...input,...invalid}))
+})
+
+function localPackage(source=true,action=false){
+  const files=new Map([['views/reader.json',Buffer.from(JSON.stringify({
+    dataSources:source?[{operation:'preview'}]:[],actions:action?[{operation:'preview'}]:[]
+  }))]])
+  const operation={id:'preview',input:{type:'object'},effects:['read'],availability:['view'],
+    execution:{adapter:'javascript',reads:['query']}}
+  const child={id:'query',effects:['read'],availability:['script'],execution:{adapter:'storage',action:'list'}}
+  const connector={id:'local',operations:[operation,child],datasets:[{id:'one'}]}
+  return {files,connectors:[connector],manifest:{views:[{id:'reader',entry:'views/reader.json',requires:['connector:local']}]}}
+}
+
+test('Only data sources send readOnly, even when an action shares the same operation',()=>{
+  const plan=planRead(localPackage(),fixture)
+  assert.deepEqual(plan.invocation,{operation:'preview',input:{},readOnly:true})
+  assert.deepEqual(plan.operations,['preview','query'])
+  assert.equal(plan.dataset,true)
+  assert.deepEqual(planRead(localPackage(false,true),fixture).invocation,{operation:'preview',input:{}})
+  const both=localPackage(true,true)
+  assert.throws(()=>planRead(both,fixture),/trigger/)
+  assert.throws(()=>planRead(localPackage(false,false),fixture),/trigger/)
+  for(const trigger of ['source','action'])
+    assert.equal('readOnly' in planRead(both,{...fixture,trigger}).invocation,trigger==='source')
+})
+
+test('Explicit actions cannot bypass read-only restrictions on the operation or script children',()=>{
+  for(const index of [0,1]) for(const patch of [
+    {effects:['create']},{effects:['update']},{effects:['delete']},{effects:['read','outbound']},
+    {effects:['read','execute']},{resources:['real']},{connection:'real'},{availability:['agent']},
+    {execution:{adapter:'javascript',proposes:'commit'}},{execution:{adapter:'http',method:'GET'}},
+    {execution:{adapter:'cli'}},{execution:{adapter:'mcp'}}
+  ]){
+    const pkg=localPackage(false,true)
+    Object.assign(pkg.connectors[0].operations[index],patch)
+    assert.throws(()=>planRead(pkg,fixture))
+  }
+  const pkg=localPackage()
+  pkg.connectors[0].id='wrong'
+  assert.throws(()=>planRead(pkg,{...fixture,connector:'wrong'}),/connector/)
+})
+
+test('Debug host verifies both ZIPs, replaces one installation, loads the page and renders offline',
+  {skip:!process.env.AIDES_DEBUG_SERVER},t=>{
+    const dir=mkdtempSync(join(tmpdir(),'isolated-read-'))
+    t.after(()=>rmSync(dir,{recursive:true,force:true}))
+    for(const version of ['1.0.0','1.0.1']){
+      const {zip}=previewPackage(version)
+      writeFileSync(join(dir,version+'.zip'),zip)
+      writeFileSync(join(dir,version+'.zip.sha256'),sha256(zip))
+    }
+    writeFileSync(join(dir,'case.json'),JSON.stringify({...fixture,input:argumentsForPreview}))
+    const output=execFileSync(process.execPath,[join(import.meta.dirname,'../isolated.mts'),'1.0.1.zip','case.json','1.0.0.zip'],
+      {cwd:dir,encoding:'utf8'})
+    assert.deepEqual(JSON.parse(output),{id:'reader',verified:true,hostRequirements:{content:1},updated:true,
+      read:'preview',retained:false,uninstalled:true})
+  })

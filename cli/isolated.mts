@@ -1,4 +1,4 @@
-// Disposable developer host. Only reviewed local dataset reads are eligible.
+// Disposable developer host. Only local, read-only fixtures are eligible.
 import {spawn,execFileSync} from 'node:child_process'
 import {mkdtempSync,rmSync,readFileSync,realpathSync} from 'node:fs'
 import {join,resolve,isAbsolute} from 'node:path'
@@ -8,9 +8,11 @@ import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 import {archive,sha256,unzip} from './lib/archive.mts'
 import {validate} from './lib/validator.mts'
-import {manageRequest,requirements,checkServer,checkInstallation} from './lib/isolated.mts'
+import {json} from './lib/fields.mts'
+import {manageRequest,requirements,checkServer,checkInstallation,planRead} from './lib/isolated.mts'
 
 const [path,casePath,priorPath]=process.argv.slice(2)
 const executable=process.env.AIDES_DEBUG_SERVER
@@ -23,7 +25,10 @@ function verified(path:string){
 }
 const current=verified(path), prior=priorPath?verified(priorPath):undefined
 if(prior) assert.equal(current.manifest.id,prior.manifest.id)
-const input=casePath && casePath!=='-'?JSON.parse(readFileSync(casePath,'utf8')):undefined
+// A fixture names connector, kind, page, operation and optional input. If the
+// operation is both a source and an action, also specify trigger: source or action.
+const plan=casePath && casePath!=='-'?
+  planRead(current,json(new Map([['fixture',readFileSync(casePath)]]),'fixture','fixture')):undefined
 const dir=realpathSync(mkdtempSync(join(tmpdir(),'aides-host-')))
 const data=join(dir,'workspace')
 const listener=createServer().listen(0,'127.0.0.1')
@@ -84,22 +89,19 @@ try {
     return row
   }
   let dataset:string|undefined
-  if(input){
-    const c=current.connectors.find(x=>x.id===input.connector)
-    assert(c && c.datasets?.length===1)
-    const op=c.operations.find((o:any)=>o.id===input.operation)
-    const ops=[op,...(op?.execution.reads??[]).map((id:string)=>c.operations.find((o:any)=>o.id===id))]
-    assert(ops.every(x=>x?.effects.join(',')==='read'&&['storage','javascript'].includes(x.execution.adapter)&&!x.execution.proposes))
-    const kind=input.kind==='widget'?'widget':'view'
-    const page=current.manifest[kind+'s'].find((x:any)=>x.id===input.page)
-    assert(page && op.availability.includes(kind))
-    const version=JSON.parse(current.files.get(page.entry)!.toString()).presentationVersion
-    await edit('createDataset',{area,installation,entry:c.id,name:'Synthetic dataset'})
-    dataset=(await catalog()).datasets[0].id
-    const grant=await bind('connector',c.id,{dataset,operations:ops.map(x=>x.id)})
-    const surface=await bind(kind,page.id,{connector:grant.id})
-    const result=await api('invoke',{area,binding:surface.id,version:surface.version,presentationVersion:version,operation:op.id,
-      requestID:randomUUID(),readOnly:true,input:input.input??{}})
+  if(plan){
+    if(plan.dataset){
+      const created=await edit('createDataset',{area,installation,entry:plan.connector,name:'Synthetic dataset'})
+      dataset=created.dataset
+      assert(dataset && (await catalog()).datasets.some((s:any)=>s.id===dataset && s.area===area))
+    }
+    const grant=await bind('connector',plan.connector,{dataset,operations:plan.operations})
+    const surface=await bind(plan.kind,plan.entry,{connector:grant.id})
+    const scope={area,binding:surface.id,version:surface.version,presentationVersion:plan.page.presentationVersion}
+    checkInstallation(await catalog(),current.required,installation,generation)
+    const loaded=await api('page',scope)
+    assert(isDeepStrictEqual(loaded.page,plan.page),'Loaded page differs from the verified ZIP.')
+    const result=await api('invoke',{...scope,...plan.invocation,requestID:randomUUID(),timeZone:'UTC',locale:'en'})
     assert.equal(result.status,'ok')
     assert(result.data!==undefined)
     await edit('remove',{binding:surface.id})
@@ -111,7 +113,7 @@ try {
   const final=await catalog()
   assert(!final.installations.length&&!final.bindings.length)
   if(dataset) assert(final.datasets.some((s:any)=>s.id===dataset))
-  console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,read:input?.operation,retained:!!dataset,uninstalled:true}))
+  console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,read:plan?.invocation.operation,retained:!!dataset,uninstalled:true}))
 }finally{
   if(child.exitCode===null) {
     child.kill('SIGTERM')
