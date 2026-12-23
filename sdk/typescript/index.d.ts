@@ -151,7 +151,14 @@ export interface PageColumn {
 export type MessageReference = `@l10n:${string}`
 export type Cardinal = 'zero'|'one'|'two'|'few'|'many'|'other'
 export type ComponentDictionary = Record<string,string | ({other:string} & Partial<Record<Cardinal,string>>)>
-export interface PageControl {
+import type {MapControl,SliderControl,PlotControl,FormulaControl} from './controls.js'
+export type * from './controls.js'
+type NativeControl = MapControl|SliderControl|PlotControl|FormulaControl
+type ControlProperties<T> = T & Partial<Record<Exclude<keyof StandardControl|'range',keyof T>,never>>
+type ClosedControl<T> = T extends NativeControl ? ControlProperties<T> : never
+export type PageControl = StandardControl|ClosedControl<NativeControl>
+export interface StandardControl {
+  range?:never
   type:'stack'|'row'|'group'|'text'|'icon'|'image'|'markdown'|'list'|'table'|'stat'|'form'|'input'|
        'toggle'|'picker'|'chart'|'calendar'|'code'|'diff'|'button'|'navigation'|'sheet'|'binding'|'result'|
        'date'|'time'|'dateRange'|'number'|'decimal'|'multiline'|'search'|'file'|'multiselect'|'segmented'|'badge'|'tag'|'progress'

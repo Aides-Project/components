@@ -1,0 +1,15 @@
+{
+  "draw":{
+    "latex":"a \\sin(x)",
+    "graph":{
+      "series":[
+        {"name":"a sin(x)","style":"curve","points":[{"x":-1,"y":-0.84},{"x":0,"y":0},{"x":1,"y":0.84}]},
+        {"name":"y=0","style":"line","points":[{"x":-1,"y":0},{"x":1,"y":0}]},
+        {"name":"samples","style":"scatter","points":[{"x":0.5,"y":0.48}]}
+      ],
+      "intersections":[{"x":0,"y":0}],
+      "xRange":[-1,1],"yRange":[-1,1],
+      "xLabel":"x","yLabel":"f(x)"
+    }
+  }
+}
