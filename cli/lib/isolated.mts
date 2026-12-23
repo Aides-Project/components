@@ -4,17 +4,21 @@ import type {HostExecution} from '../../sdk/typescript/index.d.ts'
 import {fields,json,type Obj} from './fields.mts'
 import type {Files} from './archive.mts'
 import {matches} from './shapes.mts'
+import {driveProfile} from '../../sdk/testing/drive.mts'
 import {eligible} from '../../sdk/testing/eligibility.mts'
 
 const supported:Record<HostExecution['capability'],HostExecution['version']>={
   file:1,format:1,account:1,content:1,sync:1,service:1,system:1,command:1,model:1,apple:1
 }
 
+// driveView is a negotiation marker, never an executable host capability.
+const advertised={...supported,driveView:1}
+
 export function manageRequest(action:string,fields:Obj={}){
   // Debug ZIP installation has a closed set of fields, unlike registry delivery.
   const advertise=['catalog','index','bind','page','invoke','approve','automate','connect','rotateAccount','oauthBegin'].includes(action)
     || (action==='install' && fields.delivery==='registry')
-  return {...fields,action,...(advertise?{hostCapabilities:supported}:{})}
+  return {...fields,action,...(advertise?{hostCapabilities:advertised}:{})}
 }
 
 export function requirements(connectors:Obj[]){
@@ -25,6 +29,7 @@ export function requirements(connectors:Obj[]){
     assert(Object.hasOwn(supported,capability) && supported[capability as keyof typeof supported]===version,
       'Upgrade the isolated client for this host capability.')
     required[capability]=version
+    if(capability==='service'&&driveProfile(execution.profile?.id)) required.driveView=advertised.driveView
   }
   return required
 }
