@@ -27,15 +27,19 @@ function parameters(value:unknown,at:string) {
   return other
 }
 
+function reference(value:string,at:string,uses:Map<string,string>,args='') {
+  const id=value.slice(marker.length)
+  key(id,at)
+  requireText(!uses.has(id)||uses.get(id)===args,at,'Incompatible uses of '+id)
+  uses.set(id,args)
+}
+
 // Only presentation slots opt in. A token in an operation, ID, path or option value is invalid.
 function collect(page:Obj,path:string,uses:Map<string,string>) {
   function walk(value:any,at:string,role='',args='') {
     if(typeof value==='string' && value.startsWith(marker)) {
-      const id=value.slice(marker.length)
       requireText(role==='message',at,'Message references are only allowed in display fields.')
-      key(id,at)
-      requireText(!uses.has(id)||uses.get(id)===args,at,'Incompatible uses of '+id)
-      uses.set(id,args)
+      reference(value,at,uses,args)
     } else if(Array.isArray(value)) {
       value.forEach((v,i)=>walk(v,at+'/'+i,role))
     } else if(value && typeof value==='object') {
@@ -162,6 +166,18 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   if(!modern.length) {
     requireText(!locales.size,'locales','Declare a presentationVersion 3 or 4 view or widget.')
     return
+  }
+  // The host renders these two slots in each connector's configuration
+  // form. Defaults, enum members and operation schemas are data, not copy.
+  for(const connector of connectors) {
+    const properties=connector.configuration?.properties??{}
+    for(const [name,field] of Object.entries<Obj>(properties)) {
+      const at='connector:'+connector.id+'/configuration/properties/'+name
+      for(const key of ['title','description']) {
+        const value=field[key]
+        if(typeof value==='string' && value.startsWith(marker)) reference(value,at+'/'+key,uses)
+      }
+    }
   }
   const en=locales.get('en')
   requireText(en,'locales/en.json','Every v3 UI needs the English source dictionary.')
