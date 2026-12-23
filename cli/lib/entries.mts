@@ -1,10 +1,11 @@
+import {appleConnectorIssue} from '../../sdk/testing/apple.mts'
 import {hostIssue} from '../../sdk/testing/host.mts'
 import {checkAccess,checkNotices} from './eligibility.mts'
 import {pageContract} from './page-contract.mts'
 import {presentation} from './presentation.mts'
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
-import {object,entries,fields,str,strings} from './fields.mts'
+import {object,entries,fields,str,strings,supportsAppleVersion} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
@@ -63,9 +64,13 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
     }
     if (e.adapter==='host') {
+      if (e.capability==='apple' && !supportsAppleVersion(minimum))
+        fail('version',at,'Require minAidesVersion 0.8.1 for Apple host operations.')
       if (!modern)
         fail('version',at,'Require minAidesVersion 0.8.0 for host operations.')
       const issue=hostIssue(op)
+      if (issue && e.capability==='apple') fail('host',f+'/'+issue,
+        'Use a reviewed Apple profile, operation ID, action, effects and callers. Close all input objects and bind the apple resource.')
       if (issue) fail('host',f+'/'+issue,issue==='execution/profile' && e.capability==='command' && e.action!=='read'
         ? 'Set profile to {"id":"git"} for a typed Git operation.'
         : 'Check host capability version, action, scope, exact effects and allowed callers.')
@@ -113,6 +118,9 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
         break
     }
   }
+  const issue=appleConnectorIssue(c)
+  if (issue) fail('host',path+'/'+issue,
+    'Choose one Apple profile per connector and declare {"id":"apple","type":"resource"} in resources.')
 }
 
 const controls = 'stack row group text icon image markdown list table stat form input toggle picker chart calendar code diff button navigation'.split(' ')

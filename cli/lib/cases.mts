@@ -1,3 +1,4 @@
+import {appleInputAllowed} from '../../sdk/testing/apple.mts'
 import {eligible} from './eligibility.mts'
 import { lstatSync,readFileSync } from 'node:fs'
 import { fail } from './archive.mts'
@@ -15,6 +16,7 @@ export function checkCases(file:string,connectors:Record<string,any>[]) {
     if (!op||!['accept','deny'].includes(v.expect)||typeof v.caller!=='string'||!('input'in v))
       fail('cases',at,'Specify connector, operation, caller, input and expected accept or deny.')
     const valid = eligible(op,v.caller) && matches(op.input,v.input) &&
+      (op.execution.capability!=='apple'||appleInputAllowed(v.input)) &&
       (!('output'in v)||matches(op.output,v.output))
     if (valid!==(v.expect==='accept')) fail('cases',at,'The declared contract disagrees with this fixture.')
   }
