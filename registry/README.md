@@ -119,6 +119,9 @@ and limits optional localized labels to dedicated map controls.
 [Panel and configuration labels](https://github.com/Aides-Project/components/actions/runs/51359733317)
 (`5e3d8703b6fb866105a1fd88a3a529104d2b8a6e`) match the native contexts
 and the Dictionary example now uses the desktop lookup response.
+[Typed lookup example](https://github.com/Aides-Project/components/actions/runs/51360168117)
+(`1e0dbc31301348e69835eaa5a08df7d876e994f8`) checks the concrete declaration
+without relying on globally installed Node types.
 Existing releases keep their original workflow revisions.
 
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
