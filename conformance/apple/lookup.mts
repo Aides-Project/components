@@ -20,4 +20,5 @@ export const connector={
       }}
   })]
 }
-if(import.meta.main) console.log(JSON.stringify(connector,null,2))
+const meta=import.meta
+if('main' in meta && meta.main) console.log(JSON.stringify(connector,null,2))
