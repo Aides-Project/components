@@ -9,7 +9,44 @@
     "resources":{"uniqueItems":true},
     "output":{"properties":{"type":{"const":"object"}}}
   },
+  "if":{"$ref":"#/$defs/oauthReference"},
+  "then":{
+    "required":["connection","resources"],
+    "properties":{
+      "execution":{"properties":{
+        "capability":{"const":"service"},"action":{"const":"read"},
+        "profile":{"properties":{"id":{"pattern":"^oauth\\.[a-z][a-z0-9-]{0,57}$"}}}
+      }},
+      "connection":{"pattern":"^[a-z][a-z0-9-]{0,57}$"},
+      "resources":{"const":["service"]},
+      "availability":{"const":["view"]},
+      "input":{"const":{"type":"object","properties":{},"required":[],"additionalProperties":false}},
+      "output":{
+        "required":["properties","required","additionalProperties"],"maxProperties":4,
+        "properties":{
+          "properties":{
+            "minProperties":1,"maxProperties":32,"propertyNames":{"$ref":"#/$defs/field"},
+            "additionalProperties":{
+              "required":["type"],"additionalProperties":false,
+              "properties":{"type":{"enum":["string","boolean","integer","number"]}}
+            }
+          },
+          "required":{"minItems":1,"maxItems":32,"uniqueItems":true,"items":{"$ref":"#/$defs/field"}},
+          "additionalProperties":{"const":false}
+        }
+      }
+    }
+  },
   "$defs":{
+    "oauthReference":{
+      "required":["execution"],
+      "properties":{"execution":{
+        "required":["profile"],"properties":{"profile":{
+          "required":["id"],"properties":{"id":{"pattern":"^oauth\\."}}
+        }}
+      }}
+    },
+    "field":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_]{0,63}$"},
     "execution":{
       "type":"object","additionalProperties":false,
       "required":["adapter","capability","action","version"],
