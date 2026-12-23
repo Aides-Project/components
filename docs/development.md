@@ -25,7 +25,10 @@ node cli/index.mts test examples/observations docs/cases.json
 node --test cli/test/*.test.mts
 ~~~
 
-Use [runtime types](../sdk/typescript/index.d.ts) to type scripts and [the mock SDK](../sdk/testing/index.mts) to provide fixed handlers and a live permission predicate. See [the SDK tests](../cli/test/sdk.test.mts). Keep fixtures outside the package. Never pass unreviewed component scripts to Node.js, the mocks or a shell. Use the host's restricted runner for behavioral testing of untrusted code. A static contract check cannot predict the result of a live authorization check.
+Use [runtime types](../sdk/typescript/index.d.ts) to type scripts and [the mock SDK](../sdk/testing/index.mts) to provide fixed handlers and a live permission predicate. See [the SDK tests](../cli/test/sdk.test.mts). Keep fixtures outside the package. The reusable check runs every regular
+file matching `test/fixtures/contracts*.json`, including `contracts.json` and
+split suites such as `contracts-transport.json`. This step is optional for
+projects without fixtures. Symlinks are rejected. Never pass unreviewed component scripts to Node.js, the mocks or a shell. Use the host's restricted runner for behavioral testing of untrusted code. A static contract check cannot predict the result of a live authorization check.
 
 To render through SwiftUI, set AIDES_DESKTOP to the absolute path of a locally built AidesDesktop debug executable. Preview loads the specified page plus your optional fixture and waits until the preview exits. Try all four states in an isolated session.
 

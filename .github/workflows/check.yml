@@ -27,9 +27,17 @@ jobs:
           node tools/cli/index.mts inspect project/component
           node tools/cli/index.mts validate project/component
           node tools/cli/index.mts test project/component
-          if [[ -f project/test/fixtures/contracts.json ]]; then
-            node tools/cli/index.mts test project/component project/test/fixtures/contracts.json
-          fi
+          (
+            # Never follow a fixture directory outside the checkout.
+            if [[ -L project/test || -L project/test/fixtures ]]; then
+              echo "Contract fixture directories cannot be symlinks." >&2
+              exit 1
+            fi
+            shopt -s nullglob
+            for fixture in project/test/fixtures/contracts*.json; do
+              node tools/cli/index.mts test project/component "$fixture"
+            done
+          )
           node tools/cli/index.mts locales project/component --json
           node tools/cli/index.mts package project/component
           node tools/cli/index.mts verify dist/*.zip dist/*.sha256
