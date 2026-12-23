@@ -139,6 +139,15 @@ for(const kind of ['map','plot'] as const) test(kind+' inspect, static cases and
   for(const state of states) assert.equal(launch(state).status,0)
   writeFileSync(join(root,'fixture.json'),encode({[id]:invalid}))
   assert.equal(launch('normal').status,1)
+  if(map) {
+    const limited=edit(demo('map'),'views/map.json',p=>{
+      p.actions=p.actions.slice(0,1)
+      p.state={query:''}
+    })
+    writeFileSync(join(root,'component',page),limited.get(page)!)
+    writeFileSync(join(root,'fixture.json'),encode({geocode:{items:[]}}))
+    assert.equal(launch('normal').status,1)
+  }
   const calls=readFileSync(join(root,'calls'),'utf8').trim().split('\n').map(s=>JSON.parse(s))
   assert.deepEqual(calls,states.map(s=>['--component-preview',join(root,'component',page),'--state',s,
     '--component-language','zh-Hans','--fixture',join(root,'fixture.json')]))

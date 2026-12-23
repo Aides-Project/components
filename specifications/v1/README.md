@@ -262,6 +262,103 @@ Select a subtree with select, then map output names to dotted paths including ze
 
 A connector may declare notices with id, slot, collection, dateField, titleField and optional timeField, zoneField and when equality filters. Enable a storage list operation with automation availability for that collection. Scheduling requires a separate record rule on the chosen receiving device. The host uses strict local time, chooses the first repeated instant, and rechecks the record version on delivery and click. A notification can be private. Denied or missed delivery is visible in automation status. Removal or pause invalidates old notification handles.
 
+### Maps, plots, formulas and sliders
+
+Use presentation 4 and require stable Aides 0.8.1 or later. Keep the
+[English dictionary](../../conformance/controls/en.json) and localize
+`title` and optional `accessibility` in the usual way. Use the closed
+[control types](../../sdk/typescript/controls.d.ts) and
+[offline validators](../../sdk/testing/controls.mts). A package with a
+plot, formula or slider anywhere on a View or Widget requires `plotView:1`
+on both peers. This display capability can never appear in execution.
+Existing `chart` controls keep their original requirements.
+
+#### Dedicated map View
+
+Use one [map](../../conformance/controls/map.json) as the entire layout.
+The node contains only `type`, `title` and optional `accessibility`.
+Bind one connector with [Apple](#apple-services) operations on the
+`apple.maps` profile. Require `apple:1` and a compatible renderer. Each
+page reference to this profile must be an explicit action on a dedicated
+map View. Omit configuration, navigation, target, refresh, size and
+automatic sources. A Widget, script or ordinary button cannot request a
+map operation.
+
+Choose a nonempty subset of the following actions. Set each action's
+`id` and `operation` to the name below. Include `input` even when empty.
+Map each key to the same state key, such as `"query":"$state.query"`.
+Initialize exactly the union of these keys to empty strings in `state`.
+The host maintains actual transient selections, validates typed inputs,
+and asks the user before accessing the chosen device.
+
+| Action | Input keys | Closed response |
+| --- | --- | --- |
+| search, geocode | query | items with up to 10 objects containing name, address and point |
+| route | from, to, mode | points with 2–256 coordinates, meters and seconds |
+| locate | none | point |
+| open | to | opened set to true |
+
+A point contains only finite WGS84 `latitude` (−90 to 90) and `longitude`
+(−180 to 180). Use distinct points for `from` and `to`. The mode is
+`walking` or `driving`. Distance and duration are finite values from zero
+through 50,000,000 each. Query and name are nonblank, up to 256 UTF-8
+bytes each. An address can be empty and allows 512 UTF-8 bytes. Omit
+control characters. Manual point selection does not require location
+access. Opening a point in Apple Maps is a separate action. Keep
+attribution and legal links visible. Never cache, export or forward the
+map projection. Previews use synthetic fixtures and a placeholder.
+
+#### Graphs and formulas
+
+See the [page](../../conformance/controls/plot.json) and its
+[synthetic result](../../conformance/controls/preview.json). The following
+controls require a title and allow `accessibility` and `visibleWhen`.
+
+* A `slider` supplies a numeric `state[id]`. Provide `id` and
+  `range:[lower,upper,step]`. Span and step must each be at least 1e-9.
+  Divide the span into 1–10,000 equal steps that change both endpoints
+  at machine precision. Both the step count and the initial value's step
+  index must be within 1e-7 of an integer. Keep the value in range.
+  Changing a parameter updates the draft. Use a separate action button
+  to recalculate.
+* A `plot` or `formula` selects exactly one `source` or `action` by ID and
+  one top-level response field in `fields`. Use an object for a graph
+  and a string for a formula. Missing optional fields hide their controls.
+  These controls never dispatch an action, read an items row or supply
+  row input. A page supports up to four plots including nested controls.
+
+A plot object contains `series`, an array of 1–8 objects. Each series
+has a unique `name`, a `style` of `line`, `curve` or `scatter`, and a
+nonempty `points` array. Supply at most 4,096 samples across all series.
+A sample has `x`, `y` and optional Boolean `move`. Keep samples in drawing
+order and mark the first point after a discontinuity with `move:true`.
+Optional `intersections` contains up to 128 objects with only `x` and `y`.
+Optional `xRange` and `yRange` are ascending pairs spanning at least 1e-9.
+Optional `xLabel` and `yLabel` follow the series name rules. Use nonblank
+labels of up to 80 UTF-8 bytes without control characters, directional
+overrides or line separators. All numbers are finite with absolute value
+at most 1e12. Omit extra fields. Compute samples and intersections in the
+component. The host supplies zoom, accessible tabular values and explicit
+local PNG and CSV export.
+
+Send an unwrapped formula of up to 1,024 UTF-8 bytes. Allowed atoms include
+letters, numbers, mathematical symbols, ordinary spaces and the punctuation
+`+-*/=.,()[]|!:;<>′'°·…`. Use nonempty braced groups up to depth 12 and
+`^` or `_` followed immediately by one atom or group. The following list
+is exhaustive for backslash commands.
+
+~~~text
+\sin \cos \tan \ln \log \exp \arcsin \arccos \arctan
+\pi \theta \alpha \beta \gamma \Delta \int \sum \infty
+\pm \times \cdot \le \ge \ne \approx
+\sqrt{a} \frac{a}{b} \left( \right)
+~~~
+
+For `\left` and `\right`, use an immediate delimiter from `()[]|`.
+Only the host's limited text parser runs. Macros, file inclusion, links,
+expressions for evaluation and external TeX engines are unavailable.
+[Try both controls offline](../../docs/development.md#exercise-native-controls-offline).
+
 ## Host v1 operations
 
 Use manifest schemaVersion 1, minAidesVersion 0.8.0 or later, and the existing

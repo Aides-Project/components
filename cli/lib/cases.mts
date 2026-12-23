@@ -21,9 +21,9 @@ export function checkCases(file:string,connectors:Record<string,any>[],controls:
     const valid = eligible(op,v.caller) && matches(op.input,v.input) &&
       (op.execution.capability!=='apple'||appleInputAllowed(v.input)) &&
       (!map||validMapInput(op.id,v.input))&&
-      (!('output'in v)||matches(op.output,v.output)&&(!map||validMapOutput(op.id,v.output))&&
+      (!('output'in v)||matches(op.output,v.output)&&(map?validMapOutput(op.id,v.output):
         controls.every(c=>c.caller!==v.caller||c.connector!==v.connector||c.ref?.operation!==op.id||
-          validProjection(c.node,v.output)))
+          validProjection(c.node,v.output))))
     if (valid!==(v.expect==='accept')) fail('cases',at,'The declared contract disagrees with this fixture.')
   }
   return cases.length
