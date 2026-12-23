@@ -65,6 +65,33 @@ test('signed publication verifies package and snapshot before current, deduplica
   assert.deepEqual(objects.get(first)?.bytes,initial)
   assert.ok(objects.has(packagePath(entry)))
 })
+test('an untagged new registration blocks renewal before either catalog is written',async()=>{
+  const {run,store,objects}=memory()
+  await run()
+  const before=new Map(objects)
+  const pending={id:'pending',repositoryID:456,category:'demo'}
+  const repo='Aides-Project/comp-pending'
+  const sha='a'.repeat(64)
+  const clock=()=>epoch+lifetime/2
+  for (const tags of [[],[{name:'v1.0.0-rc',commit:{sha}}]]) {
+    const get=async (path:string)=>{
+      if (path==='/repos/'+repo) return {
+        id:pending.repositoryID,full_name:repo,owner:{id:368857922,type:'Organization'},
+        private:false,archived:false,fork:false,default_branch:'main'
+      }
+      if (path==='/repos/'+repo+'/branches/main') return {protected:true,commit:{sha}}
+      if (path==='/repos/'+repo+'/tags?per_page=100&page=1') return tags
+      throw new Error('Unexpected request '+path)
+    }
+    for (const v2 of [false,true]) {
+      await assert.rejects(publish(store,signer,[source,pending],
+        (s,prior)=>s.id===source.id ? resolve() : resolveChannels(s,prior,get),
+        clock,undefined,{v2,requireLegacy:true}),/Source pending .*no stable release/)
+      assert.deepEqual(objects,before)
+    }
+  }
+  assert.equal((await run(clock)).revision,2)
+})
 test('rotation verifies the previous signature with the retained key',async()=>{
   const {run,store,objects} = memory()
   await run()
