@@ -1,11 +1,12 @@
 // Structural limits shared by the offline CLI and SDK. A live target still
 // needs a compatible handler and a separate grant for the requested effect.
+import {appleIssue} from './apple.mts'
 import {oauthIssue} from './oauth.mts'
 import type {Effect,HostExecution} from '../typescript/index.d.ts'
 
 type Obj = Record<string,any>
 type Matrix = {
-  [K in HostExecution['capability']]: Record<Extract<HostExecution,{capability:K}>['action'],Effect[]>
+  [K in Exclude<HostExecution['capability'],'apple'>]: Record<Extract<HostExecution,{capability:K}>['action'],Effect[]>
 }
 const effects: Matrix = {
   file:{list:['read'],read:['read'],preview:['read'],create:['create'],update:['update'],move:['update'],delete:['delete']},
@@ -28,11 +29,13 @@ export function hostIssue(op:Obj):string | undefined {
   const e=op.execution
   if (!e || e.adapter!=='host' || Object.keys(e).some(key=>!['adapter','version','capability','action','profile'].includes(key))) return 'execution'
   if (e.version!==1) return 'execution/version'
+  if ('profile' in e && (!e.profile || typeof e.profile!=='object' || Object.keys(e.profile).length!==1 ||
+      typeof e.profile.id!=='string' || !profileID.test(e.profile.id))) return 'execution/profile'
+  if (e.capability==='apple') return appleIssue(op)
+  if (e.profile?.id.startsWith('apple.')) return 'execution/profile'
   if (typeof e.capability!=='string' || !Object.hasOwn(actions,e.capability)) return 'execution/capability'
   const available=actions[e.capability]
   if (typeof e.action!=='string'||!Object.hasOwn(available,e.action)) return 'execution/action'
-  if ('profile' in e && (!e.profile || typeof e.profile!=='object' || Object.keys(e.profile).length!==1 ||
-      typeof e.profile.id!=='string' || !profileID.test(e.profile.id))) return 'execution/profile'
   if (e.capability==='command' && e.action!=='read' && e.profile?.id!=='git') return 'execution/profile'
   if (op.input?.type!=='object') return 'input'
   if (op.output?.type!=='object') return 'output'
