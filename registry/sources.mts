@@ -18,6 +18,7 @@ export const toolsCommit = '85825e0a2c09f1f55bbec3be90db24d296250c60'
 // Remove a revision only after upgrading or withdrawing all affected sources.
 export const reviewedChecks = Object.freeze([
   toolsCommit,
+  'f1d1bbafa0307138d68067121f5e02eb0ff8376d',
   '1e0dbc31301348e69835eaa5a08df7d876e994f8',
   '5e3d8703b6fb866105a1fd88a3a529104d2b8a6e',
   'bb2d56b006abea5aeef6d83cda1ef158d635e01b',

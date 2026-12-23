@@ -122,6 +122,9 @@ and the Dictionary example now uses the desktop lookup response.
 [Typed lookup example](https://github.com/Aides-Project/components/actions/runs/51360168117)
 (`1e0dbc31301348e69835eaa5a08df7d876e994f8`) checks the concrete declaration
 without relying on globally installed Node types.
+[WebDAV labels](https://github.com/Aides-Project/components/actions/runs/51366432349)
+(`f1d1bbafa0307138d68067121f5e02eb0ff8376d`) checks localized labels for WebDAV states, item types
+and snapshot freshness in Views and Widgets.
 Existing releases keep their original workflow revisions.
 
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
