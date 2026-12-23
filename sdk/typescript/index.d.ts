@@ -294,3 +294,5 @@ export interface OAuthServiceConnector {
   resources:[{id:'service',type:'resource'}]
   operations:[OAuthServiceOperation]
 }
+
+export type {DriveConnector,DriveOperation,DriveInputs,DriveProfile,DriveExport} from './drive.js'
