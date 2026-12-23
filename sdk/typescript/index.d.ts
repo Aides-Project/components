@@ -73,6 +73,7 @@ export type HostExecution = {adapter:'host',version:1,profile?:{id:string}} & (
   | {capability:'service',action:'read'|'create'|'send'|'update'|'delete'}
   | {capability:'system',action:'sample'|'ocr'}
   | {capability:'command',action:'read'}
+  | {capability:'command',profile:{id:'git'},action:'summary'|'status'|'history'|'branches'|'diff'|'stage'|'commit'}
   | {capability:'model',action:'generate'}
 )
 export type Execution =

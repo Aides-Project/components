@@ -15,7 +15,8 @@ const effects: Matrix = {
   service:{read:['read','outbound'],create:['create','outbound'],send:['create','outbound'],
     update:['update','outbound'],delete:['delete','outbound']},
   system:{sample:['read'],ocr:['read']},
-  command:{read:['read','execute']},
+  command:{read:['read','execute'],summary:['read'],status:['read'],history:['read'],branches:['read'],diff:['read'],
+    stage:['update','execute'],commit:['update','execute']},
   model:{generate:['execute','outbound']}
 }
 const actions:Record<string,Record<string,Effect[]>> = effects
@@ -31,6 +32,7 @@ export function hostIssue(op:Obj):string | undefined {
   if (typeof e.action!=='string'||!Object.hasOwn(available,e.action)) return 'execution/action'
   if ('profile' in e && (!e.profile || typeof e.profile!=='object' || Object.keys(e.profile).length!==1 ||
       typeof e.profile.id!=='string' || !profileID.test(e.profile.id))) return 'execution/profile'
+  if (e.capability==='command' && e.action!=='read' && e.profile?.id!=='git') return 'execution/profile'
   if (op.input?.type!=='object') return 'input'
   if (op.output?.type!=='object') return 'output'
   if ('verification' in op) return 'verification'
@@ -45,7 +47,9 @@ export function hostIssue(op:Obj):string | undefined {
     switch(caller){
       case 'view': return true
       case 'agent': return e.capability!=='model'
-      case 'widget': return expected.includes('read') && (expected.length===1 || e.capability==='service')
+      case 'widget':
+        if (e.capability==='command') return e.action==='summary'
+        return expected.includes('read') && (expected.length===1 || e.capability==='service')
       case 'automation': return e.capability==='sync'
       default: return false
     }

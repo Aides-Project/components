@@ -66,7 +66,9 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
       if (!modern)
         fail('version',at,'Require minAidesVersion 0.8.0 for host operations.')
       const issue=hostIssue(op)
-      if (issue) fail('host',f+'/'+issue,'Check host capability version, action, scope, exact effects and allowed callers.')
+      if (issue) fail('host',f+'/'+issue,issue==='execution/profile' && e.capability==='command' && e.action!=='read'
+        ? 'Set profile to {"id":"git"} for a typed Git operation.'
+        : 'Check host capability version, action, scope, exact effects and allowed callers.')
     }
     checkAccess(c,op,f,modern)
     switch(e.adapter) {
