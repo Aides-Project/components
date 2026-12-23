@@ -113,7 +113,10 @@ workflow and permissions are unchanged.
 [Native controls and forecast checks](https://github.com/Aides-Project/components/actions/runs/51356807597)
 (`45e231ea32c70aa662420b04540234324b89ae4a`) add v4 controls, display-only
 weather restrictions and native localization checks with the same workflow
-permissions. Existing releases keep their original workflow revisions.
+permissions. [The map preview revision](https://github.com/Aides-Project/components/actions/runs/51358604033)
+(`bb2d56b006abea5aeef6d83cda1ef158d635e01b`) verifies declared map actions
+and limits optional localized labels to dedicated map controls.
+Existing releases keep their original workflow revisions.
 
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
 check the workflow evidence and project test discovery offline. A successful
