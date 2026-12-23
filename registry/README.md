@@ -92,6 +92,21 @@ After an outage longer than the signing lifetime, consumers still reject the exp
 
 Audit the full commit of check.yml in the tools repository. Compare its checkout permissions and companion release workflow. Add a reviewed immutable revision to reviewedChecks in registry/sources.mts before migrating package workflows. For each tag, the resolver requires the successful push on protected main, the same repository IDs, and a single referenced check workflow whose full path and resolved SHA agree. The scanner records the actual revision per package. Keep previous pins until every eligible tag using them has been replaced or deliberately withdrawn. A retired pin fails closed.
 
+The [OAuth template](https://github.com/Aides-Project/template-comp-repo/tree/d00d6d264f5ffe165832044b1dac94066ff8c07df1f653d598d2a7719b521a4d)
+pins both reusable workflows to
+`979c7e822a3f569750b74ede48faa4b0455fa79f`. Compared with `e1337eb`,
+the workflow files are unchanged. The CLI and SDK now check dedicated
+OAuth connectors and the CLI can match a ZIP against a separate profile
+and source record. Keep all three references in the template's check and
+release workflows aligned when rotating this pin.
+
+Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
+check the workflow evidence and project test discovery offline. A successful
+template run confirms which workflow was used. Each registered package
+still needs a successful push check on its own protected main at the
+tagged commit. An unknown revision, a path and SHA mismatch or multiple
+references block publication. Approving a workflow grants no service access.
+
 A failed source stops the scan before storage writes. Inspect the reported ID and prior version. On rate limiting, wait until the reported reset or retry interval and rerun the full scan. The expiry warning includes the absolute deadline. Restore a healthy source or use a reviewed withdrawal before that time. Never renew from unchecked data or restore an expired pointer.
 
 ## OAuth service profiles
