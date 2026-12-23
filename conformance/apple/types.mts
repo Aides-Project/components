@@ -1,9 +1,10 @@
 // Type-check with tsc --strict --noEmit --module nodenext --allowImportingTsExtensions conformance/apple/types.mts
 import type {AppleOperation,HostExecution,Operation} from '../../sdk/typescript/index.d.ts'
 import {appleOperation} from '../../sdk/testing/apple.mts'
+import {connector} from './lookup.mts'
 
 const shapes={name:'Demo',input:{type:'object',additionalProperties:false},output:{type:'object'}} as const
-const lookup=appleOperation('apple.dictionary',{...shapes,id:'lookup',availability:['view']})
+const [lookup]=connector.operations
 const operation:Operation=lookup
 const reversed:AppleOperation<'apple.calendar'>={
   ...shapes,id:'create',availability:['agent','view'],effects:['outbound','create'],resources:['apple'],
