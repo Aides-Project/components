@@ -64,7 +64,35 @@ export interface Shape {
   minItems?:number
   maxItems?:number
 }
-export type HostExecution = {adapter:'host',version:1,profile?:{id:string}} & (
+import type { AppleRoute } from './apple-routes.js'
+export type { AppleRoute }
+export type AppleProfile = AppleRoute['profile']
+export type AppleResource = {id:'apple',type:'resource'}
+
+// The wire permits any order for effects and any nonempty subset of callers.
+type Order<T extends string, K extends string = T> = [T] extends [never] ? [] :
+  K extends T ? [K,...Order<Exclude<T,K>>] : never
+type Selection<T extends string,K extends string = T> =
+  K extends T ? [K] | [K,...Selection<Exclude<T,K>>] : never
+type AppleDescriptor<R extends AppleRoute> = R extends AppleRoute ? (
+  Pick<Operation,'name'|'description'|'aliases'|'keywords'|'examples'|'limits'> & {
+    id:R['operation']
+    input:Shape & {type:'object',additionalProperties:false}
+    output:Shape & {type:'object'}
+    connection?:never
+    verification?:never
+    resources:['apple']
+    effects:Order<R['effects'][number]>
+    availability:Selection<R['callers'][number]>
+    execution:{adapter:'host',version:1,capability:'apple',profile:{id:R['profile']},action:R['action']}
+  }
+) : never
+export type AppleOperation<P extends AppleProfile = AppleProfile> = AppleDescriptor<Extract<AppleRoute,{profile:P}>>
+export type AppleExecution = AppleOperation['execution']
+type WithoutRoute<T> = T extends unknown ? Omit<T,'resources'|'effects'|'execution'> : never
+export type AppleDeclaration<P extends AppleProfile> = WithoutRoute<AppleOperation<P>>
+
+export type HostExecution = AppleExecution | {adapter:'host',version:1,profile?:{id:string}} & (
   | {capability:'file',action:'list'|'read'|'preview'|'create'|'update'|'move'|'delete'}
   | {capability:'format',action:'inspect'|'render'|'transform'}
   | {capability:'account',action:'status'}
