@@ -118,6 +118,13 @@ function nativeViewLabels(manifest:Obj,pages:Set<string>,connectors:Obj[]) {
       if(e.adapter!=='host') continue
       if(e.capability==='apple' && widget && availability.includes('widget'))
         for(const key of applePanelLabels(id,'widget')) labels.add(key)
+      if(e.capability==='service' && id==='webdav' &&
+          ((widget && availability.includes('widget')) || (view && availability.includes('view')))) {
+        for(const status of ['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown','offline','unsupported'])
+          labels.add('ui.status.'+status)
+        for(const kind of ['file','folder','error']) labels.add('ui.kind.'+kind)
+        continue
+      }
       if(!view || !availability.includes('view')) continue
       if(e.capability==='apple')
         for(const key of applePanelLabels(id,'view')) labels.add(key)
