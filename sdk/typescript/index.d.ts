@@ -87,10 +87,12 @@ type AppleDescriptor<R extends AppleRoute> = R extends AppleRoute ? (
     execution:{adapter:'host',version:1,capability:'apple',profile:{id:R['profile']},action:R['action']}
   }
 ) : never
-export type AppleOperation<P extends AppleProfile = AppleProfile> = AppleDescriptor<Extract<AppleRoute,{profile:P}>>
+type AppleByProfile = {[P in AppleProfile]: AppleDescriptor<Extract<AppleRoute,{profile:P}>>}
+export type AppleOperation<P extends AppleProfile = AppleProfile> = AppleByProfile[P]
 export type AppleExecution = AppleOperation['execution']
 type WithoutRoute<T> = T extends unknown ? Omit<T,'resources'|'effects'|'execution'> : never
-export type AppleDeclaration<P extends AppleProfile> = WithoutRoute<AppleOperation<P>>
+type DeclarationsByProfile = {[P in AppleProfile]: WithoutRoute<AppleByProfile[P]>}
+export type AppleDeclaration<P extends AppleProfile> = DeclarationsByProfile[P]
 
 export type HostExecution = AppleExecution | {adapter:'host',version:1,profile?:{id:string}} & (
   | {capability:'file',action:'list'|'read'|'preview'|'create'|'update'|'move'|'delete'}

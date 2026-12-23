@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {fileURLToPath} from 'node:url'
+import {connector} from '../../conformance/apple/lookup.mts'
+import {checkCases} from '../lib/cases.mts'
 import vectors from '../../conformance/apple/vectors.json' with {type:'json'}
 import routes from '../../specifications/v1/apple-routes.json' with {type:'json'}
 import {readFileSync} from 'node:fs'
@@ -82,4 +85,13 @@ test('TypeScript routes and generated descriptors match the independent conforma
     assert.throws(()=>appleOperation(profile,{...declaration,id:'unknown'}),/Unknown/)
     assert.throws(()=>appleOperation(profile,{...declaration,availability:['script']}),/availability/)
   }
+})
+
+test('The documented authoring example keeps its View-only contract and cases',()=>{
+  const [op]=connector.operations
+  assert.equal(hostIssue(op),undefined)
+  assert.equal(appleConnectorIssue(connector),undefined)
+  assert.deepEqual(op.availability,['view'])
+  const path=fileURLToPath(new URL('../../conformance/apple/contracts.json',import.meta.url))
+  assert.equal(checkCases(path,[{id:'dictionary',...connector}]),9)
 })
