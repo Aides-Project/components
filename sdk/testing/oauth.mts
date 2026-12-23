@@ -1,6 +1,6 @@
 // Shared by the package validator and the mock host. These are upper bounds,
 // independent of registration, signature verification and live authorization.
-const reservedIDs = new Set('fastmail outlook onedrive gmail gmailagent vercel cloudflare github notion imap smtp icloud icloudsmtp webdav rss chatgpt'.split(' '))
+const reservedIDs = new Set('fastmail outlook onedrive googledrive googledriveagent gmail gmailagent vercel cloudflare github notion imap smtp icloud icloudsmtp webdav rss chatgpt'.split(' '))
 const reservedDomains = 'fastmail.com fastmailusercontent.com microsoft.com microsoftonline.com live.com google.com gmail.com googlemail.com googleapis.com vercel.com cloudflare.com github.com notion.com icloud.com me.com openai.com chatgpt.com'.split(' ')
 const reservedFields = new Set('accesstoken refreshtoken idtoken token clientsecret password secret authorization apikey cookie constructor prototype'.split(' '))
 

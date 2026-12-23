@@ -1,7 +1,8 @@
+import {driveProfile,driveConnectorIssue} from '../../sdk/testing/drive.mts'
 import {checkOAuthConnector} from './oauth.mts'
 import {localization} from './localization.mts'
 import {fail,type Files} from './archive.mts'
-import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, type Obj} from './fields.mts'
+import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, supportsAppleVersion as supportsVersion081, type Obj} from './fields.mts'
 import {connector, page} from './entries.mts'
 import {schema} from './shapes.mts'
 export {kinds,prefix,idPattern} from './fields.mts'
@@ -69,6 +70,11 @@ export function validate(files:Files) {
         }
         connector(data,path+"#",m.minAidesVersion)
         checkOAuthConnector(data,e.id,path+"#")
+        if (driveProfile(e.id) && !supportsVersion081(m.minAidesVersion))
+          fail('version',root+'/minAidesVersion','Require minAidesVersion 0.8.1 for Google Drive.')
+        const driveIssue=driveConnectorIssue(data,e.id)
+        if (driveIssue) fail('drive',path+'#/'+driveIssue,
+          'Use separate Google Drive View and Agent connectors with the matching dedicated host declarations.')
         connectors.push({id:e.id,...data})
       } else {
         fields(data,'presentationVersion translations title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')

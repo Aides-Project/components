@@ -107,3 +107,52 @@ export function driveConnector(profile:DriveProfile):Obj {
   // Return JSON trees without shared shape references.
   return JSON.parse(JSON.stringify(declarations[profile]))
 }
+
+// Match the complete declaration, ignoring object-key order only. The byte,
+// nesting and duplicate-key checks run before this during package validation.
+function same(a:any,b:any):boolean {
+  if(a===b) return true
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b)) return false
+  return Object.keys(a).length===Object.keys(b).length &&
+    Object.keys(a).every(key=>Object.hasOwn(b,key)&&same(a[key],b[key]))
+}
+
+export function driveIssue(op:Obj,profile:DriveProfile):string|undefined {
+  const expected=declarations[profile].operations.find((v:Obj)=>v.id===op.id)
+  if(!expected) return 'id'
+  for(const key of new Set([...Object.keys(expected),...Object.keys(op)]))
+    if(!['name','description','aliases'].includes(key) && !same(expected[key],op[key])) return key
+}
+
+// Reserve these API origins even for connections named by a different ID.
+// An arbitrary HTTP, browser or MCP descriptor cannot stand in for a host route.
+export const driveHosts=['www.googleapis.com','drive.googleapis.com','drivemcp.googleapis.com'] as const
+function endpoint(value:unknown) {
+  if(typeof value!=='string') return false
+  try {
+    const domain=new URL(value).hostname.replace(/\.$/,'')
+    return driveHosts.some(host=>host===domain)
+  } catch {return false}
+}
+
+export function referencesDrive(op:Obj):boolean {
+  return driveProfile(op.connection)||driveProfile(op.execution?.profile?.id)||endpoint(op.execution?.url)
+}
+
+export function driveConnectorIssue(c:Obj,entry:string):string|undefined {
+  if(!driveProfile(entry)) {
+    if(c.connections?.some((v:Obj)=>driveProfile(v.id)||endpoint(v.origin))) return 'connections'
+    if(c.operations?.some(referencesDrive)) return 'operations'
+    return
+  }
+  const expected=declarations[entry]
+  for(const key of new Set([...Object.keys(expected),...Object.keys(c)]))
+    if(key!=='operations'&&!same(expected[key],c[key])) return key
+  if(!Array.isArray(c.operations)||!c.operations.some((v:Obj)=>v.execution?.capability==='service')) return 'operations'
+  const ids=new Set()
+  for(const [index,op] of c.operations.entries()) {
+    const issue=ids.has(op.id)?'id':driveIssue(op,entry)
+    if(issue) return 'operations/'+index+'/'+issue
+    ids.add(op.id)
+  }
+}

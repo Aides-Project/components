@@ -1,5 +1,6 @@
 // Structural limits shared by the offline CLI and SDK. A live target still
 // needs a compatible handler and a separate grant for the requested effect.
+import {driveIssue,driveProfile} from './drive.mts'
 import {appleIssue} from './apple.mts'
 import {oauthIssue} from './oauth.mts'
 import type {Effect,HostExecution} from '../typescript/index.d.ts'
@@ -31,6 +32,8 @@ export function hostIssue(op:Obj):string | undefined {
   if (e.version!==1) return 'execution/version'
   if ('profile' in e && (!e.profile || typeof e.profile!=='object' || Object.keys(e.profile).length!==1 ||
       typeof e.profile.id!=='string' || !profileID.test(e.profile.id))) return 'execution/profile'
+  if (driveProfile(e.profile?.id)) return driveIssue(op,e.profile.id)
+  if (driveProfile(op.connection)) return 'execution/profile'
   if (e.capability==='apple') return appleIssue(op)
   if (e.profile?.id.startsWith('apple.')) return 'execution/profile'
   if (typeof e.capability!=='string' || !Object.hasOwn(actions,e.capability)) return 'execution/capability'
