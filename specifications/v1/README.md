@@ -368,6 +368,11 @@ Each of the [two dedicated declarations](../../conformance/drive/) requires
 an execution capability. Local transfer selectors additionally require
 `file:1`. A compatible renderer alone gives no access.
 
+A OneDrive `service` operation also requires `driveView:1` when its profile
+is `onedrive`, its ID is `browse`, it allows View access and it declares
+integer `input.offset` and `output.next` fields. Older OneDrive packages
+without this pagination contract keep their previous requirements.
+
 The [Drive schema](../../schemas/v1/drive.json) narrows the general host
 table. Use one connector per purpose with one connection. Match its entry
 ID, connection ID and service profile exactly. Keep at least one service

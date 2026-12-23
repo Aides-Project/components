@@ -40,3 +40,16 @@ test('Both service profiles require the dedicated client protocol without openin
   assert.deepEqual(requirements([{operations:[op('service','onedrive')]}]),{service:1})
   assert.throws(()=>requirements([{operations:[op('driveView','googledrive')]}]))
 })
+
+test('OneDrive negotiates a paginated View only for a complete pagination declaration',()=>{
+  const browse={
+    id:'browse',execution:{adapter:'host',version:1,capability:'service',profile:{id:'onedrive'},action:'read'},
+    availability:['agent','view'],input:{properties:{offset:{type:'integer'}}},output:{properties:{next:{type:'integer'}}}
+  }
+  const required=(op:object)=>requirements([{operations:[op]}])
+  assert.deepEqual(required(browse),{service:1,driveView:1})
+  for(const patch of [{id:'details'},{availability:['agent']},{input:{}},{output:{}},
+      {input:{properties:{offset:{type:'string'}}}},{output:{properties:{next:{type:'number'}}}},
+      {execution:{...browse.execution,profile:{id:'other'}}}])
+    assert.deepEqual(required({...browse,...patch}),{service:1})
+})

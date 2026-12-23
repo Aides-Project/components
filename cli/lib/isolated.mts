@@ -23,13 +23,19 @@ export function manageRequest(action:string,fields:Obj={}){
 
 export function requirements(connectors:Obj[]){
   const required:Record<string,number>={}
-  for(const connector of connectors) for(const {execution} of connector.operations??[]){
+  for(const connector of connectors) for(const op of connector.operations??[]){
+    const {execution}=op
     if(execution.adapter!=='host') continue
     const {capability,version}=execution
     assert(Object.hasOwn(supported,capability) && supported[capability as keyof typeof supported]===version,
       'Upgrade the isolated client for this host capability.')
     required[capability]=version
-    if(capability==='service'&&driveProfile(execution.profile?.id)) required.driveView=advertised.driveView
+    if(capability==='service') {
+      const profile=execution.profile?.id
+      const paginated=profile==='onedrive'&&op.id==='browse'&&op.availability?.includes('view')&&
+        op.input?.properties?.offset?.type==='integer'&&op.output?.properties?.next?.type==='integer'
+      if(driveProfile(profile)||paginated) required.driveView=advertised.driveView
+    }
   }
   return required
 }
