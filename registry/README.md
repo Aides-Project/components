@@ -106,8 +106,10 @@ Two reviewed Apple workflow revisions remain eligible for existing callers.
 check. [The second](https://github.com/Aides-Project/components/actions/runs/51350464365)
 (`07850b93df625466e0aa34ba7fdd6c41aa94cb81`) keeps those workflow files
 and adds optional dataset migrations to the CLI. Neither revision supports
-the dedicated Drive contracts. Review and pin a revision with those checks
-before using them.
+the dedicated Drive contracts. [The reviewed Drive revision](https://github.com/Aides-Project/components/actions/runs/51352819988)
+(`1148f26b28a698cbe842ac3bab62f0c66e4125aa`) runs the Apple, Drive and
+dataset migration suites in each reusable check. The companion release
+workflow and permissions are unchanged.
 
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
 check the workflow evidence and project test discovery offline. A successful

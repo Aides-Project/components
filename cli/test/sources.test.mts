@@ -107,16 +107,20 @@ test('each reviewed immutable workflow resolves to its actual revision',async()=
     }
   }
 })
-test('Both Apple pins remain eligible individually, never as a mixed reference', async()=>{
+test('Apple, migration and Drive pins qualify individually, never as mixed references', async()=>{
   const first='f2e094764acd8a3b23902e90431e4d6588d29020'
   const migrations='07850b93df625466e0aa34ba7fdd6c41aa94cb81'
+  const drive='1148f26b28a698cbe842ac3bab62f0c66e4125aa'
+  const revisions=[first,migrations,drive]
   const {get,read,run}=fixture()
-  for(const sha of [first,migrations]){
+  for(const sha of revisions){
     const ref={path:'Aides-Project/components/.github/workflows/check.yml@'+sha,sha}
     run.referenced_workflows=[ref]
     assert.equal((await resolveSource(source,undefined,get,read))?.toolsCommit,sha)
-    ref.sha=sha===first ? migrations : first
-    await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
+    for(const other of revisions.filter(revision=>revision!==sha)){
+      ref.sha=other
+      await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
+    }
   }
 })
 test('the OAuth template check pin qualifies only with matching protected main evidence',async()=>{
