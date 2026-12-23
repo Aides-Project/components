@@ -48,6 +48,56 @@ node cli/index.mts preview examples/observations views/history.json denied
 
 Commands return exit status 0 on success or 1 on error. Add --json to emit a single JSON line. On error, inspect code, field and message on stderr. Inspect reports capability requests, not grants. Package writes a ZIP and SHA-256 sidecar in dist/ or the selected directory. Verify reopens the ZIP without extracting it, checks the optional sidecar, then verifies the canonical container, declarations and references. Compare against [the portable cases](../conformance).
 
+## Exercise native controls offline
+
+Read the [control contract](../specifications/v1/README.md#maps-plots-formulas-and-sliders).
+Run the trusted [demo generator](../conformance/controls/demo.mts) from
+the tools root. Keep fixtures and generator code outside the package.
+
+~~~sh
+work=$(mktemp -d)
+for kind in map plot; do
+  node conformance/controls/demo.mts "$kind" "$work/$kind"
+  node cli/index.mts inspect "$work/$kind"
+  node cli/index.mts package "$work/$kind" "$work/dist"
+  zip="$work/dist/demo-$kind-1.0.0.zip"
+  node cli/index.mts verify "$zip" "$zip.sha256"
+done
+node --test cli/test/apple-controls-*.test.mts
+~~~
+
+Inspect should report `apple:1` on the map and `plotView:1` on the plot.
+The map example has no startup request. Its five actions require a
+device-bound service in a real installation. The plot example needs
+only its local read script. Check the SDK's `validSlider`, `validFormula`,
+`validPlot`, `validMapInput` and `validMapOutput` helpers against your
+synthetic data. The CLI checks action and source references on the
+verified package and validates projection fields in supplied test cases.
+
+Set AIDES_DESKTOP to a compatible, isolated debug executable. For
+`normal` previews, key each response by the page action or source ID.
+The map preview is offline and shows no live map or location. The
+plot preview accepts a bounded response with data and a formula.
+Neither preview invokes the service or script.
+
+~~~sh
+for mode in normal empty denied error; do
+  node cli/index.mts preview "$work/map" views/map.json "$mode" - en
+  node cli/index.mts preview "$work/plot" views/plot.json "$mode" conformance/controls/preview.json en
+done
+~~~
+
+For [isolated installation](#reproduce-an-isolated-installation), use
+a debug server and adjacent runner with the corresponding capabilities.
+The second command exercises the local read. The helper permits a pure
+read script without a dataset only when it has no child reads, proposal,
+resources or connections. It never grants a real location or account.
+
+~~~sh
+node cli/isolated.mts "$work/dist/demo-map-1.0.0.zip"
+node cli/isolated.mts "$work/dist/demo-plot-1.0.0.zip" conformance/controls/read.json
+~~~
+
 ## Make a required field optional
 
 Start with a validated definition from the prior package. The
