@@ -16,7 +16,8 @@ const saveKeys=['resource','id','version','name','directory']
 const status=choice('ok','empty','partial','restricted','rateLimited','unavailable')
 const common=['status','resource','source','asOf','folder','version']
 
-function listing(upload=false) {
+function listing(kind:'browse'|'details'|'upload') {
+  const upload=kind==='upload'
   const metadata:Record<string,Shape>={
     status:upload?choice('verified'):status,resource,source:text,asOf:text,folder,version:text,retryAfter:size
   }
@@ -27,6 +28,7 @@ function listing(upload=false) {
     modified:text,path:text,mimeType:text,downloadable:{type:'boolean'},exportFormats:array(format,4)
   },['id','title','detail','type','version','modified','path'])
   return object({...metadata,items:array(row,upload?1:200),summary:array(object(metadata,required),1),
+    ...kind==='browse'?{canAdd:{type:'boolean'}}:{},
     ...upload?{}:{next:{type:'integer',minimum:1,maximum:10000}}},[...required,'items'])
 }
 const preview=object({name,kind:choice('staged'),size,mediaType:text,preview:{type:'object',additionalProperties:true}})
@@ -66,9 +68,9 @@ const declarations:Record<DriveProfile,Obj>={
     resources:[{id:'folder',type:'directory'}],
     operations:[
       view('browse','Browse authorized files','List this level or filter it by name. Other files may be hidden.',
-        object({resource,folder,query:string(0,255),offset:{type:'integer',minimum:0,maximum:10000}},[]),listing()),
+        object({resource,folder,query:string(0,255),offset:{type:'integer',minimum:0,maximum:10000}},[]),listing('browse')),
       view('details','Show item details','Check the selected item at the observed version.',
-        object(selection,['id','version']),listing()),
+        object(selection,['id','version']),listing('details')),
       view('preview','Preview a file','Request a host preview of one downloadable file.',
         object({...selection,page:{type:'integer',minimum:1,maximum:500}},['id','version']),preview),
       view('download','Save a copy','Save the selected version in the approved output folder without replacing files.',
@@ -77,7 +79,7 @@ const declarations:Record<DriveProfile,Obj>={
         object({...save,format},[...saveKeys,'format']),receipt,'create'),
       view('upload','Upload a copy','Create one new file. Stop on conflict and verify the saved content.',
         object({resource,folder,folderVersion:string(1,1024),handle:token,name,digest:token},
-          ['resource','folderVersion','handle','name','digest']),listing(true),'create'),
+          ['resource','folderVersion','handle','name','digest']),listing('upload'),'create'),
       local('list','List selected local files','Show only the separately authorized local source and output folder.',
         object({resource,limit:{type:'integer',minimum:1,maximum:200},offset:{type:'integer',minimum:0,maximum:10000}},[]),
         object({items:array(object({...file,more:{type:'boolean'}},Object.keys(file)),200),
@@ -130,7 +132,7 @@ export const driveHosts=['www.googleapis.com','drive.googleapis.com','drivemcp.g
 function endpoint(value:unknown) {
   if(typeof value!=='string') return false
   try {
-    const domain=new URL(value).hostname.replace(/\.$/,'')
+    const domain=new URL(value).hostname.replace(/^\.+|\.+$/g,'')
     return driveHosts.some(host=>host===domain)
   } catch {return false}
 }

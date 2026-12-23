@@ -38,3 +38,14 @@ test('Drive bounds and closes the Agent projections and View transfers',()=>{
   for(const invalid of [{format:'zip'},{directory:'/tmp'},{overwrite:true},{url:'https://example.com'}])
     assert(!matches(exportFile.input,{...save,...invalid}))
 })
+
+test('Only the folder listing can report the actual upload capability',()=>{
+  const [browse,details]=googledrive.operations
+  const listing={status:'ok',resource:'sample',source:'Drive',asOf:'now',folder:'',version:'revision',items:[]}
+  assert(matches(browse.output,listing))
+  for(const canAdd of [true,false]) {
+    assert(matches(browse.output,{...listing,canAdd}))
+    assert(!matches(details.output,{...listing,canAdd}))
+  }
+  assert(!matches(browse.output,{...listing,canAdd:'true'}))
+})
