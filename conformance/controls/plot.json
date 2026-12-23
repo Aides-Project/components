@@ -1,0 +1,10 @@
+{
+  "presentationVersion":4,"title":"@l10n:plot.title","state":{"a":1},
+  "layout":[
+    {"type":"slider","title":"@l10n:plot.amplitude","id":"a","range":[0,10,0.1]},
+    {"type":"button","title":"@l10n:plot.draw","action":"draw"},
+    {"type":"formula","title":"@l10n:plot.equation","action":"draw","fields":["latex"]},
+    {"type":"plot","title":"@l10n:plot.title","action":"draw","fields":["graph"]}
+  ],
+  "actions":[{"id":"draw","operation":"calculate","input":{"a":"$state.a"}}]
+}

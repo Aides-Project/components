@@ -19,7 +19,7 @@ export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connec
   for(const [name,s] of Object.entries<Obj>(page.configuration?.properties??{})) state.set(name,s.type)
   for(const key of Object.keys(page.state??{})) if(!state.has(key)) state.set(key,'')
   const inputs:Obj={input:'string',toggle:'boolean',picker:'string',date:'string',time:'string',dateRange:'object',
-    number:'number',decimal:'string',multiline:'string',search:'string',file:'object',multiselect:'array',segmented:'string'}
+    slider:'number',number:'number',decimal:'string',multiline:'string',search:'string',file:'object',multiselect:'array',segmented:'string'}
   const outputs=new Map<Obj,Obj>(), bySource=new Map<string,Obj>()
   for(const [group,entries] of [['dataSources',sources],['actions',actions]] as const) {
     for(const [i,ref] of entries.entries()) {
@@ -27,6 +27,9 @@ export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connec
       if(!op || !op.availability.includes(caller) || (group==='dataSources' && (!op.effects.includes('read') ||
         op.effects.some((effect:string)=>!['read','outbound'].includes(effect)) || op.execution.adapter==='mcp')))
         error(group+'/'+i+'/operation','Use an operation enabled for '+caller+'. Automatic data sources need read-only access.')
+      const map=op.execution.capability==='apple'&&op.execution.profile?.id==='apple.maps'
+      if(map!==(page.layout[0].type==='map')||map&&(caller!=='view'||group!=='actions'))
+        error('layout/map','Only an explicit action on a dedicated map View may call apple.maps.')
       outputs.set(ref,op)
       if(group==='dataSources') bySource.set(ref.id,op.output)
     }
@@ -39,6 +42,13 @@ export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connec
   function visit(nodes:Obj[],parent:Obj|null=null) {
     for(const node of nodes) {
       if(node.id && Object.hasOwn(inputs,node.type)) state.set(node.id,node.integer?'integer':inputs[node.type])
+      if(node.type==='plot'||node.type==='formula') {
+        const output=node.action?outputs.get(actions.find(a=>a.id===node.action)!)?.output:bySource.get(node.source)
+        const field=output&&property(output,node.fields[0])
+        if(!field||field.type&&field.type!==(node.type==='plot'?'object':'string'))
+          error('layout/fields','Select a top-level graph object or formula string on this result.')
+        continue // A projection cannot supply a row context or trigger an operation.
+      }
       if(node.type==='navigation'&&!targeted(node.target)) error('layout/target','Choose a view in this package.')
       let scope=parent
       if(node.initialField&&(!parent || !property(parent,node.initialField))) error('layout/initialField','Use a field on the selected row.')

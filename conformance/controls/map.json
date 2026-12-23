@@ -1,0 +1,12 @@
+{
+  "presentationVersion":4,"title":"@l10n:maps.title",
+  "layout":[{"type":"map","title":"@l10n:maps.title"}],
+  "state":{"query":"","from":"","to":"","mode":""},
+  "actions":[
+    {"id":"search","operation":"search","input":{"query":"$state.query"}},
+    {"id":"geocode","operation":"geocode","input":{"query":"$state.query"}},
+    {"id":"route","operation":"route","input":{"from":"$state.from","to":"$state.to","mode":"$state.mode"}},
+    {"id":"locate","operation":"locate","input":{}},
+    {"id":"open","operation":"open","input":{"to":"$state.to"}}
+  ]
+}
