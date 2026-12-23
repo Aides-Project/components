@@ -46,6 +46,9 @@ test('Host action set, effect requirements and caller ceilings match all positiv
       assert.equal(eligible({...op,execution:{...e,action}},'view'),false)
   }
   assert.deepEqual(covered,new Set(schema.oneOf.flatMap(rule=>{
+    // Apple operations are distinguished by profile and operation ID.
+    // The complete cross-product is checked in apple-schema.test.mts.
+    if(rule.$ref==='apple.json') return []
     const {capability,action}=rule.properties.execution.properties
     return (action.enum??[action.const]).map(name=>capability.const+'.'+name)
   })))

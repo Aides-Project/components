@@ -50,6 +50,8 @@
     "execution":{
       "type":"object","additionalProperties":false,
       "required":["adapter","capability","action","version"],
+      "if":{"required":["profile"],"properties":{"profile":{"properties":{"id":{"pattern":"^apple\\."}}}}},
+      "then":{"properties":{"capability":{"const":"apple"}}},
       "properties":{
         "adapter":{"const":"host"},
         "capability":{"type":"string"},
@@ -70,6 +72,7 @@
     "outbound":{"properties":{"effects":{"minItems":2,"maxItems":2,"contains":{"const":"outbound"}}}}
   },
   "oneOf":[
+    {"$ref":"apple.json"},
     {"allOf":[{"$ref":"#/$defs/resource"},{"$ref":"#/$defs/read"}],"properties":{
       "execution":{"properties":{"capability":{"const":"file"},"action":{"enum":["list","read","preview"]}}}
     }},
