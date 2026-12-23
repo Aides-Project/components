@@ -30,6 +30,13 @@ file matching `test/fixtures/contracts*.json`, including `contracts.json` and
 split suites such as `contracts-transport.json`. This step is optional for
 projects without fixtures. Symlinks are rejected. Never pass unreviewed component scripts to Node.js, the mocks or a shell. Use the host's restricted runner for behavioral testing of untrusted code. A static contract check cannot predict the result of a live authorization check.
 
+The reusable check requires at least one project test file. From the project
+root, set AIDES_COMPONENT_CLI to the absolute CLI path and run
+`node --test 'test/**/*.test.{js,mjs,cjs,ts,mts,cts}'` with Node 24. This covers
+the test directory and its subdirectories. Import helpers from test files.
+Keep manual host exercises such as `test/isolated.mjs` outside that pattern
+and run them separately with the verified ZIP and disposable debug server.
+
 To render through SwiftUI, set AIDES_DESKTOP to the absolute path of a locally built AidesDesktop debug executable. Preview loads the specified page plus your optional fixture and waits until the preview exits. Try all four states in an isolated session.
 
 ~~~sh

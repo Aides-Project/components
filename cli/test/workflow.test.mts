@@ -38,3 +38,30 @@ test('Check component validates every contract suite and rejects unsafe paths', 
   symlinkSync(root, fixtures)
   assert.equal(run().status, 1)
 })
+
+test('Project CI requires suites, discovers nested JS and TS tests and leaves manual tools idle', t=>{
+  const root = mkdtempSync(join(tmpdir(), 'aides-unit-ci-'))
+  t.after(()=>rmSync(root, {recursive:true, force:true}))
+  const script = workflow.split('Run project unit tests\n        run: |\n')[1]
+    .split('        working-directory: project')[0]
+  // A nested Node test runner otherwise suppresses discovery to prevent recursion.
+  const env = {...process.env}
+  delete env.NODE_TEST_CONTEXT
+  const run = ()=>spawnSync('bash', ['-e', '-c', script], {cwd:root, env, encoding:'utf8'})
+  const dir = join(root, 'test')
+  mkdirSync(join(dir, 'nested suite'), {recursive:true})
+  writeFileSync(join(dir, 'isolated.mts'), 'throw Error("manual server required")')
+  writeFileSync(join(dir, 'helpers.mjs'), 'throw Error("helper executed")')
+  const empty = run()
+  assert.equal(empty.status, 1)
+  assert.match(empty.stderr, /No project test suites found/)
+  const files = ['root.test.mjs', ...['js','mjs','cjs','ts','mts','cts'].map(ext=>'nested suite/sub.test.'+ext)]
+  for (const name of files) writeFileSync(join(dir, name), 'console.log("suite ran")')
+  const result = run()
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.match(/suite ran/g)?.length, files.length)
+  writeFileSync(join(dir, files.at(-1)!), 'throw Error("failed nested suite")')
+  assert.equal(run().status, 1)
+  symlinkSync(join(dir, 'root.test.mjs'), join(dir, 'linked.test.mjs'))
+  assert.match(run().stderr, /Expected a regular test file/)
+})
