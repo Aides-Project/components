@@ -1,11 +1,12 @@
 import {appleConnectorIssue} from '../../sdk/testing/apple.mts'
+import {migrationIssue} from '../../sdk/testing/migration.mts'
 import {hostIssue} from '../../sdk/testing/host.mts'
 import {checkAccess,checkNotices} from './eligibility.mts'
 import {pageContract} from './page-contract.mts'
 import {presentation} from './presentation.mts'
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
-import {object,entries,fields,str,strings,supportsAppleVersion} from './fields.mts'
+import {object,entries,fields,str,strings,supportsAppleVersion as supportsVersion081} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
@@ -47,6 +48,10 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
           fail('dataset',field,'Choose a date field and two distinct string fields for local time and time zone.')
       }
     }
+    const issue=migrationIssue(d)
+    if (issue) fail('migration',at+'/'+issue,'Use an adjacent dataset version and up to 16 safe field changes. Preserve IDs, unique keys and references.')
+    if (d.migration?.changes.some((change:Obj)=>'optional' in change) && !supportsVersion081(minimum))
+      fail('version',at+'/migration','Require minAidesVersion 0.8.1 for optional dataset fields.')
   }
   for (const [i,op] of (c.operations??[]).entries()) {
     const f = path+'/operations/'+i
@@ -64,7 +69,7 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
     }
     if (e.adapter==='host') {
-      if (e.capability==='apple' && !supportsAppleVersion(minimum))
+      if (e.capability==='apple' && !supportsVersion081(minimum))
         fail('version',at,'Require minAidesVersion 0.8.1 for Apple host operations.')
       if (!modern)
         fail('version',at,'Require minAidesVersion 0.8.0 for host operations.')

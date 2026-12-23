@@ -215,7 +215,22 @@ export interface DatasetQuery {
 }
 
 export interface CivilTime { collection:string; date:string; time:string; timeZone:string }
-export interface Dataset { id:string; version:number; collections:{id:string; schema:Shape}[]; civilTimes?:CivilTime[] }
+export interface DatasetChange {
+  collection:string
+  rename?:Record<string,string>
+  add?:string[]
+  /** Aides 0.8.1+. Remove these required flags without changing any stored values. */
+  optional?:[string,...string[]]
+}
+export interface DatasetMigration { from:number; changes:[DatasetChange,...DatasetChange[]] }
+export interface Dataset {
+  id:string
+  name?:string
+  version:number
+  collections:{id:string; schema:Shape; unique?:string[]; references?:Record<string,string>}[]
+  civilTimes?:CivilTime[]
+  migration?:DatasetMigration
+}
 
 // Build-time descriptors only. The host resolves a signed profile independently
 // and never exposes OAuth credentials through the component SDK.

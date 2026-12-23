@@ -1,0 +1,36 @@
+{
+  "previous": {
+    "id":"cards","name":"Cards","version":1,
+    "collections":[{
+      "id":"rows","unique":["id"],
+      "schema":{
+        "type":"object","additionalProperties":false,
+        "properties":{
+          "id":{"type":"string"},
+          "question":{"type":"string"},
+          "source":{"type":"string","format":"uuid"},
+          "revision":{"type":"integer","minimum":0}
+        },
+        "required":["id","question","source","revision"]
+      }
+    }]
+  },
+  "target": {
+    "id":"cards","name":"Cards","version":2,
+    "migration":{"from":1,"changes":[{"collection":"rows","optional":["source","revision"]}]},
+    "collections":[{
+      "id":"rows","unique":["id"],
+      "schema":{
+        "type":"object","additionalProperties":false,
+        "properties":{
+          "id":{"type":"string"},
+          "question":{"type":"string"},
+          "source":{"type":"string","format":"uuid"},
+          "revision":{"type":"integer","minimum":0}
+        },
+        "required":["id","question"]
+      }
+    }]
+  },
+  "invalidOptional":[null,{},true,[],"source",[""],[" "],[42],["source","source"],["id"],["version"],["unknown"],["constructor"],["question"]]
+}
