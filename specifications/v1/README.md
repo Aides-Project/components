@@ -589,6 +589,22 @@ automatic data source. Use an explicit reviewed action.
 | photos, music | Scope access to the authorized selection or collection. Music is limited to metadata, navigation and playlist management. |
 | files | Bind the selected device resource. Distinguish metadata, downloading, reading, creating a copy and opening a viewer. |
 
+A localized View linked to a host Apple v1 connector may supply optional
+[native panel labels](../../specifications/v1/apple-panel-labels.json).
+The [build-time SDK](../../sdk/testing/apple-labels.mts) provides
+`applePanelLabels(profile, caller)`. Use the exact keys for Contacts,
+Notes, Photos, Music, Translation or Weather. A Weather Widget uses only
+the listed Widget subset. The operation must allow that caller. Use a
+required connector dependency, or an optional connector dependency when
+there is no required connector. Package and connector names have no effect.
+
+Each supplied label is an argument-free English string with optional
+translations. Ordinary page references still require English. Unrecognized
+keys stay in the unused report unless an explicit page reference uses them.
+These labels cannot override system prompts or approval decisions. For
+Weather, only the listed condition codes select labels. Unknown codes
+remain literal.
+
 A dedicated `map` View can supply argument-free labels under `ui.maps.`
 for search, geocode, query, from, to, walking, driving, route, latitude,
 longitude, select, center, choose and clear. Location consent, opening

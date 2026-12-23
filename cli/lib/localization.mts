@@ -1,3 +1,4 @@
+import {applePanelLabels} from '../../sdk/testing/apple-labels.mts'
 import {fail,type Files} from './archive.mts'
 import {json,object,str,type Obj} from './fields.mts'
 
@@ -91,19 +92,31 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
 
 // The native renderer translates only known display values. Never
 // promote arbitrary service text, filenames or status strings to locale keys.
-function nativeViewLabels(manifest:Obj,views:Set<string>,connectors:Obj[]) {
+function panelLinks(entries:Obj[],pages:Set<string>) {
   const links=new Set<string>()
-  for(const entry of manifest.views??[]) {
-    if(!views.has(entry.entry)) continue
+  for(const entry of entries) {
+    if(!pages.has(entry.entry)) continue
     const required=entry.requires?.filter((r:string)=>r.startsWith('connector:'))
     for(const ref of required?.length?required:entry.optionalRequires??[]) links.add(ref)
   }
+  return links
+}
+
+function nativeViewLabels(manifest:Obj,pages:Set<string>,connectors:Obj[]) {
+  const links=panelLinks(manifest.views??[],pages)
+  const widgets=panelLinks(manifest.widgets??[],pages)
   const labels=new Set<string>()
   for(const c of connectors) {
-    if(!links.has('connector:'+c.id)) continue
+    const view=links.has('connector:'+c.id), widget=widgets.has('connector:'+c.id)
+    if(!view&&!widget) continue
     for(const {id:operation,execution:e,availability} of c.operations??[]) {
       const id=e.profile?.id
-      if(e.adapter!=='host'||!availability.includes('view')) continue
+      if(e.adapter!=='host') continue
+      if(e.capability==='apple' && widget && availability.includes('widget'))
+        for(const key of applePanelLabels(id,'widget')) labels.add(key)
+      if(!view || !availability.includes('view')) continue
+      if(e.capability==='apple')
+        for(const key of applePanelLabels(id,'view')) labels.add(key)
       if(e.capability==='apple' && ['apple.pages','apple.numbers','apple.keynote'].includes(id)) {
         if(operation==='templates') {
           for(const suffix of ['default','clear','next']) labels.add('ui.template_'+suffix)

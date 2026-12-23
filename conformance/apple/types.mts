@@ -29,3 +29,10 @@ const forecast=appleOperation('apple.weather',{...shapes,id:'forecast',availabil
 appleOperation('apple.weather',{...shapes,id:'forecast',availability:['view','agent']})
 // @ts-expect-error The selected device owns the forecast location.
 const overrideLocation:AppleOperation<'apple.weather'>={...forecast,input:{...shapes.input,properties:{latitude:{type:'number'}}}}
+
+import {applePanelLabels} from '../../sdk/testing/apple-labels.mts'
+const panelLabels:string[]=applePanelLabels('apple.weather','widget')
+// @ts-expect-error Native UI labels are never selected for an Agent.
+applePanelLabels('apple.contacts','agent')
+// @ts-expect-error Unknown profiles do not name panels.
+applePanelLabels('apple.custom','view')
