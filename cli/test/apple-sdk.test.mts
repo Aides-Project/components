@@ -95,3 +95,16 @@ test('The documented authoring example keeps its View-only contract and cases',(
   const path=fileURLToPath(new URL('../../conformance/apple/contracts.json',import.meta.url))
   assert.equal(checkCases(path,[{id:'dictionary',...connector}]),9)
 })
+
+test('WeatherKit is restricted to attributed native displays, independently of caller order',()=>{
+  const sample=vectors.find(v=>v.name==='apple.weather.forecast')!.connector.operations[0]
+  const {resources,effects,execution,...declaration}=sample
+  for(const availability of [['view'],['widget'],['widget','view'],['view','widget']])
+    assert.deepEqual(appleOperation('apple.weather',{...declaration,availability}),{...sample,availability})
+  for(const caller of ['agent','script','automation','View','unknown']){
+    for(const availability of [[caller],['view',caller],[caller,'widget'],['view',caller,'widget']]){
+      assert.throws(()=>appleOperation('apple.weather',{...declaration,availability}),/availability/)
+      for(const current of ['view','widget',caller]) assert(!eligible({...sample,availability},current))
+    }
+  }
+})

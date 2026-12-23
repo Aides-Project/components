@@ -1,3 +1,4 @@
+import {appleWeatherPageAllowed} from '../../sdk/testing/apple.mts'
 import {fail} from './archive.mts'
 import {matches} from './shapes.mts'
 import type {Obj} from './fields.mts'
@@ -15,6 +16,9 @@ export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connec
   if (page.target && !targeted(page.target)) error('target','Choose a view in this package.')
   if (sources.length+actions.length && selected.length!==1)
     error('dataSources','Declare one connector dependency for this page.')
+  if(selected.some(c=>c.operations?.some((op:Obj)=>op.execution?.profile?.id==='apple.weather')) &&
+     !appleWeatherPageAllowed(page))
+    error('dataSources','Use one native Apple forecast source with empty input and no actions, polling or data bindings.')
   const state=new Map<string,string>()
   for(const [name,s] of Object.entries<Obj>(page.configuration?.properties??{})) state.set(name,s.type)
   for(const key of Object.keys(page.state??{})) if(!state.has(key)) state.set(key,'')

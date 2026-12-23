@@ -472,8 +472,8 @@ is reserved for this capability. Unknown routes and versions fail closed.
 {"adapter":"host","capability":"apple","version":1,"profile":{"id":"apple.dictionary"},"action":"read"}
 ~~~
 
-A connector can retain non-Apple operations, but can select only one
-Apple profile. Use separate connectors if operation IDs collide or sources
+Except for Apple Weather, a connector can retain non-Apple operations.
+Each connector can select only one Apple profile. Use separate connectors if operation IDs collide or sources
 need independent bindings. An Apple operation never accepts a script or
 automation caller. Only a weather forecast permits a Widget. Some operations
 require a user-facing View even when the data is readable. For example,
@@ -485,7 +485,8 @@ automatic data source. Use an explicit reviewed action.
 | --- | --- |
 | calendar, reminders | Use the selected calendar or list. Write-only calendar access cannot read events. Keep system reminders separate from local notifications. |
 | contacts, dictionary, translation | Project only selected fields or text. Language downloads and sharing selected text require separate user choices. |
-| weather, maps | Preserve source, attribution and legal notices. Manual locations require no current-device location grant. |
+| weather | Use a dedicated connector and the attributed [native forecast](#apple-weather-forecasts). |
+| maps | Preserve source, attribution and legal notices. Manual locations require no current-device location grant. |
 | pages, numbers, keynote | Use authorized documents and destinations. Keep edits on approved copies and verify explicit exports. |
 | notes, shortcuts | Protect locked and complex notes. Bind a specific shortcut and constrain its inputs and outputs. |
 | photos, music | Scope access to the authorized selection or collection. Music is limited to metadata, navigation and playlist management. |
@@ -525,7 +526,7 @@ path url script command payload arguments bookmark credential token endpoint
 account workspace binding installation effects caller approval
 ~~~
 
-Omit `resource` unless needed. Its only allowed spelling, location and
+Always omit `resource` for Apple Weather. For other services omit it unless needed. Its only allowed spelling, location and
 value are the root string `"resource":"apple"`. The actual grant, account,
 device, resource identity and revision stay under host control. Output is
 a bounded data projection. It cannot authorize another read, transmission
@@ -546,6 +547,26 @@ the host's minimal receipt and report partial completion accurately.
 After cancellation, timeout or disconnect, a dispatched change may have
 an unknown result. Reconcile it before another attempt. Never imply that
 a local save confirms cloud synchronization.
+
+#### Apple Weather forecasts
+
+Declare `apple.weather` with one `forecast` operation and both `read` and
+`outbound` effects. The only callers are `view`, `widget` or both. Including
+`agent` invalidates the entire declaration. Choose the location, time zone
+and units on the authorized Mac. Use a closed empty object as input.
+On each surface declare one data source and omit actions and refresh rules.
+
+~~~json
+{"id":"forecast","operation":"forecast","input":{}}
+~~~
+
+Keep layout controls independent of forecast data. Only the native panel
+displays values with the official mark, legal link and unmodified warnings,
+including each agency and details link. If attribution, permission, service
+eligibility or freshness checks fail, hide the forecast. Keep Apple data out
+of scripts, models, automation, exports and component storage. Use a separate
+connector and an explicit user choice for another provider. The host selects
+this contract by profile, so other providers can still name a read `forecast`.
 
 See the [SDK example](../../docs/development.md#declare-an-apple-service)
 and [positive and negative cases](../../conformance/apple/vectors.json).

@@ -125,7 +125,7 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
   }
   const issue=appleConnectorIssue(c)
   if (issue) fail('host',path+'/'+issue,
-    'Choose one Apple profile per connector and declare {"id":"apple","type":"resource"} in resources.')
+    'Use a dedicated connector for Apple Weather. Choose one Apple profile per connector and declare {"id":"apple","type":"resource"} in resources.')
 }
 
 const controls = 'stack row group text icon image markdown list table stat form input toggle picker chart calendar code diff button navigation'.split(' ')

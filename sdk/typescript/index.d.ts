@@ -77,7 +77,9 @@ type Selection<T extends string,K extends string = T> =
 type AppleDescriptor<R extends AppleRoute> = R extends AppleRoute ? (
   Pick<Operation,'name'|'description'|'aliases'|'keywords'|'examples'|'limits'> & {
     id:R['operation']
-    input:Shape & {type:'object',additionalProperties:false}
+    input:Shape & {type:'object',additionalProperties:false} & (R['profile'] extends 'apple.weather'
+      ? {properties?:Record<string,never>,required?:[],default?:Record<string,never>,enum?:never}
+      : unknown)
     output:Shape & {type:'object'}
     connection?:never
     verification?:never

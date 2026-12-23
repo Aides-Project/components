@@ -62,6 +62,13 @@ export function appleIssue(op:Obj):string|undefined {
   if('connection' in op) return 'connection'
   if('verification' in op) return 'verification'
   if(op.input?.type!=='object' || !closedInput(op.input)) return 'input'
+  if(route.profile==='apple.weather') {
+    const empty=(value:unknown)=>record(value) && !Object.keys(value).length
+    const input=op.input
+    if('properties' in input && !empty(input.properties) ||
+       'required' in input && (!Array.isArray(input.required) || input.required.length) ||
+       'default' in input && !empty(input.default) || 'enum' in input) return 'input'
+  }
   if(op.output?.type!=='object') return 'output'
 }
 
@@ -70,9 +77,23 @@ export function appleConnectorIssue(connector:Obj):string|undefined {
   const profiles=new Set((connector.operations??[]).filter((op:Obj)=>op.execution?.capability==='apple')
     .map((op:Obj)=>op.execution.profile?.id))
   if(!profiles.size) return
-  if(profiles.size!==1) return 'operations'
+  if(profiles.size!==1 || profiles.has('apple.weather') && connector.operations.length!==1) return 'operations'
   const slots=(connector.resources??[]).filter((r:Obj)=>r.id==='apple')
   if(slots.length!==1 || slots[0].type!=='resource' || Object.keys(slots[0]).length!==2) return 'resources'
+}
+
+// Native WeatherKit attribution must accompany every observation and alert.
+// The package can explain the binding but cannot render forecast data itself.
+export function appleWeatherPageAllowed(page:Obj):boolean {
+  if(!Array.isArray(page.dataSources)) return false
+  const [source]=page.dataSources
+  if(page.dataSources.length!==1 || source?.id!=='forecast' || source.operation!=='forecast' ||
+     !record(source.input) || Object.keys(source.input).length ||
+     'actions' in page && (!Array.isArray(page.actions) || page.actions.length) || 'refresh' in page) return false
+  const staticLayout=(nodes:unknown,depth:number):boolean=>depth<=8 && Array.isArray(nodes) && nodes.every(
+    node=>record(node) && !('source' in node) && !('action' in node) && !('createAction' in node) &&
+      (!('children' in node) || staticLayout(node.children,depth+1)))
+  return staticLayout(page.layout,0)
 }
 
 // Generate a static connector operation from a reviewed profile. No package
