@@ -4,12 +4,12 @@ import connector from '../../schemas/v1/connector.json' with {type:'json'}
 import host from '../../schemas/v1/host.json' with {type:'json'}
 import apple from '../../schemas/v1/apple.json' with {type:'json'}
 import matrix from '../../schemas/v1/apple-matrix.json' with {type:'json'}
-import {appleMatrix} from '../../schemas/v1/generate-apple.mts'
+import {appleMatrix} from '../lib/generate-apple-schema.mts'
 import routes from '../../specifications/v1/apple-routes.json' with {type:'json'}
 import {appleReservedFields} from '../../sdk/testing/apple.mts'
 
 test('The Apple schema derives every operation, profile and caller from the same offline table',()=>{
-  assert.deepEqual(matrix,appleMatrix(),'Regenerate using node schemas/v1/generate-apple.mts')
+  assert.deepEqual(matrix,appleMatrix(),'Regenerate using node cli/lib/generate-apple-schema.mts')
   assert(connector.allOf.some(r=>r.$ref==='apple.json#/$defs/connector'))
   assert(host.oneOf.some(r=>r.$ref==='apple.json'))
   assert.equal(apple.$ref,'apple-matrix.json')
