@@ -2,7 +2,7 @@
   "$schema":"https://json-schema.org/draft/2020-12/schema",
   "$id":"https://raw.githubusercontent.com/Aides-Project/components/main/schemas/v1/connector.json",
   "title":"Connector",
-  "allOf":[{"$ref":"apple.json#/$defs/connector"}],
+  "allOf":[{"$ref":"apple.json#/$defs/connector"},{"$ref":"drive.json#/$defs/connector"}],
   "type":"object","additionalProperties":false,
   "properties":{
     "configuration":{"$ref":"shape.json","properties":{"type":{"const":"object"}}},

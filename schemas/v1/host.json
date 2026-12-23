@@ -9,6 +9,7 @@
     "resources":{"uniqueItems":true},
     "output":{"properties":{"type":{"const":"object"}}}
   },
+  "allOf":[{"$ref":"drive.json#/$defs/host"}],
   "if":{"$ref":"#/$defs/oauthReference"},
   "then":{
     "required":["connection","resources"],
