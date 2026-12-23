@@ -48,6 +48,33 @@ node cli/index.mts preview examples/observations views/history.json denied
 
 Commands return exit status 0 on success or 1 on error. Add --json to emit a single JSON line. On error, inspect code, field and message on stderr. Inspect reports capability requests, not grants. Package writes a ZIP and SHA-256 sidecar in dist/ or the selected directory. Verify reopens the ZIP without extracting it, checks the optional sidecar, then verifies the canonical container, declarations and references. Compare against [the portable cases](../conformance).
 
+## Make a required field optional
+
+Start with a validated definition from the prior package. The
+[build-time SDK helper](../sdk/testing/migration.mts) returns an adjacent
+dataset declaration for an [optional field migration](../specifications/v1/README.md#dataset-migrations).
+Run this example in the tools repository.
+
+~~~sh
+node --input-type=module <<'END'
+import assert from 'node:assert/strict'
+import samples from './conformance/dataset-migration.json' with {type:'json'}
+import {optionalDataset} from './sdk/testing/migration.mts'
+const next = optionalDataset(samples.previous, 'rows', ['source', 'revision'])
+assert.deepEqual(next, samples.target)
+END
+node --test cli/test/migration.test.mts
+~~~
+
+Put the returned definition in the connector's `datasets` array. Set
+`minAidesVersion` to at least 0.8.1 and keep manifest `schemaVersion` at 1.
+Run validate, package and verify. In an isolated workspace, create records
+under the old declaration, upgrade the package and preview the migration.
+Cancel once and check the original records. Preview again, confirm and check
+that previous values survive and new rows can omit only the intended fields.
+A missing source cannot authorize a read. Keep your generator and test data
+outside the package.
+
 ## Release checklist
 
 1. Pin both reusable workflows to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.

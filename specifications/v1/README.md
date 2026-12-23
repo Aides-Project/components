@@ -16,6 +16,46 @@ Publishing requires a tag matching the manifest version with a leading v. Review
 
 A [Connector](../../schemas/v1/connector.json) groups typed configuration and collections. Define separate arrays for connections, resources, datasets, operations, events and automations. Member IDs are unique within each group. A binding selects an installation, entry, account, resources, scope, configuration and allowed operations. Multiple bindings may use the same connector. An existing user's dataset must be selected explicitly and may outlast every binding. Declare a positive structure version and named collections with object schemas. Each record needs a stable id. For a collection, unique lists independently unique fields and references maps a field to another collection's ID. Preserve record versions and submit writes with the dataset revision. Re-read on a conflict.
 
+### Dataset migrations
+
+A package upgrade can propose one adjacent dataset version. Keep the dataset
+ID, collection IDs and order. Set the new dataset's `version` to the previous
+version plus one. Set `migration.from` to that previous version. The host
+previews the changes against the selected dataset and checks the same source
+revision, package and result at confirmation. An installation alone cannot
+migrate existing records. Request a fresh preview after a conflict.
+
+Each entry in `migration.changes` names one distinct `collection`. Use 1–16
+entries and 1–16 field changes in total. Every entry must change at least
+one field. These are the supported declarations.
+
+- `rename` maps an old field name to a new one. Preserve its descriptor,
+  required status and constraints under the new name.
+- `add` lists new fields with schema defaults. Use a string, integer, number
+  or boolean and omit the format or use date, date-time or decimal. The host
+  limits each encoded default to 128 bytes and the total expansion to 8 MiB.
+- `optional` requires **minAidesVersion 0.8.1 or later**. Give a nonempty
+  array of distinct field names. These must be exactly the fields removed
+  from the previous `required` list. Keep their descriptors and existing
+  values. Use the same scalar types and formats as `add`, with UUID strings
+  also allowed. Exclude unique keys, reference fields and the date, time
+  and zone fields in `civilTimes`.
+
+Never change `id` or the host's record `version`. A field can participate
+in only one change. Preserve all other requirements, uniqueness and reference
+constraints. Omit `optional` for older hosts. Keep already signed packages
+unchanged.
+
+~~~json
+{"from":1,"changes":[{"collection":"rows","optional":["source","revision"]}]}
+~~~
+
+The [example datasets](../../conformance/dataset-migration.json) preserve
+source details on existing cards and allow a new card without a source.
+The CLI checks the target declaration. The host also verifies the previous
+schema, validates the records and applies the confirmed preview atomically.
+See [the SDK exercise](../../docs/development.md#make-a-required-field-optional).
+
 ## Operations
 
 Provide input, output, effects and availability. Choose only necessary callers from agent, view, widget, automation and script. Effects are read, create, update, delete, execute and outbound. All operation IDs and script references stay in this connector. The host can deny any call. A local query must never silently turn into a remote one. An uncertain delivery is unresolved until the host verifies it. Never resubmit it under another operation ID.
