@@ -48,3 +48,5 @@ export function mockDataset(initial:Input[], validate:(row:Input)=>boolean) {
   }
   return {snapshot,migrate}
 }
+
+export {mockGitHubInspection} from './github.mts'

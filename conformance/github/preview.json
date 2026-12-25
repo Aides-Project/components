@@ -1,0 +1,17 @@
+{
+  "pulls":{
+    "items":[{"id":"example/demo#17","number":17,"title":"Keep discussion readable","author":"river","sha":"1111111111111111111111111111111111111111","headSource":"same","state":"open","updated":"2026-01-01T00:00:00Z"}],
+    "pages":1,
+    "partial":false
+  },
+  "githubPreview":{
+    "operations":["inspect","checks","comments"],
+    "inspect":{
+      "items":[
+        {"kind":"Checks","name":"","detail":"patChecks"},
+        {"kind":"Comment","name":"river","detail":"missing"}
+      ],
+      "checksStatus":"patChecks","commentsStatus":"ok","checksPages":0,"commentsPages":1,"partial":true
+    }
+  }
+}

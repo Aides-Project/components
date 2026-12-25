@@ -1,0 +1,5 @@
+{
+  "input":{"resource":"example/demo","number":17,"sha":"1111111111111111111111111111111111111111","headSource":"same"},
+  "checks":["patChecks"],
+  "comments":[{"items":[{"id":12,"user":{"login":"river"},"body":"missing"}]}]
+}

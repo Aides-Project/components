@@ -305,3 +305,4 @@ export interface OAuthServiceConnector {
 }
 
 export type {DriveConnector,DriveOperation,DriveInputs,DriveProfile,DriveExport} from './drive.js'
+export type * from './github.js'
