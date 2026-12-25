@@ -4,6 +4,7 @@ import { fail } from './archive.mts'
 import { init } from './project.mts'
 import { idPattern } from './validator.mts'
 import { parseReadme } from './publication.mjs'
+import { workflowTemplates, showcaseMinute } from './project-workflows.mts'
 import { description, projectText } from './project-publication.mts'
 
 const usage='create <new-directory> <id> --template <template-directory> --description <English sentence>'
@@ -24,14 +25,25 @@ export function create(args:string[]) {
   const files=new Map<string,string>()
   for(const file of ['LICENSE','CONTRIBUTING.md','AGENTS.md','.gitignore','.github/dependabot.yml',
     '.github/workflows/check.yml','.github/workflows/release.yml']) files.set(file,projectText(template,file))
-  const references=(name:string)=>files.get('.github/workflows/'+name+'.yml')!.split(/\r?\n/)
-    .filter(line=>/^\s*uses:/.test(line)).map(line=>
-      /^ +uses: Aides-Project\/components\/\.github\/workflows\/(check|release)\.yml@([a-f\d]{40}) *$/.exec(line))
-  const checks=references('check'), releases=references('release')
-  const pin=checks[0]?.[2]
-  if(!pin || checks.length!==1 || checks[0]?.[1]!=='check' ||
-     releases.map(item=>item?.[1]).sort().join()!=='check,release' || !releases.every(item=>item?.[2]===pin))
-    fail('pin','template','Review and align all three reusable workflow references before creating a project.')
+  const check=files.get('.github/workflows/check.yml')!.replaceAll('\r\n','\n')
+  const release=files.get('.github/workflows/release.yml')!.replaceAll('\r\n','\n')
+  const pin=/@([a-f\d]{40})$/m.exec(check)?.[1]
+  if(!pin) fail('pin','template','Use the full reviewed tools commit in check.yml.')
+  const expected=workflowTemplates(pin)
+  // Before manual validation was added, check.yml had only push and PR triggers.
+  if((check!==expected.check && check!==expected.check.replace(', workflow_dispatch','')) ||
+      release!==expected.release)
+    fail('pin','template','Use the reviewed check and release workflows at the same full commit.')
+
+  // Older templates predate the official display workflow. Never synthesize
+  // a call to a workflow absent at their revision or ignore a dangling link.
+  const showcase='.github/workflows/showcase.yml'
+  if(lstatSync(join(template,showcase),{throwIfNoEntry:false})) {
+    const caller=projectText(template,showcase).replaceAll('\r\n','\n')
+    if(caller!==expected.showcase)
+      fail('pin','template','Use the reviewed showcase workflow at the same commit as check.yml.')
+    files.set(showcase,caller.replace("cron: '17 ",`cron: '${showcaseMinute(id)} `))
+  }
 
   files.set('CHANGELOG.md','# Changelog\n\n## Unreleased\n')
   files.set('README.md',`# ${id}
