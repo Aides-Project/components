@@ -77,18 +77,28 @@ export async function publicReceipts(events:unknown,runID:number,{request=fetch,
 // distinct, previously unseen editions of that component. Staging a snapshot
 // authorizes nothing. Its digest still needs a protected activation witness.
 async function intervening(request:typeof fetch,get:typeof github,keys:Record<string,string>,now:number,
-  component:string,channel:Channel,first:number,end:number) {
+  component:string,channel:Channel,first:number,end:number,after:number) {
   const result:Receipt[] = []
   const known = new Set<string>()
   const hour = 3600000
   for (let revision=first;revision<end;revision++) {
-    const document = await download(request,snapshot(channel,revision))
-    const {bytes,digest} = verifyEnvelope(document.bytes,keys)
-    const payload = parseRegistryJSON(bytes)
-    const at = Date.parse((payload as any)?.issuedAt)
-    validatePayload(payload,at,channel)
-    requireThat(payload.revision === revision && at <= now,'Invalid archive revision or date')
-    const entry = payload.entries.find(item=>item.id === component)
+    let at:number, digest:string, entry:Entry|undefined
+    try {
+      const document = await download(request,snapshot(channel,revision))
+      const envelope = verifyEnvelope(document.bytes,keys)
+      const payload = parseRegistryJSON(envelope.bytes)
+      at = Date.parse((payload as {issuedAt:string})?.issuedAt)
+      validatePayload(payload,at,channel)
+      requireThat(payload.revision === revision && at <= now,'Invalid archive revision or date')
+      digest = envelope.digest
+      entry = payload.entries.find(item=>item.id === component)
+    } catch {
+      // Publication can legitimately skip an occupied, corrupt staging slot.
+      // Revert to the independent job index. If it proves an activation of
+      // that very slot, the full snapshot check below must still succeed.
+      return (await activationReceipts({get,after,before:now})).filter(r=>
+        r.schemaVersion === channel && r.revision >= first)
+    }
     if (!entry) continue
     const key = entry.repositoryID + '/' + entry.version + '/' + entry.commit + '/' + entry.digest
     if (known.has(key)) continue
@@ -117,8 +127,9 @@ async function catalogs(request:typeof fetch, get:typeof github, keys:Record<str
   const gaps = heads.filter(({payload:p})=>p.revision > (pins[p.schemaVersion].at(-1)?.revision ?? 0)+1)
   if (component) {
     for (const {payload:{schemaVersion:c,revision}} of gaps) {
-      const first = (pins[c].at(-1)?.revision ?? 0)+1
-      receipts = [...receipts,...await intervening(request,get,keys,now,component,c,first,revision)]
+      const pin = pins[c].at(-1)
+      const first = (pin?.revision ?? 0)+1, after = pin ? Date.parse(pin.publishedAt) : 0
+      receipts = [...receipts,...await intervening(request,get,keys,now,component,c,first,revision,after)]
     }
   } else if (gaps.length) {
     // Only the public publisher's own successful jobs can fill an interval
@@ -140,7 +151,7 @@ async function catalogs(request:typeof fetch, get:typeof github, keys:Record<str
       const live = saved.revision === payload.revision
       const document = live ? bytes : (await download(request,snapshot(channel,saved.revision))).bytes
       const old = verify(document,keys,undefined,Date.parse(saved.publishedAt),channel)
-      requireThat(old.payload.revision === saved.revision && old.digest === saved.digest,
+      requireThat(old.payload.revision === saved.revision && old.digest === saved.digest && old.payload.issuedAt <= saved.publishedAt,
         'Activation receipt does not match signed history')
       for (const entry of old.payload.entries) records.push({entry,publishedAt:saved.publishedAt,live})
       revision = saved.revision
@@ -220,6 +231,7 @@ export async function verifiedPublications({
       entries.push({...entry,current,...(publishedAt && {publishedAt}),...(withdrawn && {withdrawn:true}),
         ...(source.paused && {paused:true})})
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('GitHub access or rate limit')) throw error
       problems.push(entry.id + ' v' + entry.version + ': ' + (error instanceof Error ? error.message : 'Verification failed'))
     }
   }
