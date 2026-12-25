@@ -6,6 +6,8 @@ import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
 import { controlRefs, previewControls } from './lib/controls.mts'
 import { requirements } from './lib/isolated.mts'
 import { previewGitHub } from './lib/github.mts'
+import { create } from './lib/create.mts'
+import { publication } from './lib/publication-command.mts'
 import { checkCases } from './lib/cases.mts'
 import { checkOAuth } from './lib/oauth-command.mts'
 import { validate } from './lib/validator.mts'
@@ -19,11 +21,15 @@ const positional = args.filter(x=>x!=='--json')
 const [command,path='component',target,extra,fixture,language] = positional
 function run() {
   if (!command || command==='--help') return {usage:[
+    'create <new-directory> <id> --template <template-directory> --description <English sentence>',
+    'publication check [repository-root] [--version X.Y.Z]', 'publication about OWNER/comp-ID [--apply]',
     'init <new-directory> <id>', 'add <directory> <kind> <id>', 'inspect [directory] [new-types.d.ts]',
     'locales [directory]', 'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture|-] [language]',
     'oauth <payload.json> [<component-or-zip> <source.json>]',
     'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
   ]}
+  if (command==='create') return create(positional.slice(1))
+  if (command==='publication') return publication(positional.slice(1))
   if (command==='oauth') return checkOAuth(positional.slice(1))
   if (command==='init') return init(path,target)
   if (command==='add') return add(path,target,extra)
