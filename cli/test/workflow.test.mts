@@ -4,6 +4,7 @@ import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlink
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
+import { create } from '../lib/create.mts'
 
 // Run the actual fixture loop with GitHub's default bash -e and the real CLI.
 const tools = resolve(import.meta.dirname, '../..')
@@ -11,12 +12,12 @@ const workflow = readFileSync(join(tools, '.github/workflows/check.yml'), 'utf8'
 const loop = workflow.split('node tools/cli/index.mts test project/component\n')[1]
   .split('node tools/cli/index.mts locales')[0]
 
-test('The reusable check includes every Apple, Drive and migration suite before package verification', ()=>{
+test('The reusable check includes every Apple, Drive, migration and publication suite before package verification', ()=>{
   const inspect = workflow.indexOf('node tools/cli/index.mts inspect project/component')
   const command = workflow.match(/^ +node --test (tools\/cli\/test\/.+)$/m)
   assert(command && command.index! < inspect)
   const selected = globSync(command[1].replaceAll('tools/cli/test/', '').split(/\s+/), {cwd:import.meta.dirname})
-  for(const pattern of ['apple-*.test.mts','drive-*.test.mts','migration.test.mts','eligibility.test.mts','host.test.mts']){
+  for(const pattern of ['apple-*.test.mts','drive-*.test.mts','migration.test.mts','publication-*.test.mts','eligibility.test.mts','host.test.mts']){
     const suites = globSync(pattern, {cwd:import.meta.dirname})
     assert(suites.length, pattern)
     for(const suite of suites) assert(selected.includes(suite), suite)
@@ -76,4 +77,49 @@ test('Project CI requires suites, discovers nested JS and TS tests and leaves ma
   assert.equal(run().status, 1)
   symlinkSync(join(dir, 'root.test.mjs'), join(dir, 'linked.test.mjs'))
   assert.match(run().stderr, /Expected a regular test file/)
+})
+
+test('Development reports publication issues, tags enforce notes, and only independent repositories upload archives', t=>{
+  const root=mkdtempSync(join(tmpdir(), 'aides-publication-ci-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  symlinkSync(tools,join(root,'tools'))
+  const release=readFileSync(join(tools,'.github/workflows/release.yml'),'utf8')
+  assert.match(release,/github.repository_owner_id != '368857922'/)
+  assert.match(release,/needs: verify/)
+  assert.match(release,/gh release create .*--verify-tag/)
+  for(const yaml of [workflow,release]) assert.doesNotMatch(yaml,/publication about|--apply/)
+  assert.doesNotMatch(workflow,/contents: write|gh release/)
+  const project=join(root,'project')
+  const template=join(root,'template')
+  mkdirSync(join(template,'.github/workflows'),{recursive:true})
+  for(const file of ['LICENSE','AGENTS.md','CONTRIBUTING.md','.gitignore','.github/dependabot.yml'])
+    writeFileSync(join(template,file),'Test')
+  const reference=(file:string)=>'    uses: Aides-Project/components/.github/workflows/'+file+'.yml@'+'1'.repeat(40)+'\n'
+  writeFileSync(join(template,'.github/workflows/check.yml'),reference('check'))
+  writeFileSync(join(template,'.github/workflows/release.yml'),reference('check')+reference('release'))
+  create([project,'prose','--template',template,'--description','Edit a paragraph.'])
+  const run=(script:string,tag='v1.0.0')=>spawnSync('bash',['-e','-c',script],
+    {cwd:root,encoding:'utf8',env:{...process.env,GITHUB_REF_NAME:tag}})
+  const development=workflow.split("if: github.ref_type != 'tag'\n        run: |\n")[1].split('      - name:')[0]
+  const official=workflow.split("if: github.ref_type == 'tag'\n        run: |\n")[1].split('      - name:')[0]
+  const independent=release.split("Verify archive and compare tag\n        run: |\n")[1].split('      - name:')[0]
+  assert.equal(run('node tools/cli/index.mts package project/component').status,0)
+  assert.doesNotMatch(run(development).stdout,/warning/)
+  for(const script of [official,independent]) {
+    const draft=run(script)
+    assert.equal(draft.status,1)
+    assert.match(draft.stderr,/CHANGELOG.md/)
+  }
+  writeFileSync(join(project,'CHANGELOG.md'),'## 1.0.0\n### Added\n- Edit a paragraph.')
+  for(const script of [official,independent]) {
+    const valid=run(script)
+    assert.equal(valid.status,0,valid.stderr)
+    assert.match(valid.stdout,/"tag": "v1.0.0"/)
+    assert.equal(run(script,'v2.0.0').status,1)
+  }
+  writeFileSync(join(project,'README.md'),'# Historical summary')
+  const report=run(development)
+  assert.equal(report.status,0)
+  assert.match(report.stdout,/::warning::/)
+  assert.equal(run(official).status,1)
 })

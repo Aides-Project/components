@@ -23,7 +23,7 @@ jobs:
           package-manager-cache: false
       - name: Inspect and verify package from a clean checkout
         run: |
-          node --test tools/cli/test/eligibility.test.mts tools/cli/test/host.test.mts tools/cli/test/apple-*.test.mts tools/cli/test/drive-*.test.mts tools/cli/test/migration.test.mts
+          node --test tools/cli/test/eligibility.test.mts tools/cli/test/host.test.mts tools/cli/test/apple-*.test.mts tools/cli/test/drive-*.test.mts tools/cli/test/migration.test.mts tools/cli/test/publication-*.test.mts
           node tools/cli/index.mts inspect project/component
           node tools/cli/index.mts validate project/component
           node tools/cli/index.mts test project/component
@@ -42,11 +42,21 @@ jobs:
           node tools/cli/index.mts package project/component
           node tools/cli/index.mts verify dist/*.zip dist/*.sha256
           unzip -t dist/*.zip
+      - name: Report publication issues during development
+        if: github.ref_type != 'tag'
+        run: |
+          if ! node tools/cli/index.mts publication check project; then
+            echo "::warning::Review README and CHANGELOG before requesting a stable tag."
+          fi
       - name: Match the stable tag to the verified manifest
         if: github.ref_type == 'tag'
         run: |
           version=$(node tools/cli/index.mts verify dist/*.zip dist/*.sha256 | jq -er .version)
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]; then
+            echo "The stable tag does not match the verified manifest." >&2
+            exit 1
+          fi
+          node tools/cli/index.mts publication check project --version "$version"
       - name: Run project unit tests
         run: |
           pattern='test/**/*.test.{js,mjs,cjs,ts,mts,cts}'
