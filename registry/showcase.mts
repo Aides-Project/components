@@ -130,7 +130,10 @@ async function publish(api: GitHub, e: Publication, p: Awaited<ReturnType<typeof
     && observed.body === (p.body ?? existing?.body?.replaceAll('\r\n','\n')),
     failure ? message(failure) : 'Release read-back mismatch')
   const expected = p.latest ? tag(e) : p.previous === tag(e) ? undefined : p.previous
-  requireThat(after?.tag_name === expected,'Unexpected latest release after write')
+  // A first historical record can acquire Latest despite make_latest=false.
+  // Allow only that transient case until the current version is processed.
+  const firstBackfill = !existing && !p.latest && !p.previous && after?.tag_name === tag(e)
+  requireThat(after?.tag_name === expected || firstBackfill,'Unexpected latest release after write')
   return {url:result.html_url, latestAfter:after?.tag_name ?? null, recovered:!!failure}
 }
 
@@ -149,6 +152,7 @@ export async function reconcile(entries: Publication[], api: GitHub, config: Opt
     && (!config.version || config.version === e.version))
     .sort((a,b)=>a.id.localeCompare(b.id,'en') || compare(a.version,b.version))
   const rows = [], problems: string[] = []
+  const stale: {entry:Publication,index:number}[] = []
   if (config.component && selected.length === 0) problems.push('No verified publication for the requested selection')
   let remaining = config.limit
   for (const e of selected) {
@@ -166,11 +170,30 @@ export async function reconcile(entries: Publication[], api: GitHub, config: Opt
         if (config.apply) observed = await publish(api,e,p)
         else await api.protectedTag(e)
       }
+      if (!current && !withdrawn && !paused && (observed ? observed.latestAfter : p.previous) === tag(e))
+        stale.push({entry:e,index:rows.length})
       rows.push({...row,action:p.action,status,title:p.name,body:p.body,issues:p.issues,
         latestBefore:p.previous ?? null,makeLatest:p.latest,url:p.existing?.html_url,...observed})
     } catch (error) {
       rows.push({...row,action:'error',status:'error',error:message(error)})
       problems.push(key(e) + ' ' + message(error))
+    }
+  }
+  // Oldest-first processing may repair a stale Latest in the same batch.
+  // A single-version retry must never silently accept it or expand its scope.
+  for (const {entry,index} of stale) {
+    const target = rows.find(row=>row.repositoryID === entry.repositoryID && row.current && !row.withdrawn &&
+      !row.paused && (row.status === 'done' || row.status === 'planned'))
+    if (!config.apply && target?.status === 'planned') continue
+    try {
+      const reason = 'Historical version still marked latest. Reconcile the current signed version.'
+      requireThat(target,reason)
+      const {latest} = await lookup(api,entry)
+      requireThat(latest?.tag_name === target.tag,reason)
+      rows[index].latestAfter = target.tag
+    } catch (error) {
+      rows[index] = {...rows[index],action:'error',status:'error',error:message(error)}
+      problems.push(key(entry) + ' ' + message(error))
     }
   }
   return {rows,problems}
