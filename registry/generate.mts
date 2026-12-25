@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { origin, pointer, r2 } from './r2.mts'
 import { signingKey } from './sign.mts'
 import { registered, requireThat, resolveChannels, github, bounded } from './sources.mts'
@@ -36,7 +36,7 @@ export async function assertPublisher(env: NodeJS.ProcessEnv, get = github) {
 }
 
 export function notification(events: Awaited<ReturnType<typeof publish>>) {
-  const event = events.find(item=>item.schemaVersion===2) ?? events.find(item=>item.schemaVersion===1)
+  const event = events.find(item=>item.changed && item.schemaVersion===2) ?? events.find(item=>item.changed && item.schemaVersion===1)
   if (!event?.changed) return
   const {schemaVersion,revision} = event
   return {event_type:'registry-published',client_payload:schemaVersion === 2 ? {schemaVersion,revision} : {revision}}
@@ -85,15 +85,13 @@ async function main() {
   const events = await publish(r2(),signer,sources,resolveChannels,Date.now,assertCurrent,
     {v2:env.REGISTRY_V2_ENABLED === 'true',requireLegacy:true})
   console.log(JSON.stringify(events))
-  const notify = env.WEBSITE_DISPATCH_TOKEN
   const event = notification(events)
-  if (event && notify) {
-    const result = await fetch('https://api.github.com/repos/Aides-Project/website/dispatches',{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(15_000),
-      headers:{Authorization:'Bearer '+notify,'Content-Type':'application/json'},
-      body:JSON.stringify(event)
-    })
-    if (result.status !== 204) console.warn('::warning::Website notification failed, retry website sync')
+  if (event && env.GITHUB_OUTPUT) {
+    try {
+      appendFileSync(env.GITHUB_OUTPUT,'notification=' + JSON.stringify(event) + '\nchanges=' + JSON.stringify(events) + '\n')
+    } catch {
+      console.warn('::warning::Website signal and publication receipts unavailable. Scheduled reconciliation will retry.')
+    }
   }
 }
 const frozenIndex = "{\n  \"schemaVersion\": 1,\n  \"entries\": []\n}\n"
