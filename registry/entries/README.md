@@ -2,6 +2,12 @@
 
 Keep one ID.json per reviewed official package. Register only the component ID, category and verified numeric GitHub repositoryID. The publisher also enforces the path Aides-Project/comp-ID and organization number 368857922. Unlisted projects, including forks with the same ID, remain independent. Registration alone does not deliver a version.
 
+Follow [candidate discovery and first registration](../discovery.md) before
+adding a repository. Check its public About description, README and exact
+version notes during review. Discovery reports and documentation issues
+are independent of existing catalog renewal and withdrawal. The publisher
+continues to enforce its source, tag, package and identity checks.
+
 Keep reviewed candidates without a stable release in `registry/pending/`.
 The publisher only reads JSON files directly under `registry/entries/`.
 Verify the stable tag, package, protected main commit and successful push
