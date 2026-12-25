@@ -6,7 +6,7 @@ import {parseChangelog, resolvePublicationLinks} from '../cli/lib/publication.mj
 import {compare, requireThat} from './sources.mts'
 import {idPattern, versionPattern} from './verify.mts'
 import {showcaseGitHub, type Release} from './showcase-github.mts'
-import type {Publication} from './publications.mts'
+import {type Publication, verifiedPublications} from './publications.mts'
 
 type GitHub = ReturnType<typeof showcaseGitHub>
 type Options = {component?:string, version?:string, limit:number, apply:boolean}
@@ -54,6 +54,7 @@ function inspect(e: Publication, release: Release) {
 async function format(e: Publication, api: GitHub) {
   const {markdown,issues} = parseChangelog(await api.changelog(e),e.version)
   requireThat(!issues.includes('Duplicate version: ' + e.version),'Ambiguous changelog section')
+  requireThat(!issues.includes('Remove download or installation links from ' + e.version),'Unexpected installation link')
   const changes = markdown ? resolvePublicationLinks(markdown,e) : ''
   requireThat(!/<!--|\/releases\/download\/|registry\.aides\.dev|\.zip(?:$|[\s)#?])/im.test(changes),
     'Unexpected markup or package link in release notes')
@@ -178,7 +179,6 @@ if (import.meta.main) {
   try {
     const config = options(process.argv.slice(2))
     const api = showcaseGitHub(process.env,config.apply)
-    const {verifiedPublications} = await import('./publications.mts')
     const verified = await verifiedPublications()
     const {rows,problems} = await reconcile(verified.entries,api,config)
     problems.push(...verified.problems)

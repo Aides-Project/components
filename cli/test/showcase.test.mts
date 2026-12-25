@@ -175,3 +175,20 @@ test('recheck protected refs around creation and preserve concurrent edits',asyn
     assert.equal(writes.length,mode === 'moved'?1:0)
   }
 })
+
+test('pilot, limited batches and retries converge without changing a newer Latest',async()=>{
+  const {api,writes} = fixture()
+  const entries = [demo,next,old]
+  const pilot = options(['--component','demo','--version','1.2.0','--apply','--limit','1'])
+  assert.deepEqual((await reconcile(entries,api,pilot)).rows.map(r=>r.tag),['v1.2.0'])
+  const batch = options(['--apply','--limit','1'])
+  const first = await reconcile(entries,api,batch)
+  assert.deepEqual(first.rows.map(r=>r.status),['done','done','deferred'])
+  assert.equal(first.rows[0].latestAfter,'v1.2.0')
+  assert.deepEqual((await reconcile(entries,api,batch)).rows.map(r=>r.action),['unchanged','unchanged','create'])
+  assert.deepEqual((await reconcile(entries,api,batch)).rows.map(r=>r.action),['unchanged','unchanged','unchanged'])
+  assert.equal(writes.length,3)
+  const regression = await reconcile([{...old,current:true}],api,apply)
+  assert.match(regression.problems[0],/newer/)
+  assert.equal(writes.length,3)
+})

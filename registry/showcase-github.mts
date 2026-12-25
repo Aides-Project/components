@@ -1,6 +1,7 @@
 // The only writes in this client are release creation and updates. Never
 // follow redirects, send credentials to raw content or retry writes blindly.
 import {bounded, requireThat} from './sources.mts'
+import {verifyReleaseTag} from './publications.mts'
 import {idPattern, ownerID, type Entry} from './verify.mts'
 
 export type Release = {
@@ -75,18 +76,7 @@ export function showcaseGitHub(env: NodeJS.ProcessEnv, apply: boolean, request =
       }
       throw new Error('Expected an active v* update and deletion ruleset without bypass')
     },
-    async verifyTag(entry: Entry) {
-      const ref = await api(entry, '/git/ref/tags/v' + entry.version)
-      requireThat(ref.ref === 'refs/tags/v' + entry.version, 'Missing release tag')
-      let object = ref.object
-      for (let depth = 0; depth < 8 && object?.type === 'tag'; depth++) {
-        requireThat(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(object.sha), 'Invalid annotated tag')
-        const tag = await api(entry, '/git/tags/' + object.sha)
-        requireThat(tag.sha === object.sha, 'Annotated tag identity mismatch')
-        object = tag.object
-      }
-      requireThat(object?.type === 'commit' && object.sha === entry.commit, 'Release tag moved')
-    },
+    verifyTag: (entry: Entry) => verifyReleaseTag(entry,path => api(entry,path)),
     async changelog(entry: Entry) {
       const url = 'https://raw.githubusercontent.com/' + entry.repository + '/' + entry.commit + '/CHANGELOG.md'
       const response = await request(url, {redirect:'error', signal:AbortSignal.timeout(30_000)})
