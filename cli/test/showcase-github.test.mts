@@ -110,3 +110,14 @@ test('self workflow requires a selected registered caller on protected main and 
   await api.create(entry,body)
   assert.equal(calls,1)
 })
+
+test('a caller pinned before registration uses the verified current source and rejects a replacement',async()=>{
+  const env = {SHOWCASE_SELF:'true',GH_TOKEN:'self',SHOWCASE_TOKEN:'self',GITHUB_ACTIONS:'true',
+    GITHUB_REPOSITORY:source.repository,GITHUB_REPOSITORY_ID:String(source.repositoryID),GITHUB_REPOSITORY_OWNER_ID:String(ownerID),
+    GITHUB_REF:'refs/heads/main',GITHUB_REF_PROTECTED:'true'}
+  const checked = {id:source.id,repositoryID:source.repositoryID,category:'productivity'}
+  const run = registration=>showcaseGitHub(env,true,fetch,source.id,registration)
+  assert.doesNotThrow(()=>run(checked))
+  assert.throws(()=>run({...checked,id:'other'}))
+  assert.throws(()=>run({...checked,repositoryID:source.repositoryID+1}))
+})

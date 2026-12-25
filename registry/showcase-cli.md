@@ -57,7 +57,11 @@ A duplicate target section or unsafe content requires investigation.
 The same CLI can run in the [pinned reusable workflow](showcase.md) with
 a component repository's own Actions token. It requires protected main, an
 explicit component selection, the registered repository name and numeric
-IDs, and the matching signed entry. Start with a single verified version
+IDs, and the matching signed entry. Registration data comes from current
+protected tools main. A caller pinned before its registration can start
+once reviewed and publicly signed. A pending registration skips the write.
+The same lookup respects subsequent pauses and withdrawals.
+Start with a single verified version
 and limit 1. The component workflow cannot write another repository. The
 central App workflow remains available for separate reconciliation.
 
