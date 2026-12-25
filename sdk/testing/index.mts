@@ -50,3 +50,4 @@ export function mockDataset(initial:Input[], validate:(row:Input)=>boolean) {
 }
 
 export {mockGitHubInspection} from './github.mts'
+export {mockOAuthRead} from './oauth-read.mts'
