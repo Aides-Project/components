@@ -1,0 +1,39 @@
+name: Discover component candidates
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 */6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: component-discovery
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: >-
+      github.repository == 'Aides-Project/components' &&
+      github.repository_id == '1497383246' && github.repository_owner_id == '368857922' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Reconcile the public inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node registry/discover.mts > "$RUNNER_TEMP/candidates.json"
+          jq -r '.rows | group_by(.status)[] | "- \(.[0].status) · \(length)"' "$RUNNER_TEMP/candidates.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Reports with issues · \([.rows[] | select(.issues | length > 0)] | length)"' "$RUNNER_TEMP/candidates.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: component-candidates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidates.json
+          if-no-files-found: error
+          retention-days: 30
