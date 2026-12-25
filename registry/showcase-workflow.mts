@@ -2,6 +2,7 @@
 // a restricted installation token and no runner files or App credentials.
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
+import {join} from 'node:path'
 import {sign} from 'node:crypto'
 import {bounded, github, registered, requireThat, type Source} from './sources.mts'
 import {idPattern, ownerID, versionPattern} from './verify.mts'
@@ -128,7 +129,7 @@ async function main(env:Env) {
   if (command==='--check') return appendFileSync(env.GITHUB_OUTPUT!,'mode='+mode+'\n')
   requireThat(command==='--'+mode,'Showcase mode changed')
   function execute(token?:string) {
-    const result = spawnSync(process.execPath,['registry/showcase.mts',...args,...(token?['--apply']:[])],{
+    const result = spawnSync(process.execPath,[join(import.meta.dirname,'showcase.mts'),...args,...(token?['--apply']:[])],{
       env:childEnv(env,token),encoding:'utf8',maxBuffer:16*1024*1024,timeout:25*60_000
     })
     // Reports can contain untrusted text. Keep them out of workflow commands.

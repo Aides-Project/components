@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {spawnSync} from 'node:child_process'
 import {childEnv,gate,selection,withInstallation} from '../../registry/showcase-workflow.mts'
 
 const env = {
@@ -138,4 +141,37 @@ test('The separate workflow has only read permissions and pins all actions',()=>
   for (const [,rev] of workflow.matchAll(/uses: [^@]+@(\S+)/g)) assert.match(rev,/^[a-f0-9]{40}$/)
   assert.equal(workflow.match(/secrets\./g)?.length,1)
   assert.match(workflow,/if: steps.gate.outputs.mode == 'apply'[^]*secrets.SHOWCASE_APP_PRIVATE_KEY/)
+})
+
+test('The runner exports a safe preview on missing credentials without leaking workflow controls',t=>{
+  const cwd = mkdtempSync(join(tmpdir(),'showcase-test-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  const fixture = join(cwd,'registry')
+  mkdirSync(fixture)
+  const source = new URL('../../registry/',import.meta.url)
+  for (const file of ['sources.mts','verify.mts']) symlinkSync(new URL(file,source),join(fixture,file))
+  writeFileSync(join(fixture,'showcase-workflow.mts'),readFileSync(new URL('showcase-workflow.mts',source)))
+  writeFileSync(join(fixture,'showcase.mts'),`
+    import assert from 'node:assert/strict'
+    assert.deepEqual(process.argv.slice(2),['--limit','1'])
+    assert.ok(!process.env.SHOWCASE_TOKEN && !process.env.GITHUB_OUTPUT && !process.env.SHOWCASE_APP_PRIVATE_KEY)
+    console.log(JSON.stringify({rows:[],problems:['::error::fixture text']}))
+  `)
+  writeFileSync(join(cwd,'api.mjs'),`
+    globalThis.fetch = async (url,init) => {
+      if (init.method || url !== 'https://api.github.com/repos/Aides-Project/components/branches/main') throw Error('unexpected request')
+      return Response.json({protected:true,commit:{sha:process.env.GITHUB_SHA}})
+    }
+  `)
+  const options = {cwd,encoding:'utf8' as const,env:{...automatic,GITHUB_OUTPUT:join(cwd,'output'),
+    GITHUB_EVENT_PATH:join(cwd,'event'),SHOWCASE_TOKEN:'injected'}}
+  writeFileSync(join(cwd,'event'),JSON.stringify({inputs:{mode:'apply',limit:'1'}}))
+  const run = (mode:string)=>spawnSync(process.execPath,['--import','./api.mjs','registry/showcase-workflow.mts',mode],options)
+  assert.equal(run('--check').status,0)
+  assert.equal(readFileSync(join(cwd,'output'),'utf8'),'mode=apply\n')
+  const result = run('--apply')
+  assert.equal(result.status,1)
+  assert.match(result.stderr,/Missing protected App configuration/)
+  assert.doesNotMatch(result.stdout+result.stderr,/fixture text/)
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd,'showcase-report.json'),'utf8')).problems,['::error::fixture text'])
 })
