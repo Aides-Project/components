@@ -44,7 +44,41 @@ runs at minute 49 every six hours UTC and accepts manual runs. No upstream
 artifact is executed or used to select a target. A failed notification,
 receipt collection or showcase operation does not undo a signed publication.
 
-## Preview and enable
+## Reconcile with a component repository token
+
+The [single-component reusable workflow](../.github/workflows/showcase-component.yml)
+works without a cross-repository App installation. Choose one automatic
+writer per repository. Keep central automatic writes disabled during a
+per-repository rollout. A fresh preview and read-back are safe on either
+path.
+
+1. In each official component repository, restrict the
+   `component-showcase` environment to protected main. Configure no secrets.
+   Keep `main` and stable tags protected without a bypass for Actions.
+2. Use the template's `.github/workflows/showcase.yml` caller on protected
+   main. Pin `Aides-Project/components/.github/workflows/showcase-component.yml`
+   to a reviewed, published 40-character tools commit. Grant only
+   `contents: write` and pass no secrets. The reusable workflow checks its
+   [own resolved workflow identity](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context)
+   before checking out that exact central commit. The caller repository
+   never supplies executable files. Run on GitHub.com with support for
+   `job.workflow_repository`, `job.workflow_ref` and `job.workflow_sha`.
+3. Select manual preview on main, then `apply: true` for one verified
+   `version` and `limit: '1'`. Use the same read-back checks as for the
+   central workflow below. Omit the version for automatic batches. Run
+   on a staggered schedule or a `registry-published` dispatch. A dispatch
+   payload cannot select the repository, release, commit or token.
+4. The caller's short-lived Actions token is limited to its own repository
+   for writes. The job checks the current component branch and reads
+   registration data at current protected tools main. An unregistered
+   component produces a skip report. Subsequent approval and signed
+   publication need no new pin solely for registration. Pause and
+   withdrawal changes are checked before processing, even on an old pin.
+5. To pause this path, disable the component's showcase caller and cancel
+   in-flight runs in that repository. Central App flags control the central
+   workflow only. Keep the independent registry tag checks enabled.
+
+## Preview and enable the central App workflow
 
 See the [CLI reference](showcase-cli.md) for report fields and selection options.
 
