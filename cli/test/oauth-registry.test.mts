@@ -86,3 +86,17 @@ test('same profile revision freezes display and authorization, withdrawal surviv
   assert.equal(verifyOAuth(sign(renewed),keys,disabled,late).payload.revision,3)
   assert.throws(()=>verifyOAuth(sign({...renewed,profiles:[profile]}),keys,disabled,late),/profile rollback/)
 })
+
+test('Even a trusted envelope cannot enroll a dedicated service or alias its origin',()=>{
+  for(const edit of [
+    {id:'githubapp',entry:'githubapp',declaration:'githubapp',callbackPath:'/oauth/githubapp'},
+    {origin:'https://api.github.com'},
+    {issuer:'https://github.com',authorizationURL:'https://github.com/authorize',
+      tokenURL:'https://github.com/token',revocationURL:'https://github.com/revoke'}
+  ]) {
+    const candidate=change(1,edit)
+    assert.throws(()=>parse(sign(candidate)),{code:'oauth'})
+    assert.throws(()=>signedOAuth(bytes(candidate),signer,input,now,[source]),{code:'oauth'})
+  }
+  assert.deepEqual(parse(first).payload,payload)
+})
