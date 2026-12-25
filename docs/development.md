@@ -350,3 +350,53 @@ For installation testing, use the [isolated debug host](#reproduce-an-isolated-i
 with a build supporting driveView. Leave out the optional read fixture.
 The isolated helper refuses outbound operations. A successful ZIP check
 cannot verify Google registration, eligibility, approval or delivery.
+
+## Test GitHub pull details offline
+
+Read the [inspection contract](../specifications/v1/README.md#github-pull-request-inspection).
+The [synthetic read fixture](../conformance/github/inspection.json)
+models an existing fine-grained PAT with discussion access only. The
+[preview](../conformance/github/preview.json) shows the result. The comment
+text `missing` stays literal in every language.
+
+From the tools root, run a trusted synchronous test function. The mock
+only returns supplied pages and records dispatched reads. Omit a branch
+to simulate missing authority. Set `pat: true` for a PAT. A branch array
+contains one response or controlled error code per page. Use `active`
+to model revocation. Never load scripts from untrusted packages into
+Node.js or pass a real repository, account or credential.
+
+~~~sh
+node --test cli/test/github-*.test.mts
+node --input-type=module <<'END'
+import assert from 'node:assert/strict'
+import {mockGitHubInspection} from './sdk/testing/index.mts'
+import fixture from './conformance/github/inspection.json' with {type:'json'}
+const host=mockGitHubInspection(fixture.input,fixture)
+const result=host.run(({resource,number,sha},{operations})=>{
+  assert.throws(()=>operations.read('checks',{resource,sha,page:1,per_page:10}),{code:'patChecks'})
+  return operations.read('comments',{resource,number,page:1,per_page:20})
+})
+assert.equal(result.items[0].body,'missing')
+assert.deepEqual(host.calls.map(call=>call.id),['comments'])
+END
+~~~
+
+For native preview, set `AIDES_DESKTOP` to a compatible isolated debug
+executable and `GITHUB_COMPONENT` to the local component directory containing
+the updated `views/pulls.json`. The fixture's optional `githubPreview`
+object supplies visible `operations` and an `inspect` result. Expand the
+pull request, select the inspection action and check that the discussion
+and the Checks notice are visible. A read-only preview hides posting.
+Repeat with an empty operations array, then with the empty, error and
+denied states. These checks perform no login or service request.
+
+~~~sh
+node cli/index.mts validate "$GITHUB_COMPONENT"
+node cli/index.mts locales "$GITHUB_COMPONENT"
+for language in en zh-Hans; do
+  for mode in normal empty error denied; do
+    node cli/index.mts preview "$GITHUB_COMPONENT" views/pulls.json "$mode" conformance/github/preview.json "$language"
+  done
+done
+~~~

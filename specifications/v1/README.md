@@ -265,6 +265,67 @@ Select a subtree with select, then map output names to dotted paths including ze
 
 A connector may declare notices with id, slot, collection, dateField, titleField and optional timeField, zoneField and when equality filters. Enable a storage list operation with automation availability for that collection. Scheduling requires a separate record rule on the chosen receiving device. The host uses strict local time, chooses the first repeated instant, and rechecks the record version on delivery and click. A notification can be private. Denied or missed delivery is visible in automation status. Removal or pause invalidates old notification handles.
 
+### GitHub pull request inspection
+
+The GitHub connector uses separate grants for listing pull requests,
+reading check runs, reading discussion and posting a comment. A compatible
+host can run the new `inspect` script with its own grant and at least one
+of the two child reads. Keep both `checks` and `comments` in `execution.reads`.
+Unrelated scripts and the previous two-field inspection still require
+all their declared reads. An older host may deny the whole inspection.
+
+Use the selected repository, pull request number and head SHA unchanged.
+Pass the list row's optional `headSource` value (`same`, `fork` or `unknown`)
+only as a display hint. Both child operations are fixed GETs with a bound
+owner and repository. Only `page` and `per_page` may vary, starting at 1.
+Read at most three pages of ten checks and five pages of twenty comments.
+Request both first pages before continuing either section.
+
+Only this inspection can receive a recoverable `Error.code` from the host.
+The [typed contract](../../sdk/typescript/github.d.ts) uses these values.
+
+| Code | Meaning |
+| --- | --- |
+| `denied` | This branch lacks access. An ungranted read makes no request. |
+| `patChecks` | The fine-grained PAT has limited Checks access. Offer a separate GitHub App connection when available. |
+| `expired` | Reconnect the account. |
+| `missing` | The resource may be missing or hidden. |
+| `limit` | A service rate limit was reached. |
+| `unavailable` | The service could not be reached. |
+| `failed` | The read or response validation failed. |
+
+The ordinary HTTP `errors` vocabulary stays unchanged. Revocation,
+cancellation, an invalid request or an exhausted script budget terminates
+the invocation. Never expose response bodies or exception text as errors.
+Do not broaden PAT scopes to work around [the Checks limitation](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
+The [check runs endpoint](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference)
+requires the App's Checks read permission for private repositories.
+The host owns authorization, account identity, installation selection,
+credential renewal and the repository check. A package cannot register
+this service as generic OAuth or initiate login.
+
+Return `items`, `partial`, `checksStatus`, `commentsStatus`, `checksPages`
+and `commentsPages`. Count only completed pages. Keep earlier rows when
+a later page fails. A section status can be a code above, `ok`, `empty`,
+`partial` or, for checks only, `forkEmpty`. Use the last value only after a
+successful empty read for a known fork head in the selected repository.
+Never follow a fork automatically. Keep any comment write separate,
+review the exact destination, head and text, and reconcile uncertain
+delivery before another attempt.
+
+A localized page with an `open-pulls` source and an `inspect` action
+(id and operation) mapping `number`, `sha` and `headSource` from matching
+`$row` fields requires the following argument-free English labels.
+Supply one key per suffix.
+
+- `ui.kind.{Check,Comment,Checks,Comments}`
+- `ui.status.{empty,forkEmpty,partial,denied,patChecks,expired,missing,limit,unavailable,failed,listPartial}`
+
+Translate only fixed status and kind values. Preserve remote names and
+text literally, including text equal to a status code. Use the
+[offline examples](../../docs/development.md#test-github-pull-details-offline)
+before testing with an authorized installation.
+
 ### Maps, plots, formulas and sliders
 
 Use presentation 4 and require stable Aides 0.8.1 or later. Keep the
