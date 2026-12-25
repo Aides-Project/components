@@ -132,10 +132,10 @@ outside the package.
 
 ## Release checklist
 
-1. Pin both reusable workflows to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
+1. Pin [all shared workflow references](publication.md#verify-the-workflow-callers) to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
 2. [Check the release notes](publication.md#check-a-version) against the manifest version. Review GitHub About, the user examples, minimum host version, license notices, new capabilities, data retention and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
 3. Once authorized, use a protected vX.Y.Z tag matching the manifest. For an independent GitHub release, the publishing job starts fresh and builds without project test code running with publish credentials. It creates a draft, uploads the ZIP and checksum, downloads and compares both files, then publishes. Inspect interrupted drafts manually. Never overwrite published assets.
-4. Inside Aides-Project, tag checks use read-only access. The [central publisher](../registry/README.md) verifies registered origins and tags on protected main and delivers canonical packages through a [signed catalog](../specifications/registry/v2/README.md). Keep signing and bucket credentials out of component repositories. Forks and independent repositories retain their own GitHub releases or local ZIPs and need no registration.
+4. Inside Aides-Project, tag checks use read-only access. The [central publisher](../registry/README.md) verifies registered origins and tags on protected main and delivers canonical packages through a [signed catalog](../specifications/registry/v2/README.md). Keep signing and bucket credentials out of component repositories. [Verify the GitHub release record](publication.md#verify-official-release-records) after public catalog readback. Forks and independent repositories retain their own GitHub releases or local ZIPs and need no registration.
 
 ## Add a language offline
 
