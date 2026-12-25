@@ -175,15 +175,31 @@ export async function reconcile(entries: Publication[], api: GitHub, config: Opt
   return {rows,problems}
 }
 
+async function run(config: Options) {
+  const {component} = config
+  let source
+  if (process.env.SHOWCASE_SELF === 'true') {
+    requireThat(component && process.env.GITHUB_REPOSITORY === 'Aides-Project/comp-' + component,
+      'Select the calling component explicitly')
+    // A reviewed workflow pin may predate registration or withdrawal.
+    // Read only data at current protected main, never load code from it.
+    const {selfSource} = await import('./showcase-source.mts')
+    source = await selfSource()
+    if (!source) return {...config,rows:[],problems:[],receipts:[],skipped:'Pending registration'}
+    requireThat(source.id === component, 'Unexpected registered component')
+  }
+  const api = showcaseGitHub(process.env,config.apply,fetch,component,source)
+  const verified = await verifiedPublications({component,...(source && {sources:[source]})})
+  const {rows,problems} = await reconcile(verified.entries,api,config)
+  problems.push(...verified.problems)
+  return {...config,rows,problems,receipts:verified.receipts}
+}
+
 if (import.meta.main) {
   try {
-    const config = options(process.argv.slice(2))
-    const api = showcaseGitHub(process.env,config.apply,fetch,config.component)
-    const verified = await verifiedPublications({component:config.component})
-    const {rows,problems} = await reconcile(verified.entries,api,config)
-    problems.push(...verified.problems)
-    console.log(JSON.stringify({...config,rows,problems,receipts:verified.receipts}))
-    if (problems.length) process.exitCode = 1
+    const report = await run(options(process.argv.slice(2)))
+    console.log(JSON.stringify(report))
+    if (report.problems.length) process.exitCode = 1
   } catch (error) {
     console.log(JSON.stringify({rows:[],problems:[message(error)]}))
     process.exitCode = 1

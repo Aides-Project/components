@@ -1,6 +1,6 @@
 // The only writes in this client are release creation and updates. Never
 // follow redirects, send credentials to raw content or retry writes blindly.
-import {bounded, registered, requireThat} from './sources.mts'
+import {bounded, registered, requireThat, type Source} from './sources.mts'
 import {verifyReleaseTag} from './publications.mts'
 import {idPattern, ownerID, type Entry} from './verify.mts'
 
@@ -11,15 +11,16 @@ export type Release = {
 type Update = {make_latest: 'true'|'false', body?: string}
 type Create = Update & {tag_name: string, name: string, target_commitish: string, body: string}
 
-export function showcaseGitHub(env: NodeJS.ProcessEnv, apply: boolean, request = fetch, component?: string) {
+export function showcaseGitHub(env: NodeJS.ProcessEnv, apply: boolean, request = fetch, component?: string,
+  verifiedSource?: Source) {
   const token = apply ? env.SHOWCASE_TOKEN : env.GH_TOKEN
   const self = env.SHOWCASE_SELF === 'true'
   if (apply) {
     requireThat(token && env.GITHUB_ACTIONS === 'true' && env.GITHUB_REF === 'refs/heads/main'
       && env.GITHUB_REF_PROTECTED === 'true', 'Apply requires protected main and a scoped showcase installation token')
     if (self) {
-      const source = registered().find(s => s.id === component)
-      requireThat(source && env.GITHUB_REPOSITORY === 'Aides-Project/comp-' + component
+      const source = verifiedSource ?? registered().find(s => s.id === component)
+      requireThat(source && source.id === component && env.GITHUB_REPOSITORY === 'Aides-Project/comp-' + component
         && env.GITHUB_REPOSITORY_OWNER_ID === String(ownerID) && env.GITHUB_REPOSITORY_ID === String(source.repositoryID)
         && token === env.GH_TOKEN, 'Component workflow requires its own registered repository and scoped Actions token')
     } else {
