@@ -6,6 +6,8 @@ import { bounded, requireThat } from './sources.mts'
 export const pointer = (channel: Channel) => 'v' + channel + '/index.json'
 export const snapshot = (channel: Channel, revision: number) => 'v' + channel + '/snapshots/' + revision + '.json'
 const isPointer = (path: string) => path === pointer(1) || path === pointer(2)
+const validCondition = (path: string, etag: string) => isPointer(path)
+  && typeof etag === 'string' && /^"[A-Za-z0-9._-]{1,128}"$/.test(etag)
 const bucket = 'aides-registry'
 export const origin = 'https://registry.aides.dev/'
 export type Stored = {bytes:Buffer, etag:string}
@@ -41,7 +43,8 @@ export function signedRequest(path: string, body: Buffer|undefined, etag: string
     headers['content-type'] = objectType(path)
     headers['cache-control'] = isPointer(path) ? 'public, max-age=60, must-revalidate' : 'public, max-age=31536000, immutable'
     if (etag !== undefined) {
-      requireThat(isPointer(path) && /^"[a-f0-9]+"$/.test(etag),'Invalid pointer condition')
+      // ETags are opaque. Preserve a single quoted strong validator byte for byte.
+      requireThat(validCondition(path,etag),'Invalid pointer condition')
       headers['if-match'] = etag
     } else headers['if-none-match'] = '*'
   }
@@ -55,12 +58,24 @@ export function signedRequest(path: string, body: Buffer|undefined, etag: string
   return {url:'https://' + host + uri,method,headers}
 }
 
+// Keep Actions annotations independent of response bodies, headers and credentials.
+function storageFailure(reason: 'Weak pointer condition' | 'Invalid pointer condition' |
+    'Object read failed' | 'Object write failed', status?: number): never {
+  const message = reason + (status !== undefined && Number.isInteger(status) && status >= 100 && status <= 599
+    ? ' (' + status + ')' : '')
+  if (process.env.GITHUB_ACTIONS === 'true') console.error('::error::Registry storage: ' + message)
+  throw new Error(message)
+}
+
 export function r2(): Store {
   const {R2_ACCESS_KEY_ID:access, R2_SECRET_ACCESS_KEY:secret, CLOUDFLARE_ACCOUNT_ID:account,
     CLOUDFLARE_ZONE_ID:zone,CACHE_PURGE_TOKEN:token} = process.env
   requireThat(access && secret && account,'Missing R2 credentials')
   const request = async (path: string, bytes?: Buffer, etag?: string) => {
     const {url,method,headers} = signedRequest(path,bytes,etag,account,access,secret)
+    // Negotiating compression can turn the validator into a weak one.
+    // Request the original representation instead of stripping a W/ prefix.
+    if (method === 'GET' && isPointer(path)) headers['accept-encoding'] = 'identity'
     return fetch(url, {method,headers,body:bytes ? new Uint8Array(bytes) : undefined,signal:AbortSignal.timeout(45_000),redirect:'error'})
   }
   return {
@@ -72,14 +87,18 @@ export function r2(): Store {
         return
       }
       const etag = response.headers.get('etag')
-      requireThat(response.status === 200 && etag,'Object read failed (' + response.status + ')')
+      if (response.status !== 200 || !etag) storageFailure('Object read failed',response.status)
       return {bytes:await bounded(response),etag}
     },
     async put(path,bytes,etag) {
+      if (etag !== undefined) {
+        if (typeof etag === 'string' && etag.startsWith('W/')) storageFailure('Weak pointer condition')
+        if (!validCondition(path,etag)) storageFailure('Invalid pointer condition')
+      }
       const response = await request(path,bytes,etag)
       await response.body?.cancel()
       if (response.status === 412) return false
-      requireThat(response.status === 200,'Object write failed (' + response.status + ')')
+      if (response.status !== 200) storageFailure('Object write failed',response.status)
       return true
     },
     async confirm(path,expected,changed) {
