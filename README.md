@@ -23,9 +23,12 @@ The official catalog uses a [signed envelope](specifications/registry/v2/README.
 
 Production installation uses the signed official catalog. For local testing, follow the [isolated debug walkthrough](docs/development.md#reproduce-an-isolated-installation).
 
-For a host-managed, read-only OAuth service, see the
-[configuration contract](specifications/oauth/v1/README.md) and
-[offline reference checks](docs/development.md#check-a-standard-oauth-reference).
+For an external account, [choose a connection](specifications/oauth/v1/README.md#choose-a-connection).
+A standard OAuth profile supports one fixed read from a View.
+Run the [offline reference checks](docs/development.md#check-a-standard-oauth-reference).
+Built-in providers have [separate approval requirements](specifications/oauth/v1/README.md#dedicated-services).
+For GitHub, keep [PAT and GitHub App bindings](specifications/v1/README.md#github-pull-request-inspection)
+separate and [test partial access](docs/development.md#test-github-pull-details-offline).
 
 For device-bound Apple services, see the [Apple v1 contract](specifications/v1/README.md#apple-services),
 [operation table](specifications/v1/apple-routes.json) and

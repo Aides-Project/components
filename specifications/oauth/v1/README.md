@@ -6,6 +6,55 @@ View. The workspace host verifies the installation and a separately signed
 component ZIP cannot register a service. No credential, authorization code,
 callback URL or session handle belongs in a component, page, log or model input.
 
+## Choose a connection
+
+| Need | Registration and authoring path |
+| --- | --- |
+| One fixed GET for a native View, with a public client and a compatible provider | Use a [standard profile](#component-authors). An already compatible host can accept a new reviewed, signed snapshot without a rebuild. |
+| A reserved service, device flow, dynamic registration, Picker, Agent access, writes or provider-specific identity checks | Use a [dedicated host adapter](#dedicated-services) where available. Adding one or changing its approved client requires host review and a new build. |
+| A supported API token, internal connection or application password | Declare the existing connector. Let the user select a restricted credential through native account controls. Keep each binding separate. |
+| An Apple device service | Use the [Apple contract](../../v1/README.md#apple-services). Check the selected Mac, signed application, service eligibility and system permission separately. |
+
+If no route applies, leave the operation unavailable. Never substitute a
+different account, generic HTTP request, user-entered client ID or alternate
+origin to bypass a provider restriction. Package validation, catalog signing,
+provider approval and a user's grant are independent checks.
+
+## Dedicated services
+
+The following rules describe host requirements. Availability depends on
+the installed build and its approvals. A component cannot enable a route.
+
+| Service | What to keep separate |
+| --- | --- |
+| [GitHub](../../v1/README.md#github-pull-request-inspection) | An existing fine-grained PAT and an explicitly connected GitHub App user account. Device approval still requires a matching App installation and repository selection. |
+| Fastmail | Host-managed dynamic registration for JMAP. Sending requires submission permission and a verified sender. An alias shares the underlying mailbox. |
+| Gmail and [Google Drive](../../v1/README.md#google-drive-services) | Four distinct projects and clients per environment. Human REST actions and Agent actions have independent grants for each product. Agent requests use only the reviewed provider MCP tools. Never feed a manual Gmail read to an Agent or use it for background indexing. Drive Picker stays with the corresponding client. Drive Agent access is read-only, local and limited to a private task. |
+| Outlook and OneDrive | Separate delegated clients. Request only the mail actions or file access required. A mail grant cannot authorize a drive root. Recheck each selected root. |
+| Cloudflare | A restricted API token and optional OAuth are independent. Check the selected account and zone. Read DNS records only with the additional grant. |
+| Vercel | Sign-in establishes identity. Read access also requires approved API permissions for the selected team, project and operation. Never substitute a personal token. |
+
+For a dedicated client, host maintainers review the public client identity,
+environment, purpose, callback or device flow, scope ceiling, approval record
+and distribution eligibility before rebuilding. Test clients stay in
+dedicated test builds. A successful test grants no production access.
+Fastmail registers dynamically under its own host checks. Keep registrations,
+account credentials and review evidence outside component repositories.
+
+The following IDs are reserved even when a service is unavailable.
+The [validator](../../../sdk/testing/oauth.mts) also reserves provider domains
+and their subdomains for both issuer and API origin.
+
+~~~
+fastmail outlook onedrive gmail gmailagent googledrive googledriveagent
+vercel cloudflare github githubapp notion imap smtp icloud icloudsmtp
+webdav rss chatgpt
+~~~
+
+In particular, `oauth.githubapp` is invalid. A renamed entry cannot authorize
+`https://api.github.com`. Apply the same rule to disabled or withdrawn
+profiles whose IDs and origins remain protected by the host.
+
 ## Component authors
 
 Use the [dedicated connector](../../../conformance/oauth/connector.json) with
@@ -121,7 +170,19 @@ reviewed revision. A failed download may use an unexpired verified cache.
 Never infer trust from the component's display fields, a user URL or a stale
 cache. Existing signed catalog v1 and v2 packages stay byte-for-byte intact.
 
-The IDs `googledrive` and `googledriveagent` are reserved. Use the
-[dedicated Drive host profiles](../../v1/README.md#google-drive-services)
-for the separate human and Agent workflows. Neither accepts a standard
-OAuth reference or a package-selected Google endpoint.
+## Account and operation approval
+
+A user may start a supported sign-in on a paired device. Complete only
+the original session on its initiating device. The workspace host handles
+credential exchange, storage and renewal. Never collect authorization
+responses in component UI, chat, fixtures or logs. A repeated account label
+or a common provider identity cannot transfer a credential or grant between
+installations, services, environments or purposes.
+
+Check the active workspace, installation, Area, binding, account, caller,
+resource and operation again at execution. A provider scope is an upper
+bound. Honor host policy, destination checks and required confirmations.
+Pause or revocation blocks further use. Discard stale replies and request
+fresh consent when identity or authority changes. Keep uncertain writes
+pending until the host reconciles delivery. Distinguish local disconnect,
+provider revocation and deletion of retained data in every status message.

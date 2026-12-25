@@ -304,14 +304,34 @@ The host owns authorization, account identity, installation selection,
 credential renewal and the repository check. A package cannot register
 this service as generic OAuth or initiate login.
 
+Keep the official `github` component's `repository` connector, `account`
+connection and `https://api.github.com` origin. Existing fine-grained PAT
+bindings retain permitted pull requests, discussion and separately approved
+comment writes. An upgrade must never convert them to an App binding.
+To read private Checks on a compatible host, explicitly connect a reviewed
+GitHub App in Accounts and select a repository for that connection.
+
+Only approve a [device request](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token)
+started in the native account interface. Check the App and owner there.
+Keep codes out of scripts, chat and the clipboard. The host verifies the
+numeric user, App, installation and repository IDs against current access.
+A visible repository name, a public read or an empty OAuth scope cannot
+establish private access. Recheck after a move or rename. Stop when the
+installation is suspended or the repository is removed. Disconnecting
+locally, [revoking user authorization](https://docs.github.com/en/apps/using-github-apps/reviewing-and-revoking-authorization-of-github-apps)
+and removing the App installation are distinct actions.
+
 Return `items`, `partial`, `checksStatus`, `commentsStatus`, `checksPages`
 and `commentsPages`. Count only completed pages. Keep earlier rows when
 a later page fails. A section status can be a code above, `ok`, `empty`,
 `partial` or, for checks only, `forkEmpty`. Use the last value only after a
 successful empty read for a known fork head in the selected repository.
-Never follow a fork automatically. Keep any comment write separate,
-review the exact destination, head and text, and reconcile uncertain
-delivery before another attempt.
+Never follow a fork automatically. Hide posting when write access is absent.
+For a new `post` declaration, require the selected head `sha` in the input.
+Send only `body` as the comment payload. The host checks the acting account,
+repository, pull request, head and text at review and delivery. Refresh and
+request new approval on conflict. Reconcile uncertain delivery before
+another attempt.
 
 A localized page with an `open-pulls` source and an `inspect` action
 (id and operation) mapping `number`, `sha` and `headSource` from matching
@@ -522,7 +542,9 @@ The reserved `oauth.` prefix selects a separately signed
 row to a single dedicated View operation with an explicit connection,
 a service resource, empty input and a fixed scalar projection. Run the
 [registration cross-check](../../docs/development.md#check-a-standard-oauth-reference)
-on the final ZIP. A profile reference alone grants no access.
+on the final ZIP. A profile reference alone grants no access. Consult the
+[dedicated service rules](../oauth/v1/README.md#dedicated-services) before
+choosing a provider. Never use the prefix to request a built-in adapter.
 
 ### Google Drive services
 
