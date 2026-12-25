@@ -104,8 +104,10 @@ export function showcaseGitHub(env: NodeJS.ProcessEnv, apply: boolean, request =
     latest: (entry: Entry): Promise<Release|undefined> => api(entry, '/releases/latest', 'GET', undefined, true),
     async create(entry: Entry, {tag_name, name, target_commitish, body, make_latest}: Create) {
       requireThat(tag_name === 'v' + entry.version && target_commitish === entry.commit, 'Unexpected release target')
+      // The verified, protected tag already names the exact commit. Supplying
+      // a historical workflow revision here can require workflows:write.
       return api(entry, '/releases', 'POST',
-        {tag_name,name,target_commitish,body,make_latest,draft:false,prerelease:false,generate_release_notes:false})
+        {tag_name,name,body,make_latest,draft:false,prerelease:false,generate_release_notes:false})
     },
     async update(entry: Entry, id: number, {body,make_latest}: Update) {
       requireThat(Number.isSafeInteger(id) && id > 0, 'Unexpected release ID')

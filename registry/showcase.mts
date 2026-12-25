@@ -164,6 +164,7 @@ export async function reconcile(entries: Publication[], api: GitHub, config: Opt
       if (mutate && remaining > 0) {
         remaining--
         if (config.apply) observed = await publish(api,e,p)
+        else await api.protectedTag(e)
       }
       rows.push({...row,action:p.action,status,title:p.name,body:p.body,issues:p.issues,
         latestBefore:p.previous ?? null,makeLatest:p.latest,url:p.existing?.html_url,...observed})

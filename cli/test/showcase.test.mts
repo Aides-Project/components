@@ -192,3 +192,12 @@ test('pilot, limited batches and retries converge without changing a newer Lates
   assert.match(regression.problems[0],/newer/)
   assert.equal(writes.length,3)
 })
+
+test('preview reports unreadable tag protection without attempting any write', async()=>{
+  const {api,writes} = fixture()
+  api.protectedTag = async()=>{throw new Error('Protection unavailable')}
+  const {rows,problems} = await reconcile([demo],api,dry)
+  assert.equal(rows[0].status,'error')
+  assert.match(problems[0],/Protection unavailable/)
+  assert.deepEqual(writes,[])
+})

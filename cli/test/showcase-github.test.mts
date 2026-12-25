@@ -28,7 +28,7 @@ test('require protected main and a separate credential, never send credentials t
   await api.update(source,22,{body:'withdrawn',make_latest:'false'})
   const base = 'https://api.github.com/repos/' + source.repository + '/releases'
   assert.deepEqual(writes,[
-    [base,'POST',{tag_name:'v1.1.0',target_commitish:source.commit,make_latest:'false',draft:false,prerelease:false,generate_release_notes:false}],
+    [base,'POST',{tag_name:'v1.1.0',make_latest:'false',draft:false,prerelease:false,generate_release_notes:false}],
     [base+'/22','PATCH',{body:'withdrawn',make_latest:'false'}]
   ])
   await assert.rejects(showcaseGitHub(env,false).create(source,{tag_name:'v1.1.0',target_commitish:source.commit}),/Read-only/)
