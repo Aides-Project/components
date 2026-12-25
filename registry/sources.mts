@@ -34,6 +34,7 @@ export const legacyChecks = Object.freeze([
 export const toolsCommit = legacyChecks[0]
 // Add new reviewed pins here. Retire a pin only after upgrading or withdrawing its sources.
 export const reviewedChecks = Object.freeze([
+  '828107a216a45b46ed651277db66817246dd186d',
   ...legacyChecks
 ])
 const checkPath = 'Aides-Project/components/.github/workflows/check.yml@'
