@@ -1,7 +1,11 @@
 # Aides components
 
 Build a component locally with Node.js 24.12 or later. Aides runs the package without Node.js.
-Use the [project template](https://github.com/Aides-Project/template-comp-repo) for a new repository.
+Use the [project template](https://github.com/Aides-Project/template-comp-repo)
+and [create a repository](docs/publication.md#create-a-project) with the CLI.
+[Verify GitHub About](docs/publication.md#verify-about), write the
+[README and changelog](docs/publication.md#write-the-readme), then
+[check a version](docs/publication.md#check-a-version) before tagging.
 
 ~~~sh
 node cli/index.mts validate examples/writing
