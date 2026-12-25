@@ -201,3 +201,63 @@ test('preview reports unreadable tag protection without attempting any write', a
   assert.match(problems[0],/Protection unavailable/)
   assert.deepEqual(writes,[])
 })
+
+test('a retry limited to a stale Latest reports the mismatch without touching either release',async()=>{
+  const {api,writes,records,latest} = fixture()
+  await reconcile([demo,old],api,apply)
+  latest.set(old.repositoryID,records[0])
+  for (const mode of [dry,apply]) {
+    const report = await reconcile([demo,old],api,{...mode,component:old.id,version:old.version})
+    assert.equal(report.rows[0].status,'error')
+    assert.match(report.problems[0],/Historical version.*latest/)
+    assert.equal(report.rows[0].latestBefore,'v1.1.0')
+  }
+  assert.equal(writes.length,2)
+  assert.equal(latest.get(old.repositoryID),records[0])
+})
+
+test('a full batch can create or promote the current release after a stale Latest',async()=>{
+  for (const present of [false,true]) {
+    const {api,writes,records,latest} = fixture()
+    await reconcile(present ? [old,demo] : [old],api,apply)
+    latest.set(old.repositoryID,records[0])
+    const before = writes.length
+    const preview = await reconcile([demo,old],api,dry)
+    assert.deepEqual(preview.problems,[])
+    assert.equal(preview.rows[1].status,'planned')
+    assert.equal(writes.length,before)
+    const report = await reconcile([demo,old],api,apply)
+    assert.deepEqual(report.problems,[])
+    assert.deepEqual(report.rows.map(r=>r.action),['unchanged',present?'promote':'create'])
+    assert.equal(report.rows[0].latestAfter,'v1.2.0')
+    assert.equal(writes.length,before+1)
+    assert.equal(latest.get(old.repositoryID),records[1])
+  }
+})
+
+test('an unexpected first Latest is only accepted after a final read confirms the current version',async()=>{
+  for (const mode of ['repaired','deferred','drift']) {
+    const {api,writes,records,latest} = fixture()
+    const create = api.create
+    api.create = async(e,value)=>{
+      await create(e,value)
+      if (e.version!==old.version) return
+      assert.equal(value.make_latest,'false')
+      latest.set(e.repositoryID,records[0])
+    }
+    let reads = 0
+    api.latest = async e=>{
+      if (mode==='drift' && latest.get(e.repositoryID)===records[1] && ++reads>1) return records[0]
+      return latest.get(e.repositoryID)
+    }
+    const report = await reconcile([demo,old],api,{...apply,limit:mode==='deferred'?1:2})
+    if (mode==='repaired') {
+      assert.deepEqual(report.problems,[])
+      assert.equal(report.rows[0].latestAfter,'v1.2.0')
+    } else {
+      assert.match(report.problems[0],/Historical version.*latest/)
+      assert.equal(report.rows[0].status,'error')
+    }
+    assert.equal(writes.length,mode==='deferred'?1:2)
+  }
+})
