@@ -1,10 +1,8 @@
 // Qualify exactly one reviewed pending identity. No credentials for signing or
 // storage, no release writes, no package code and no trust in a discovery report.
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { unzip } from '../cli/lib/archive.mts'
 import type { Obj } from '../cli/lib/fields.mts'
-import { parseReadme, parseChangelog } from '../cli/lib/publication.mjs'
 import { aboutHint, discover, exclusion, hasAbout, ledger, org, raw } from './discover.mts'
 import { github, requireThat, resolveSource } from './sources.mts'
 import { idPattern, ownerID, validatePayload } from './verify.mts'
@@ -69,7 +67,7 @@ export async function review(id: string, {records = ledger(), get = github, read
   }
   // Reuse exactly the publisher's highest-stable-tag, main ancestry, approved
   // workflow, tree, package, manifest and tag re-read checks.
-  const candidate = await resolveSource(source,undefined,get,file)
+  const candidate = await resolveSource(source,undefined,get,file,'registration')
   requireThat(candidate,'Expected a stable tagged package')
   const {entry,zip,runID,toolsCommit} = candidate
   const {commit,version,digest,size,minAidesVersion} = entry
@@ -80,22 +78,6 @@ export async function review(id: string, {records = ledger(), get = github, read
   for (const [path,bytes] of unzip(zip)) if (path.endsWith('/SKILL.md')) {
     requireThat(!bytes.equals(starter),'Replace the template Skill before registration')
   }
-  const tree = await get(root + '/git/trees/' + commit + '?recursive=1')
-  requireThat(tree.truncated === false && Array.isArray(tree.tree),'Incomplete publication tree')
-  const doc = async (path:string) => {
-    const entries = tree.tree.filter((item:Obj)=>item.path === path)
-    const item = entries[0]
-    requireThat(entries.length === 1 && item.mode === '100644' && item.type === 'blob' &&
-      item.size > 0 && item.size <= 262144,'Expected a regular publication file ' + path)
-    const bytes = await file(repository,commit,path)
-    const hash = createHash(commit.length === 64 ? 'sha256' : 'sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex')
-    requireThat(bytes.length === item.size && item.sha === hash,'Git publication blob identity mismatch')
-    return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
-  }
-  const readme = parseReadme(await doc('README.md'),{strict:true})
-  const changes = parseChangelog(await doc('CHANGELOG.md'),version,{strict:true})
-  requireThat(!readme.issues.length && !changes.issues.length && changes.markdown && changes.versions[0] === version,
-    'Check README and the tagged changelog with publication check --version ' + version)
   requireThat((await identity()).description === repo.description,'Repository Description changed during review')
   return {registration:source,repository,ownerID,description:repo.description,rules,
     tag:'v'+version,commit,minAidesVersion,runID,toolsCommit,digest,size}
