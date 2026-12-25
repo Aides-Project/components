@@ -13,7 +13,7 @@ function requireID(id:string) {
   if (!idPattern.test(id)||!id) fail('id','id','Specify a lowercase ID using letters, digits, _ or -.')
 }
 
-export function init(path:string,id:string) {
+export function init(path:string,id:string,description?:string) {
   requireID(id)
   const files = folder(join(import.meta.dirname,"../../examples/writing"))
   const root = resolve(path)
@@ -21,6 +21,7 @@ export function init(path:string,id:string) {
   const {manifest} = validate(files)
   manifest.id = id
   manifest.name = id
+  if(description) manifest.description = description
   files.set('component.json',json(manifest))
   validate(files)
   mkdirSync(root)
