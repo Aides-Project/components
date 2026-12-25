@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { about } from '../lib/project-publication.mts'
 import { checkPublication } from '../lib/publication-command.mts'
+import { workflowTemplates } from '../lib/project-workflows.mts'
 import { create } from '../lib/create.mts'
 
 const cli=join(import.meta.dirname,'../index.mts')
@@ -29,9 +30,9 @@ function setup(t:TestContext) {
     writeFileSync(join(template,path),'Template')
   writeFileSync(join(template,'CHANGELOG.md'),'## 9.0.0\nOld project.')
   const pin='1'.repeat(40)
-  const workflow=(name:string)=>'    uses: Aides-Project/components/.github/workflows/'+name+'.yml@'+pin+'\n'
-  writeFileSync(join(template,'.github/workflows/check.yml'),workflow('check'))
-  writeFileSync(join(template,'.github/workflows/release.yml'),workflow('check')+workflow('release'))
+  const {check,release:tag}=workflowTemplates(pin)
+  writeFileSync(join(template,'.github/workflows/check.yml'),check)
+  writeFileSync(join(template,'.github/workflows/release.yml'),tag)
   const args=[project,'prose','--description',summary,'--template',template]
   const put=(file:string,text:string)=>writeFileSync(join(project,file),text)
   return {temp,project,template,pin,args,put}
@@ -63,6 +64,63 @@ test('Create starts fresh, verifies pins, never replaces files and keeps publica
   symlinkSync(join(template,'AGENTS.md'),join(template,'LICENSE'))
   assert.throws(()=>create(next),{code:'path'})
   assert(!existsSync(unused))
+})
+
+test('Create preserves legacy templates and staggers protected official callers by component ID', t=>{
+  const {args,temp,project,template,pin}=setup(t)
+  const folder='.github/workflows'
+  const {check,release,showcase}=workflowTemplates(pin)
+  writeFileSync(join(template,folder,'check.yml'),check.replace(', workflow_dispatch',''))
+  create(args)
+  assert(!existsSync(join(project,folder,'showcase.yml')))
+  assert.equal(readFileSync(join(project,folder,'release.yml'),'utf8'),release)
+  writeFileSync(join(template,folder,'check.yml'),check)
+  writeFileSync(join(template,folder,'showcase.yml'),showcase.replaceAll('\n','\r\n'))
+  writeFileSync(join(template,folder,'extra.yml'),'Do not copy')
+  for(const [n,[id,minute]] of [['minute-notes',16],['practice',27],['z'.repeat(64),44],['minute-notes',16]].entries()) {
+    const dir=join(temp,'comp-'+n)
+    assert.equal(create(args.with(0,dir).with(1,String(id))).workflow,pin)
+    assert(!existsSync(join(dir,folder,'extra.yml')))
+    const output=readFileSync(join(dir,folder,'showcase.yml'),'utf8')
+    assert.equal(output,showcase.replace("cron: '17 ",`cron: '${minute} `))
+    assert.match(output,/github\.repository_owner_id == '368857922' &&/)
+    assert.match(output,/!github\.event\.repository\.fork &&/)
+    assert.match(output,/github\.ref == 'refs\/heads\/main' && github\.ref_protected &&/)
+    assert.match(output,/default: false/)
+    assert.match(output,/uses: Aides-Project\/components\/\.github\/workflows\/showcase-component\.yml@[a-f0-9]{40}\n/)
+    assert.doesNotMatch(output,/secrets:|pull_request|push:|runs-on:|steps:/)
+    assert.equal(readFileSync(join(dir,folder,'release.yml'),'utf8'),release)
+  }
+})
+
+test('Create rejects unreviewed workflows before writing anything, including dangling and hard links', t=>{
+  const {args,project,template,pin}=setup(t)
+  const folder=join(template,'.github/workflows')
+  const {check,release,showcase}=workflowTemplates(pin)
+  const path=join(folder,'showcase.yml')
+  for(const invalid of [showcase.replace(pin,'main'),showcase.replace(pin,'2'.repeat(40)),
+    showcase.replace('showcase-component.yml','release.yml'),showcase.replace('default: false','default: true'),
+    showcase.replace('!github.event.repository.fork','true'),showcase.replace('github.ref_protected','true'),
+    showcase.replace('17 */12','* *'),showcase.replace('permissions: {}','permissions: write-all'),
+    showcase+'    secrets: inherit\n',showcase+'  extra: {runs-on: ubuntu-latest}\n','']) {
+    writeFileSync(path,invalid)
+    assert.throws(()=>create(args),{code:'pin'})
+  }
+  writeFileSync(path,showcase)
+  for(const [name,text] of [['check',check],['release',release]]) {
+    const file=join(folder,name+'.yml')
+    for(const bad of [text.replace(pin,'2'.repeat(40)),text+'  extra: {runs-on: ubuntu-latest}\n']) {
+      writeFileSync(file,bad)
+      assert.throws(()=>create(args),{code:'pin'})
+    }
+    writeFileSync(file,text)
+  }
+  linkSync(path,join(folder,'link.yml'))
+  assert.throws(()=>create(args),{code:'path'})
+  rmSync(path)
+  symlinkSync('missing.yml',path)
+  assert.throws(()=>create(args),{code:'path'})
+  assert(!existsSync(project))
 })
 
 test('Development accepts Unreleased. A release requires a unique substantive section for the verified stable version', t=>{

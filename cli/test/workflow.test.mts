@@ -4,6 +4,7 @@ import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlink
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
+import { workflowTemplates } from '../lib/project-workflows.mts'
 import { create } from '../lib/create.mts'
 
 // Run the actual fixture loop with GitHub's default bash -e and the real CLI.
@@ -94,9 +95,10 @@ test('Development reports publication issues, tags enforce notes, and only indep
   mkdirSync(join(template,'.github/workflows'),{recursive:true})
   for(const file of ['LICENSE','AGENTS.md','CONTRIBUTING.md','.gitignore','.github/dependabot.yml'])
     writeFileSync(join(template,file),'Test')
-  const reference=(file:string)=>'    uses: Aides-Project/components/.github/workflows/'+file+'.yml@'+'1'.repeat(40)+'\n'
-  writeFileSync(join(template,'.github/workflows/check.yml'),reference('check'))
-  writeFileSync(join(template,'.github/workflows/release.yml'),reference('check')+reference('release'))
+  const pin='1'.repeat(40)
+  const {check,release:tag}=workflowTemplates(pin)
+  writeFileSync(join(template,'.github/workflows/check.yml'),check)
+  writeFileSync(join(template,'.github/workflows/release.yml'),tag)
   create([project,'prose','--template',template,'--description','Edit a paragraph.'])
   const run=(script:string,tag='v1.0.0')=>spawnSync('bash',['-e','-c',script],
     {cwd:root,encoding:'utf8',env:{...process.env,GITHUB_REF_NAME:tag}})
