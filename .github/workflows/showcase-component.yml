@@ -1,0 +1,67 @@
+name: Reconcile one official component release history
+on:
+  workflow_call:
+    inputs:
+      apply:
+        description: Reconcile this repository instead of previewing
+        type: boolean
+        default: false
+      version:
+        description: Optional stable version without v
+        type: string
+      limit:
+        description: Maximum number of changes (1 to 100)
+        type: string
+        default: '10'
+permissions:
+  contents: write
+jobs:
+  showcase:
+    if: >-
+      github.repository_owner_id == '368857922' &&
+      startsWith(github.repository, 'Aides-Project/comp-') &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+       (github.event_name == 'repository_dispatch' && github.event.action == 'registry-published'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: component-showcase
+    concurrency:
+      group: component-release-showcase
+      cancel-in-progress: false
+    steps:
+      - name: Require a full central workflow pin before checkout
+        env:
+          TOOLS_REPOSITORY: ${{ job.workflow_repository }}
+          TOOLS_SHA: ${{ job.workflow_sha }}
+          TOOLS_REF: ${{ job.workflow_ref }}
+        run: |
+          test "$TOOLS_REPOSITORY" = Aides-Project/components
+          [[ "$TOOLS_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$TOOLS_REF" = "$TOOLS_REPOSITORY/.github/workflows/showcase-component.yml@$TOOLS_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Confirm the protected caller and reconcile verified releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOLS_SHA: ${{ job.workflow_sha }}
+          SHOWCASE_APPLY: ${{ inputs.apply }}
+          SHOWCASE_VERSION: ${{ inputs.version }}
+          SHOWCASE_LIMIT: ${{ inputs.limit }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$TOOLS_SHA"
+          node registry/showcase-component.mts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && !cancelled()
+        with:
+          name: showcase-${{ github.run_id }}-${{ github.run_attempt }}
+          path: showcase-report.json
+          if-no-files-found: error
+          retention-days: 30
