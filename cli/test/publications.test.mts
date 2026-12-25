@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {mkdtempSync,readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {generateKeyPairSync} from 'node:crypto'
 import {folder,pack} from '../lib/archive.mts'
 import {describe} from '../../registry/package.mts'
-import {verifiedPublications, publicReceipts, type Receipt} from '../../registry/publications.mts'
+import {verifiedPublications, publicReceipts, receiptJob, type Receipt} from '../../registry/publications.mts'
 import {signed} from '../../registry/sign.mts'
 import {packagePath,verify, type Entry, type Channel} from '../../registry/verify.mts'
 import {origin,pointer,snapshot} from '../../registry/r2.mts'
@@ -161,10 +164,42 @@ test('a superseded version requires an independent publisher witness and its pre
   assert.deepEqual(result.problems,[])
   assert.deepEqual(result.entries.map(e=>[e.version,e.current]),[['1.0.0',false],['1.1.0',false],['2.0.0',true]])
   assert.equal(result.entries[1].publishedAt,receipt.publishedAt)
+  const single = await verifiedPublications({...f.options,component:'writing'})
+  assert.deepEqual(single.entries,result.entries)
+  assert.deepEqual(single.problems,[])
   jobs[2].name=jobs[2].name.replace(receipt.digest,'0'.repeat(64))
   await assert.rejects(f.scan,/signed history/)
   jobs.pop()
   const {entries}=await f.scan()
   assert.deepEqual(entries.map(e=>e.version),['1.0.0','2.0.0'])
   assert.equal(entries[1].publishedAt,undefined)
+  const isolated = await verifiedPublications({...f.options,component:'writing'})
+  assert.deepEqual(isolated.entries,entries)
+})
+
+test('single-repository mode verifies both heads but never looks up another repository or its package',async()=>{
+  const f=fixture()
+  const other={...f.entry,id:'unrelated',repository:'Aides-Project/comp-unrelated',filename:'unrelated-1.0.0.zip',repositoryID:999}
+  f.receipts[1]=f.publish(2,1,[other,f.entry])
+  const result=await verifiedPublications({...f.options,component:'writing'})
+  assert.deepEqual(result.problems,[])
+  assert.deepEqual(result.entries.map(e=>e.id),['writing'])
+  assert.ok(f.reads.includes(pointer(1)) && f.reads.includes(pointer(2)))
+  assert.ok(!f.reads.some(path=>path.includes('unrelated')))
+  f.reads.length=0
+  const missing=await verifiedPublications({...f.options,component:'pending'})
+  assert.deepEqual(missing.entries,[])
+  assert.ok(!f.reads.some(path=>path.endsWith('.zip')))
+  await assert.rejects(verifiedPublications({...f.options,component:'../writing'}),/Invalid selected component/)
+})
+
+test('the actual publisher event with boolean flags emits only confirmed changed job outputs',async()=>{
+  const f=fixture()
+  const {schemaVersion,revision,digest,runID,publishedAt}=f.receipts[0]
+  const env={
+    REGISTRY_CHANGES:JSON.stringify([{schemaVersion,revision,digest,changed:true},{schemaVersion:2,changed:false}]),
+    GITHUB_RUN_ID:String(runID),GITHUB_OUTPUT:join(mkdtempSync(join(tmpdir(),'aides-proofs-')),'output')
+  }
+  assert.deepEqual(await receiptJob(env,f.options),[f.receipts[0]])
+  assert.equal(readFileSync(env.GITHUB_OUTPUT,'utf8'),'proofV1=v1/r1/' + digest + '/' + publishedAt + '\n')
 })
