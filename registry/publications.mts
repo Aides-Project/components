@@ -6,7 +6,7 @@ import {sha256} from '../cli/lib/archive.mts'
 import {bounded, compare, github, registered, requireThat, type Source} from './sources.mts'
 import {origin, pointer, snapshot} from './r2.mts'
 import {describe} from './package.mts'
-import {verify, parseRegistryJSON, packagePath, type Channel, type Entry} from './verify.mts'
+import {verify, verifyEnvelope, parseRegistryJSON, validatePayload, idPattern, packagePath, type Channel, type Entry} from './verify.mts'
 import {activationReceipts} from './publication-runs.mjs'
 import trusted from './keys.json' with {type:'json'}
 
@@ -14,7 +14,7 @@ export type Publication = Entry & {current:boolean, publishedAt?:string, withdra
 export type Receipt = {schemaVersion:Channel,revision:number,digest:string,publishedAt:string,runID:number}
 type Options = {
   request?:typeof fetch, get?:typeof github, keys?:Record<string,string>, now?:number,
-  sources?:Source[], receipts?:Receipt[]
+  sources?:Source[], receipts?:Receipt[], component?:string
 }
 
 function reviewed() {
@@ -72,21 +72,67 @@ export async function publicReceipts(events:unknown,runID:number,{request=fetch,
   return receipts
 }
 
-async function catalogs(request:typeof fetch, get:typeof github, keys:Record<string,string>, now:number, receipts:Receipt[]) {
+// A component repository's token may get only anonymous reads for another
+// repository's Actions API. Narrow job searches to signed issue windows for
+// distinct, previously unseen editions of that component. Staging a snapshot
+// authorizes nothing. Its digest still needs a protected activation witness.
+async function intervening(request:typeof fetch,get:typeof github,keys:Record<string,string>,now:number,
+  component:string,channel:Channel,first:number,end:number) {
+  const result:Receipt[] = []
+  const known = new Set<string>()
+  const hour = 3600000
+  for (let revision=first;revision<end;revision++) {
+    const document = await download(request,snapshot(channel,revision))
+    const {bytes,digest} = verifyEnvelope(document.bytes,keys)
+    const payload = parseRegistryJSON(bytes)
+    const at = Date.parse((payload as any)?.issuedAt)
+    validatePayload(payload,at,channel)
+    requireThat(payload.revision === revision && at <= now,'Invalid archive revision or date')
+    const entry = payload.entries.find(item=>item.id === component)
+    if (!entry) continue
+    const key = entry.repositoryID + '/' + entry.version + '/' + entry.commit + '/' + entry.digest
+    if (known.has(key)) continue
+    const match = (r:Receipt)=>r.schemaVersion === channel && r.revision === revision
+    // A fresh publication normally activates within a few minutes. The
+    // publisher can also reuse a previously staged snapshot for seven days.
+    const until = Math.min(now,at+hour)
+    let receipt = (await activationReceipts({get,after:at,before:until})).find(match)
+    if (!receipt && until < now) {
+      receipt = (await activationReceipts({get,after:until,before:Math.min(now,at+168*hour)})).find(match)
+    }
+    if (receipt) {
+      requireThat(receipt.digest === digest,'Activation receipt does not match signed history')
+      known.add(key)
+      result.push(receipt)
+    }
+  }
+  return result
+}
+
+async function catalogs(request:typeof fetch, get:typeof github, keys:Record<string,string>, now:number,
+  receipts:Receipt[],component?:string) {
   const pins = history(receipts,now)
   const channels = [1,2] as const
   const heads = await Promise.all(channels.map(c=>head(c,request,keys,now,pins[c].at(-1))))
   const gaps = heads.filter(({payload:p})=>p.revision > (pins[p.schemaVersion].at(-1)?.revision ?? 0)+1)
-  if (gaps.length) {
+  if (component) {
+    for (const {payload:{schemaVersion:c,revision}} of gaps) {
+      const first = (pins[c].at(-1)?.revision ?? 0)+1
+      receipts = [...receipts,...await intervening(request,get,keys,now,component,c,first,revision)]
+    }
+  } else if (gaps.length) {
     // Only the public publisher's own successful jobs can fill an interval
-    // between checkpoints. A staged or orphaned snapshot is never enumerated.
-    const after = Math.min(...gaps.map(({payload:p})=>Date.parse(pins[p.schemaVersion].at(-1)?.publishedAt ?? '2026-12-01T00:00:00Z')))
+    // between checkpoints. No orphaned snapshot qualifies by itself.
+    const after = Math.min(...gaps.map(({payload:p})=>{
+      const pin = pins[p.schemaVersion].at(-1)
+      return pin ? Date.parse(pin.publishedAt) : 0
+    }))
     const additional = await activationReceipts({get,after,before:now})
     receipts = [...receipts,...additional.filter(r=>r.revision > (pins[r.schemaVersion].at(-1)?.revision ?? 0))]
   }
   const proofs = history(receipts,now)
   const records:{entry:Entry,publishedAt?:string,live:boolean}[] = []
-  for (const {payload,bytes,digest,modified} of heads) {
+  for (const {payload,bytes,modified} of heads) {
     const channel = payload.schemaVersion
     let revision = 0
     for (const saved of proofs[channel]) {
@@ -94,8 +140,8 @@ async function catalogs(request:typeof fetch, get:typeof github, keys:Record<str
       const live = saved.revision === payload.revision
       const document = live ? bytes : (await download(request,snapshot(channel,saved.revision))).bytes
       const old = verify(document,keys,undefined,Date.parse(saved.publishedAt),channel)
-      requireThat(old.payload.revision === saved.revision && old.digest === saved.digest &&
-        (live ? old.digest === digest : true),'Activation receipt does not match signed history')
+      requireThat(old.payload.revision === saved.revision && old.digest === saved.digest,
+        'Activation receipt does not match signed history')
       for (const entry of old.payload.entries) records.push({entry,publishedAt:saved.publishedAt,live})
       revision = saved.revision
     }
@@ -133,13 +179,15 @@ async function verifyRepository(entry:Entry,get:typeof github) {
 }
 
 export async function verifiedPublications({
-  request=fetch, get=github, keys=trusted, now=Date.now(), sources=registered(), receipts=reviewed()
+  request=fetch, get=github, keys=trusted, now=Date.now(), sources=registered(), receipts=reviewed(), component
 }:Options={}) {
-  const catalogsRead = await catalogs(request,get,keys,now,receipts)
+  requireThat(component === undefined || idPattern.test(component),'Invalid selected component')
+  const catalogsRead = await catalogs(request,get,keys,now,receipts,component)
   const newest = new Map<number,string>()
   const grouped = new Map<string,typeof catalogsRead.records>()
   for (const record of catalogsRead.records) {
     const {entry,live} = record
+    if (component && entry.id !== component) continue
     const key = entry.repositoryID + '/v' + entry.version
     const old = newest.get(entry.repositoryID)
     if (live && (!old || compare(entry.version,old)>0)) newest.set(entry.repositoryID,entry.version)
@@ -179,13 +227,20 @@ export async function verifiedPublications({
   return {entries,problems,receipts:catalogsRead.receipts}
 }
 
-if (import.meta.main) {
-  const {REGISTRY_CHANGES,GITHUB_RUN_ID,GITHUB_OUTPUT} = process.env
-  requireThat(process.argv.length===3 && process.argv[2] === '--receipts' && REGISTRY_CHANGES && GITHUB_OUTPUT,
+export async function receiptJob(env:NodeJS.ProcessEnv,options:Options={}) {
+  const {REGISTRY_CHANGES,GITHUB_RUN_ID,GITHUB_OUTPUT} = env
+  requireThat(REGISTRY_CHANGES && GITHUB_OUTPUT,
     'Expected --receipts in the public read-back job')
-  const records = await publicReceipts(parseRegistryJSON(Buffer.from(REGISTRY_CHANGES)),Number(GITHUB_RUN_ID))
+  // Publisher job metadata contains boolean change flags, unlike the strict
+  // numeric-only catalog format. It never supplies registry URLs or keys.
+  const records = await publicReceipts(JSON.parse(REGISTRY_CHANGES),Number(GITHUB_RUN_ID),options)
   for (const {schemaVersion:c,revision,digest,publishedAt} of records) {
     appendFileSync(GITHUB_OUTPUT,'proofV' + c + '=v' + c + '/r' + revision + '/' + digest + '/' + publishedAt + '\n')
   }
-  console.log(JSON.stringify(records,null,2))
+  return records
+}
+
+if (import.meta.main) {
+  requireThat(process.argv.length===3 && process.argv[2] === '--receipts','Expected --receipts')
+  console.log(JSON.stringify(await receiptJob(process.env),null,2))
 }
