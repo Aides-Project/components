@@ -97,30 +97,76 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
 
 // The native renderer translates only known display values. Never
 // promote arbitrary service text, filenames or status strings to locale keys.
+function panelReferences(entry:Obj):string[] {
+  const required=entry.requires?.filter((r:string)=>r.startsWith('connector:'))
+  return required?.length?required:entry.optionalRequires??[]
+}
 function panelLinks(entries:Obj[],pages:Set<string>) {
   const links=new Set<string>()
   for(const entry of entries) {
     if(!pages.has(entry.entry)) continue
-    const required=entry.requires?.filter((r:string)=>r.startsWith('connector:'))
-    for(const ref of required?.length?required:entry.optionalRequires??[]) links.add(ref)
+    for(const ref of panelReferences(entry)) links.add(ref)
   }
   return links
 }
 
-function nativeViewLabels(manifest:Obj,pages:Set<string>,connectors:Obj[]) {
+// Mirror the native Cloudflare binding. Only account status and the
+// service summary use these labels. Remote row values stay literal.
+const cloudflareActions=new Map<string,string>([
+  ...['zones','zone','settings','certificates','dns','traffic','security','workerstats','workers',
+    'versions','deployments','pages','pagedeployments','buckets','usage'].map(id=>[id,'read'] as const),
+  ['dnscreate','create'],['dnsupdate','update'],['purge','update'],['dnsdelete','delete']
+])
+function cloudflareStatuses(c:Obj,operation:string,connection:unknown,e:Obj) {
+  if(c.id!=='cloudflare'||c.connections?.length!==1||c.connections[0].id!=='cloudflare'||
+    c.connections[0].origin!=='https://api.cloudflare.com'||connection!=='cloudflare'||e.version!==1) return []
+  if(operation==='status'&&e.capability==='account'&&e.action==='status')
+    return ['connected','expired','unavailable']
+  if(e.capability==='service'&&e.profile?.id==='cloudflare'&&cloudflareActions.get(operation)===e.action)
+    return ['ok','empty','partial','restricted','unavailable','rateLimited','accepted','verified','observed']
+  return []
+}
+
+function cloudflareSources(entries:Obj[],localized:Map<string,Obj>) {
+  const operations=new Set<string>()
+  for(const entry of entries) {
+    const page=localized.get(entry.entry)
+    if(!page||!panelReferences(entry).includes('connector:cloudflare')) continue
+    const {actions,dataSources}=page
+    function visit(node:Obj) {
+      for(const child of node.children??[]) visit(child)
+      if(!node.fields?.includes('status')) return
+      const ref=node.type==='result' && node.itemsKey==='summary'
+        ? actions?.find((a:Obj)=>a.id===node.action)
+        : ['text','badge','tag'].includes(node.type)
+          ? dataSources?.find((s:Obj)=>s.id===node.source) : undefined
+      if(ref) operations.add(ref.operation)
+    }
+    page.layout.forEach(visit)
+  }
+  return operations
+}
+
+function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[]) {
+  const pages=new Set(localized.keys())
   const links=panelLinks(manifest.views??[],pages)
   const widgets=panelLinks(manifest.widgets??[],pages)
   const labels=new Set<string>()
   for(const c of connectors) {
     const view=links.has('connector:'+c.id), widget=widgets.has('connector:'+c.id)
     if(!view&&!widget) continue
-    for(const {id:operation,execution:e,availability} of c.operations??[]) {
+    const cfViews=c.id==='cloudflare'&&view?cloudflareSources(manifest.views,localized):undefined
+    const cfWidgets=c.id==='cloudflare'&&widget?cloudflareSources(manifest.widgets,localized):undefined
+    for(const {id:operation,connection,execution:e,availability} of c.operations??[]) {
       const id=e.profile?.id
       if(e.adapter!=='host') continue
       if(e.capability==='apple' && widget && availability.includes('widget'))
         for(const key of applePanelLabels(id,'widget')) labels.add(key)
-      if(e.capability==='service' && id==='webdav' &&
-          ((widget && availability.includes('widget')) || (view && availability.includes('view')))) {
+      const visible=(widget&&availability.includes('widget')) || (view&&availability.includes('view'))
+      if((cfViews?.has(operation)&&availability.includes('view')) ||
+          (cfWidgets?.has(operation)&&availability.includes('widget')))
+        for(const status of cloudflareStatuses(c,operation,connection,e)) labels.add('ui.status.'+status)
+      if(e.capability==='service' && id==='webdav' && visible) {
         for(const status of ['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown','offline','unsupported'])
           labels.add('ui.status.'+status)
         for(const kind of ['file','folder','error']) labels.add('ui.kind.'+kind)
@@ -199,7 +245,7 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   }
   if(modern.some(({page})=>githubInspection(page)))
     for(const k of githubLabels) reference(marker+k,k,uses)
-  optional.push(...nativeViewLabels(manifest,new Set(modern.map(({path})=>path)),connectors))
+  optional.push(...nativeViewLabels(manifest,new Map(modern.map(({path,page})=>[path,page])),connectors))
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
   for(const k of optional) if(Object.hasOwn(en,k)) {
