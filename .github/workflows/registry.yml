@@ -43,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: registry-production
+    outputs:
+      changes: ${{ steps.publish.outputs.changes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -75,6 +77,7 @@ jobs:
         if: inputs.mode != 'preflight' && vars.REGISTRY_ENABLED == 'true' && vars.REGISTRY_V2_ENABLED != 'true'
         run: echo "::notice::Only v1 publication is enabled. Check v2 rollout and expiry."
       - name: Rebuild from reviewed Git data and publish enabled channels
+        id: publish
         if: inputs.mode != 'preflight' && vars.REGISTRY_ENABLED == 'true'
         env:
           REGISTRY_ENABLED: ${{ vars.REGISTRY_ENABLED }}
@@ -86,5 +89,61 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
           CACHE_PURGE_TOKEN: ${{ secrets.CACHE_PURGE_TOKEN }}
-          WEBSITE_DISPATCH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
         run: node registry/generate.mts --publish
+      - name: Wake website reconciliation after a verified publication
+        if: steps.publish.outcome == 'success' && steps.publish.outputs.notification != ''
+        continue-on-error: true
+        env:
+          WEBSITE_DISPATCH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+          REGISTRY_NOTIFICATION: ${{ steps.publish.outputs.notification }}
+        run: node registry/website-notification.mts
+  receipts:
+    needs: reconcile
+    if: needs.reconcile.outputs.changes != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      proofV1: ${{ steps.readback.outputs.proofV1 }}
+      proofV2: ${{ steps.readback.outputs.proofV2 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Collect public read-back evidence
+        id: readback
+        env:
+          REGISTRY_CHANGES: ${{ needs.reconcile.outputs.changes }}
+        run: node registry/publications.mts --receipts > publication-receipts.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: publication-receipts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: publication-receipts.json
+          if-no-files-found: error
+          retention-days: 90
+  public-v1:
+    needs: receipts
+    if: needs.receipts.outputs.proofV1 != ''
+    name: Public registry ${{ needs.receipts.outputs.proofV1 }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Confirmed signed public v1 pointer and snapshot'
+  public-v2:
+    needs: receipts
+    if: needs.receipts.outputs.proofV2 != ''
+    name: Public registry ${{ needs.receipts.outputs.proofV2 }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Confirmed signed public v2 pointer and snapshot'

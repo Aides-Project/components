@@ -1,0 +1,82 @@
+name: Component release showcase
+on:
+  workflow_run:
+    workflows: [Official registry]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '49 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview or reconcile verified public releases
+        required: true
+        type: choice
+        default: preview
+        options: [preview, apply]
+      component:
+        description: Optional registered component ID
+        type: string
+      version:
+        description: Optional version without v, requires component
+        type: string
+      limit:
+        description: Maximum number of changes (1 to 100)
+        type: string
+        default: '10'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: component-release-showcase
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: >-
+      github.repository == 'Aides-Project/components' &&
+      github.repository_id == '1497383246' && github.repository_owner_id == '368857922' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.path == '.github/workflows/registry.yml' &&
+        github.event.workflow_run.head_repository.id == 1497383246))
+    runs-on: ubuntu-latest
+    environment: component-showcase
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check protected main and exclude skipped or preflight runs
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHOWCASE_ENABLED: ${{ vars.SHOWCASE_ENABLED }}
+          SHOWCASE_AUTOMATIC: ${{ vars.SHOWCASE_AUTOMATIC }}
+        run: node registry/showcase-workflow.mts --check
+      - name: Preview publicly verified releases
+        if: steps.gate.outputs.mode == 'preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node registry/showcase-workflow.mts --preview
+      - name: Reconcile with a scoped installation token
+        if: steps.gate.outputs.mode == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHOWCASE_ENABLED: ${{ vars.SHOWCASE_ENABLED }}
+          SHOWCASE_AUTOMATIC: ${{ vars.SHOWCASE_AUTOMATIC }}
+          SHOWCASE_APP_ID: ${{ vars.SHOWCASE_APP_ID }}
+          SHOWCASE_INSTALLATION_ID: ${{ vars.SHOWCASE_INSTALLATION_ID }}
+          SHOWCASE_APP_PRIVATE_KEY: ${{ secrets.SHOWCASE_APP_PRIVATE_KEY }}
+        run: node registry/showcase-workflow.mts --apply
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && !cancelled() && steps.gate.outputs.mode != ''
+        with:
+          name: showcase-${{ github.run_id }}-${{ github.run_attempt }}
+          path: showcase-report.json
+          if-no-files-found: error
+          retention-days: 30
