@@ -5,7 +5,7 @@
     "partial":false
   },
   "githubPreview":{
-    "operations":["inspect","checks","comments"],
+    "operations":["open-pulls","pull-page","inspect","comments"],
     "inspect":{
       "items":[
         {"kind":"Checks","name":"","detail":"patChecks"},

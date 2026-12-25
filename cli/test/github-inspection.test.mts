@@ -4,7 +4,7 @@ import {mockGitHubInspection,mockHost} from '../../sdk/testing/index.mts'
 import {githubReadCodes} from '../../sdk/testing/github.mts'
 import fixture from '../../conformance/github/inspection.json' with {type:'json'}
 import preview from '../../conformance/github/preview.json' with {type:'json'}
-import type {GitHubInspectionInput,GitHubReadCode} from '../../sdk/typescript/index.d.ts'
+import type {GitHubInspectionInput} from '../../sdk/typescript/index.d.ts'
 
 const parent=fixture.input as GitHubInspectionInput
 const {resource,number,sha}=parent
@@ -14,13 +14,13 @@ const emptyChecks={data:{check_runs:[],total_count:0}}
 const emptyComments={items:[]}
 
 test('Synthetic Checks failure leaves comments readable and comment text literal',()=>{
-  const host=mockGitHubInspection(parent,{checks:fixture.checks as GitHubReadCode[],comments:fixture.comments})
+  const host=mockGitHubInspection(parent,fixture)
   const result=host.run((_,{operations})=>{
     assert.throws(()=>operations.read('checks',checks),{code:preview.githubPreview.inspect.checksStatus})
     return operations.read('comments',comments)
   })
   assert.equal(result.items[0].body,preview.githubPreview.inspect.items[1].detail)
-  assert.deepEqual(host.calls,[{id:'checks',input:checks},{id:'comments',input:comments}])
+  assert.deepEqual(host.calls,[{id:'comments',input:comments}])
   assert.throws(()=>host.run(()=>true),/denied/)
 })
 

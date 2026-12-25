@@ -9,12 +9,13 @@ type Branch = keyof Reads
 type Options = {
   checks?:readonly (Reads['checks']['output']|GitHubReadCode)[]
   comments?:readonly (Reads['comments']['output']|Exclude<GitHubReadCode,'patChecks'>)[]
+  pat?:boolean
   active?:()=>boolean
 }
 
 // Trusted, synchronous test callbacks only. No component loading, HTTP or real grants.
 export function mockGitHubInspection(input:GitHubInspectionInput,options:Options) {
-  const parent=structuredClone(input)
+  const parent=structuredClone(input),pat=options.pat===true
   const fixtures=structuredClone({checks:options.checks,comments:options.comments})
   const calls:{id:Branch,input:Reads[Branch]['input']}[]=[]
   let running=false, stopped=false, requests=0
@@ -37,7 +38,7 @@ export function mockGitHubInspection(input:GitHubInspectionInput,options:Options
         !Number.isInteger(args.per_page)||args.per_page<1||args.per_page>(checks?10:20)) abort('input')
     const pages=fixtures[id]
     if (pages) calls.push({id,input:structuredClone(args)})
-    const response=pages?pages[args.page-1]:'denied'
+    const response=pages?pages[args.page-1]:checks&&pat?'patChecks':'denied'
     check()
     if (typeof response==='string') {
       if (!githubReadCodes.some(code=>code===response)||!checks && response==='patChecks') abort('fixture')
