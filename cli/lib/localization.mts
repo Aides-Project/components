@@ -1,3 +1,4 @@
+import {githubInspection,githubLabels} from './github.mts'
 import {applePanelLabels} from '../../sdk/testing/apple-labels.mts'
 import {fail,type Files} from './archive.mts'
 import {json,object,str,type Obj} from './fields.mts'
@@ -196,6 +197,8 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
                          'latitude','longitude','select','center','choose','clear'])
       optional.push('ui.maps.'+suffix)
   }
+  if(modern.some(({page})=>githubInspection(page)))
+    for(const k of githubLabels) reference(marker+k,k,uses)
   optional.push(...nativeViewLabels(manifest,new Set(modern.map(({path})=>path)),connectors))
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)

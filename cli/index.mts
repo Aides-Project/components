@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { archive, fail, folder, pack, sha256, unzip } from './lib/archive.mts'
 import { controlRefs, previewControls } from './lib/controls.mts'
 import { requirements } from './lib/isolated.mts'
+import { previewGitHub } from './lib/github.mts'
 import { checkCases } from './lib/cases.mts'
 import { checkOAuth } from './lib/oauth-command.mts'
 import { validate } from './lib/validator.mts'
@@ -37,7 +38,10 @@ function run() {
   const {id,version} = manifest
   if (command==='locales') return {id,locales:locales??null}
   if (command==='preview') {
-    if(!extra||extra==='normal') previewControls(controlRefs(manifest,files),target??pages[0],fixture)
+    if(!extra||extra==='normal') {
+      previewControls(controlRefs(manifest,files),target??pages[0],fixture)
+      previewGitHub(manifest,connectors,files,target??pages[0],fixture)
+    }
     return preview(path,pages,target,extra,fixture,language)
   }
   if (command==='inspect') {
