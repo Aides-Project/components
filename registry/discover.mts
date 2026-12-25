@@ -2,6 +2,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { json, kinds, semver, type Obj } from '../cli/lib/fields.mts'
+import { description } from '../cli/lib/project-publication.mts'
 import { bounded, registered, requireThat, type Source } from './sources.mts'
 import { idPattern, ownerID } from './verify.mts'
 
@@ -34,8 +35,8 @@ export function exclusion(repo: Obj, id: string) {
 }
 
 export function hasAbout(repo: Obj) {
-  return typeof repo.description === 'string' && /[A-Za-z]/.test(repo.description) &&
-    !/[\p{Cc}\p{Cf}]/u.test(repo.description)
+  try { return !!description(repo.description) }
+  catch { return false }
 }
 
 // New requests always use a locally constructed URL. Never follow a Link
