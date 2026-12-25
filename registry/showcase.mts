@@ -2,6 +2,7 @@
 // invocation flags can supply a release, repository path, digest or commit.
 import {createHash} from 'node:crypto'
 import {parseArgs} from 'node:util'
+import {setTimeout as delay} from 'node:timers/promises'
 import {parseChangelog, resolvePublicationLinks} from '../cli/lib/publication.mjs'
 import {compare, requireThat} from './sources.mts'
 import {idPattern, versionPattern} from './verify.mts'
@@ -65,10 +66,12 @@ async function format(e: Publication, api: GitHub) {
   return {body,issues}
 }
 
-async function lookup(api: GitHub, e: Publication) {
+async function lookup(api: GitHub, e: Publication, afterWrite = false) {
   const all = await api.releases(e)
   const matches = all.filter(item => item.tag_name === tag(e))
   requireThat(matches.length <= 1,'Multiple GitHub records for this tag')
+  // Latest can refresh before the release list includes the new tag.
+  if (afterWrite && !matches.length) return {existing:undefined,latest:undefined}
   const latest = all.some(r => !r.draft && !r.prerelease) ? await api.latest(e) : undefined
   if (latest) requireThat(all.some(r => r.id === latest.id && r.tag_name === latest.tag_name
     && !r.draft && !r.prerelease), 'Inconsistent latest release')
@@ -109,7 +112,8 @@ async function plan(api: GitHub, e: Publication) {
 // Do not retry a POST in place. A lost response can be a successful creation.
 // Read all records again (including drafts) before this or any subsequent run
 // decides whether a write is still needed.
-async function publish(api: GitHub, e: Publication, p: Awaited<ReturnType<typeof plan>>) {
+type Wait = (milliseconds:number)=>Promise<void>
+async function publish(api: GitHub, e: Publication, p: Awaited<ReturnType<typeof plan>>, wait:Wait) {
   await api.protectedTag(e)
   const {existing,latest} = await lookup(api,e)
   requireThat(existing?.id === p.existing?.id && existing?.body === p.existing?.body
@@ -117,27 +121,56 @@ async function publish(api: GitHub, e: Publication, p: Awaited<ReturnType<typeof
   if (existing) inspect(e,existing)
   await api.verifyTag(e)
   const make_latest = p.latest ? 'true' : 'false'
-  let failure: unknown
+  let failed = false
+  let writtenID = existing?.id
   try {
     if (existing) await api.update(e,existing.id,{make_latest,body:p.body})
-    else await api.create(e,{tag_name:tag(e),target_commitish:e.commit,name:p.name!,body:p.body!,make_latest})
-  } catch (error) { failure = error }
-  await api.verifyTag(e)
-  const {existing:result,latest:after} = await lookup(api,e)
-  requireThat(result, failure ? message(failure) : 'Missing release after publication')
-  const observed = inspect(e,result)
-  requireThat((!existing || existing.id === result.id) && result.name === (existing?.name ?? p.name)
-    && observed.body === (p.body ?? existing?.body?.replaceAll('\r\n','\n')),
-    failure ? message(failure) : 'Release read-back mismatch')
+    else {
+      const created = await api.create(e,{tag_name:tag(e),target_commitish:e.commit,name:p.name!,body:p.body!,make_latest})
+      writtenID = created?.id
+    }
+  } catch (error) {
+    // Preserve the client's bounded status diagnostic without echoing a
+    // transport error, request payload or token in a public report.
+    if (error instanceof Error && /^GitHub (POST|PATCH) \/releases(?:\/\d+)? failed \(4\d\d, retry-after seconds -?\d+, reset epoch -?\d+\)$/.test(error.message))
+      throw error
+    failed = true
+  }
   const expected = p.latest ? tag(e) : p.previous === tag(e) ? undefined : p.previous
-  // A first historical record can acquire Latest despite make_latest=false.
-  // Allow only that transient case until the current version is processed.
-  const firstBackfill = !existing && !p.latest && !p.previous && after?.tag_name === tag(e)
-  requireThat(after?.tag_name === expected || firstBackfill,'Unexpected latest release after write')
-  return {url:result.html_url, latestAfter:after?.tag_name ?? null, recovered:!!failure}
+  const before = existing?.body?.replaceAll('\r\n','\n')
+  let pending = 'Missing release after publication'
+  // Poll only successful, stale reads. A missing list entry, the exact old
+  // PATCH body or the previous Latest may persist across GitHub caches.
+  // Never replay the mutation, swallow a rate limit or accept a conflict.
+  const deadline = performance.now() + 60_000
+  for (const ms of [0,1000,2000,4000,8000,15000]) {
+    if (ms) {
+      if (performance.now() + ms >= deadline) break
+      await wait(ms)
+    }
+    await api.verifyTag(e)
+    const {existing:result,latest:after} = await lookup(api,e,true)
+    if (!result) continue
+    const observed = inspect(e,result)
+    requireThat((writtenID === undefined || writtenID === result.id) && result.name === (existing?.name ?? p.name),
+      'Release read-back mismatch')
+    if (observed.body !== (p.body ?? before)) {
+      requireThat(existing && observed.body === before,'Release read-back mismatch')
+      pending = 'Release body has not updated after write'
+      continue
+    }
+    // A first historical record can acquire Latest despite make_latest=false.
+    // Allow only that transient case until the current version is processed.
+    const firstBackfill = !existing && !p.latest && !p.previous && after?.tag_name === tag(e)
+    if (after?.tag_name === expected || firstBackfill)
+      return {url:result.html_url, latestAfter:after?.tag_name ?? null, recovered:failed}
+    requireThat(!after || after.tag_name === p.previous,'Unexpected latest release after write')
+    pending = 'Unexpected latest release after write'
+  }
+  throw new Error(pending)
 }
 
-export async function reconcile(entries: Publication[], api: GitHub, config: Options) {
+export async function reconcile(entries: Publication[], api: GitHub, config: Options, wait:Wait = delay) {
   const byKey = new Map<string,Publication>()
   const conflicts = new Set<string>()
   const key = (e: Publication) => e.repositoryID + '/' + tag(e)
@@ -167,7 +200,7 @@ export async function reconcile(entries: Publication[], api: GitHub, config: Opt
       let observed
       if (mutate && remaining > 0) {
         remaining--
-        if (config.apply) observed = await publish(api,e,p)
+        if (config.apply) observed = await publish(api,e,p,wait)
         else await api.protectedTag(e)
       }
       if (!current && !withdrawn && !paused && (observed ? observed.latestAfter : p.previous) === tag(e))

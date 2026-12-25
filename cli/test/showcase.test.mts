@@ -133,9 +133,12 @@ test('creation timeout reads back before retry and rejects stale latest or asset
       if (mode === 'latest') latest.clear()
       throw new Error('timed out')
     }
-    const report = await reconcile([demo],api,apply)
+    const waits = []
+    const report = await reconcile([demo],api,apply,async ms=>{waits.push(ms)})
     assert.equal(calls,1)
-    assert.equal(reads,3)
+    const delayed = mode === 'lost' || mode === 'latest'
+    assert.deepEqual(waits,delayed?[1000,2000,4000,8000,15000]:[])
+    assert.equal(reads,3+waits.length)
     assert.equal(report.problems.length,mode === 'accepted'?0:1)
     if (mode === 'accepted') assert.equal(report.rows[0].recovered,true)
     if (mode === 'lost' || mode === 'accepted') {
@@ -143,6 +146,74 @@ test('creation timeout reads back before retry and rejects stale latest or asset
       assert.deepEqual((await reconcile([demo],api,apply)).problems,[])
       assert.equal(writes.length,1)
     }
+  }
+})
+
+test('a successful POST can precede both list visibility and Latest without another write',async()=>{
+  for (const lostResponse of [false,true]) {
+    const {api,writes,records,checks} = fixture()
+    const waits = [], create = api.create, list = api.releases, latest = api.latest
+    let listReads = 0, latestReads = 0
+    api.create = async (...args)=>{
+      await create(...args)
+      if (lostResponse) throw new Error('confidential transport details')
+      return records[0]
+    }
+    api.releases = async e=>writes.length && ++listReads<=2 ? [] : list(e)
+    api.latest = async e=>++latestReads===1 ? undefined : latest(e)
+    const report = await reconcile([demo],api,apply,async ms=>{waits.push(ms)})
+    assert.deepEqual(report.problems,[])
+    assert.equal(report.rows[0].latestAfter,'v1.2.0')
+    assert.equal(report.rows[0].recovered,lostResponse)
+    assert.doesNotMatch(JSON.stringify(report),/confidential/)
+    assert.deepEqual(waits,[1000,2000,4000])
+    assert.equal(checks.length,6)
+    assert.equal(writes.length,1)
+  }
+})
+
+test('delayed PATCH reads must match the exact prior body or Latest, including withdrawal',async()=>{
+  for (const withdraw of [false,true]) {
+    const {api,writes,records,latest} = fixture()
+    await reconcile([old,demo],api,apply)
+    if (!withdraw) latest.set(old.repositoryID,records[0])
+    const previous = structuredClone(records), before = latest.get(demo.repositoryID)
+    const list = api.releases, current = api.latest, waits = []
+    api.releases = async e=>writes.length===3 && waits.length===0 ? previous : list(e)
+    api.latest = async e=>writes.length===3 && waits.length<2 ? before : current(e)
+    const result = await reconcile([{...demo,current:!withdraw,withdrawn:withdraw}],api,apply,async ms=>{waits.push(ms)})
+    assert.deepEqual(result.problems,[])
+    assert.equal(result.rows[0].action,withdraw?'withdraw':'promote')
+    assert.equal(result.rows[0].latestAfter,withdraw?null:'v1.2.0')
+    assert.deepEqual(waits,[1000,2000])
+    assert.equal(writes.length,3)
+  }
+})
+
+test('read-back rejects conflicts, moved tags and rate limits without polling through an error',async()=>{
+  for (const mode of ['identity','body','rate','moved','denied']) {
+    const {api,writes,records} = fixture()
+    const create = api.create, list = api.releases, waits = []
+    api.create = async (...args)=>{
+      if (mode==='denied') throw new Error('GitHub POST /releases failed (403, retry-after seconds -1, reset epoch -1)')
+      await create(...args)
+      return {id:records[0].id}
+    }
+    api.verifyTag = async()=>{if(mode==='moved' && waits.length) throw new Error('Release tag moved')}
+    api.releases = async e=>{
+      if (!writes.length) return list(e)
+      if (!waits.length) return []
+      if (mode==='rate') throw new Error('GitHub rate limit, retry this run later')
+      if (mode==='identity') records[0].id++
+      const result = await list(e)
+      if (mode==='body') result[0].body+='\nHuman update'
+      return result
+    }
+    const result = await reconcile([demo],api,apply,async ms=>{waits.push(ms)})
+    assert.equal(result.problems.length,1)
+    assert.match(result.problems[0],/read-back mismatch|rate limit|tag moved|403/)
+    assert.deepEqual(waits,mode==='denied'?[]:[1000])
+    assert.equal(writes.length,mode==='denied'?0:1)
   }
 })
 
