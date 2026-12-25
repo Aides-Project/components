@@ -178,8 +178,8 @@ export async function reconcile(entries: Publication[], api: GitHub, config: Opt
 if (import.meta.main) {
   try {
     const config = options(process.argv.slice(2))
-    const api = showcaseGitHub(process.env,config.apply)
-    const verified = await verifiedPublications()
+    const api = showcaseGitHub(process.env,config.apply,fetch,config.component)
+    const verified = await verifiedPublications({component:config.component})
     const {rows,problems} = await reconcile(verified.entries,api,config)
     problems.push(...verified.problems)
     console.log(JSON.stringify({...config,rows,problems,receipts:verified.receipts}))

@@ -10,7 +10,7 @@ const env = {SHOWCASE_TOKEN:'scoped', GH_TOKEN:'reader', GITHUB_REF:'refs/heads/
 
 test('require protected main and a separate credential, never send credentials to raw content',async () => {
   for (const key of Object.keys(env).filter(key => key !== 'GH_TOKEN'))
-    assert.throws(()=>showcaseGitHub({...env,[key]:''},true),/protected main/)
+    assert.throws(()=>showcaseGitHub({...env,[key]:''},true),/protected main|central showcase/)
   const writes = []
   const api = showcaseGitHub(env,true, async (url,options)=>{
     assert.equal(options.redirect,'error')
@@ -79,4 +79,34 @@ test('list all drafts and published records across pages, reject duplicates',asy
   const api = showcaseGitHub(env,true,async url=>Response.json(url.endsWith('page=1')?page:[{id:101,draft:true}]))
   assert.equal((await api.releases(source))[100].draft,true)
   await assert.rejects(showcaseGitHub(env,true,async()=>Response.json(page)).releases(source),/pagination/)
+})
+
+test('self workflow requires a selected registered caller on protected main and checks every target', async()=>{
+  const {registered} = await import('../../registry/sources.mts')
+  const [first,second] = registered()
+  const entry = {...source,...first,repository:'Aides-Project/comp-'+first.id}
+  const caller = {...env,SHOWCASE_SELF:'true',GITHUB_REPOSITORY:entry.repository,GITHUB_REPOSITORY_ID:String(first.repositoryID),
+    GITHUB_REPOSITORY_OWNER_ID:String(ownerID),GH_TOKEN:'self',SHOWCASE_TOKEN:'self'}
+  let calls = 0
+  const request = async (url,options)=>{
+    assert.equal(url,'https://api.github.com/repos/'+entry.repository+'/releases')
+    assert.equal(options.headers.Authorization,'Bearer self')
+    calls++
+    return Response.json({}, {status:201})
+  }
+  const run = (overrides={},component=first.id)=>showcaseGitHub({...caller,...overrides},true,request,component)
+  for (const key of Object.keys(caller)) assert.throws(()=>run({[key]:''}))
+  assert.throws(()=>showcaseGitHub(caller,true,request))
+  assert.throws(()=>run({},second.id))
+  assert.throws(()=>run({GITHUB_REPOSITORY_ID:String(second.repositoryID)}))
+  assert.throws(()=>run({GITHUB_REPOSITORY:'Aides-Project/components'}))
+  assert.throws(()=>run({GITHUB_REF:'refs/tags/v1.1.0'}))
+  assert.throws(()=>run({GH_TOKEN:'different'}))
+  const api = run()
+  const body = {tag_name:'v1.1.0',target_commitish:entry.commit,make_latest:'false'}
+  await assert.rejects(api.create({...entry,repositoryID:second.repositoryID},body),/cannot target/)
+  await assert.rejects(api.update({...entry,...second,repository:'Aides-Project/comp-'+second.id},1,body),/cannot target/)
+  assert.equal(calls,0)
+  await api.create(entry,body)
+  assert.equal(calls,1)
 })

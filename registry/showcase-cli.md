@@ -54,6 +54,13 @@ A duplicate target section or unsafe content requires investigation.
    the tag and releases again. Rerun the same selection to reconcile missing
    work. Do not create a replacement tag or manually replay an HTTP write.
 
+The same CLI can run in the [pinned reusable workflow](showcase.md) with
+a component repository's own Actions token. It requires protected main, an
+explicit component selection, the registered repository name and numeric
+IDs, and the matching signed entry. Start with a single verified version
+and limit 1. The component workflow cannot write another repository. The
+central App workflow remains available for separate reconciliation.
+
 The automated marker binds a generated block to the repository ID, tag,
 commit and package digest. Text outside the block survives withdrawal.
 Edited generated content and manually authored records require review.
