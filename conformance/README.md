@@ -23,7 +23,9 @@ A numeric path element selects an array index. Reject payload mutations
 during parsing and connector mutations in both directory and ZIP validation.
 For source mutations, reject the independent origin check. A match mutation
 applies to connector.json and remains structurally valid but must fail
-against the approved profile. Run the [offline procedure](../docs/development.md#check-a-standard-oauth-reference).
+against the approved profile. Test each [reserved ID and origin](oauth/reserved.json)
+in the profile and the connector. Check API and issuer origins independently.
+Run the [offline procedure](../docs/development.md#check-a-standard-oauth-reference).
 
 [Apple host v1](apple/vectors.json) follows the host.json format above.
 Replay the same connector at the listed minimum in directory, canonical ZIP
