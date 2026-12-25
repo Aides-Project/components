@@ -36,12 +36,56 @@ Remove the sample history, tests and unused examples from a new copy. Keep
 all actual history in an existing project. The [init command](development.md)
 is sufficient for a local package without repository files.
 
-Check all three shared workflow references in `.github/workflows/check.yml`
-and `.github/workflows/release.yml` against the same reviewed full commit.
-Use its CLI for package checks. If that revision predates `publication`,
-run documentation checks separately with a reviewed tools revision that
-lists the command in `--help`. Review and update the pins together before
-the next release.
+### Verify the workflow callers
+
+Use an unmodified, reviewed template. The CLI checks the complete caller
+files against the shared workflow shapes before writing a project. Check
+the references from the generated repository root.
+
+~~~sh
+grep -E 'uses:|cron:' .github/workflows/*.yml
+~~~
+
+The current template has four references across `check.yml`, `release.yml`
+and `showcase.yml`. They must use the same reviewed full commit. Check that
+the public tools repository at that commit contains `check.yml`,
+`release.yml` and `showcase-component.yml` under `.github/workflows/`.
+Run its CLI for package checks. The offline creation command cannot establish
+that a commit is public or approved. Update all references together.
+
+The CLI also accepts older templates without `showcase.yml`. It leaves the
+file absent in that case. For an official project, adopt the current
+template callers together before requesting registration. If the old tools
+predate `publication`, run documentation checks separately with a reviewed
+revision that lists this command in `--help`.
+
+### Verify official release records
+
+For a public, non-fork `Aides-Project/comp-ID` repository, protect `main`
+and limit the `component-showcase` environment to that branch. The generated
+caller checks every twelve hours at a minute derived from the component ID.
+For example, `practice` runs at minute 27 UTC. When copying the template on
+GitHub, follow the [manual scheduling instructions](https://github.com/Aides-Project/template-comp-repo/blob/HEAD/CONTRIBUTING.md#verify-official-release-records).
+Independent repositories and forks skip this job. The tag workflow keeps its
+separate independent release path.
+
+After approval and signed publication, an authorized maintainer can preview
+a reconciliation. Replace the example repository and version with an actual
+registered component and its published version. Omit the version argument
+to preview all verified releases.
+
+~~~sh
+gh workflow run showcase.yml --repo Aides-Project/comp-practice --ref main \
+  -f version=1.0.0 -F apply=false
+~~~
+
+Review the run's `showcase-report.json` artifact. Resolve conflicts and check
+the existing tag before an authorized retry with **apply** enabled. Scheduled
+runs automatically apply verified changes. Only the central workflow checks
+publication evidence and writes the display record using the repository's
+short-lived token. Keep signing credentials and component scripts out of
+this job. Check the tag commit, Latest and empty asset list. Installation
+continues through the signed catalog.
 
 ## Verify About
 

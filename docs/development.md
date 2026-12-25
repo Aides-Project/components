@@ -132,7 +132,7 @@ outside the package.
 
 ## Release checklist
 
-1. Pin both reusable workflows to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
+1. Pin [all shared workflow references](publication.md#verify-the-workflow-callers) to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
 2. [Check the release notes](publication.md#check-a-version) against the manifest version. Review GitHub About, the user examples, minimum host version, license notices, new capabilities, data retention and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
 3. Once authorized, use a protected vX.Y.Z tag matching the manifest. For an independent GitHub release, the publishing job starts fresh and builds without project test code running with publish credentials. It creates a draft, uploads the ZIP and checksum, downloads and compares both files, then publishes. Inspect interrupted drafts manually. Never overwrite published assets.
 4. Inside Aides-Project, tag checks use read-only access. Follow the
@@ -146,6 +146,7 @@ outside the package.
 5. [Verify the public history](publication.md#verify-public-history) after
    publication. An official GitHub Release serves readers and subscribers.
    Only the signed catalog enables installation in production.
+   [Check the automated record](publication.md#verify-official-release-records) against the existing tag.
 
 ## Add a language offline
 
