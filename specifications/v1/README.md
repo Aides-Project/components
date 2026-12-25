@@ -8,6 +8,11 @@ Use canonical ZIP files as emitted by the CLI. Store regular files in ascending 
 
 Publishing requires a tag matching the manifest version with a leading v. Review permissions and data migrations, test the final package in an isolated Aides workspace, then approve publication. A SHA-256 digest verifies byte identity. The host checks permissions again at every operation.
 
+The [repository documentation format](../../docs/publication.md) applies to
+root README and changelog files and their translations. They stay outside
+the archive. The repository description, user guide and public release
+notes cannot declare capabilities, grant access or authorize installation.
+
 ## Declarations and data
 
 [Manifest](../../schemas/v1/component.json) entries have stable lowercase IDs, paths and display names. Skills can take the latter from their front matter. Use plain single-line name and description fields in a UTF-8 SKILL.md up to 32 KiB. Use a separate references/ directory for source material. Declare required and optional dependencies explicitly. Adding a dependency cannot install or grant another package. Icons, descriptions, aliases and examples are display hints only.

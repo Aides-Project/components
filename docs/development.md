@@ -1,6 +1,11 @@
 # Develop an Aides component
 
-Use the [template](https://github.com/Aides-Project/template-comp-repo) to start a repository. Clone the generated repository and check out the tools commit named in its workflow. You can also start locally with Node.js 24.12+ and no package manager. Run these commands from this tools repository with an unused demo directory.
+For a repository with tests, documentation and CI, follow the
+[project creation guide](publication.md#create-a-project). It covers the
+template, `create`, GitHub About, translated README sections and version
+notes. For a package alone, start locally with Node.js 24.12+ and no
+package manager. Run these commands from this tools repository with an
+unused demo directory.
 
 ~~~sh
 node cli/index.mts init demo my-demo
@@ -128,7 +133,7 @@ outside the package.
 ## Release checklist
 
 1. Pin both reusable workflows to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
-2. Review the package's minimum host version, license notices, new capabilities, data retention, changelog and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
+2. [Check the release notes](publication.md#check-a-version) against the manifest version. Review GitHub About, the user examples, minimum host version, license notices, new capabilities, data retention and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
 3. Once authorized, use a protected vX.Y.Z tag matching the manifest. For an independent GitHub release, the publishing job starts fresh and builds without project test code running with publish credentials. It creates a draft, uploads the ZIP and checksum, downloads and compares both files, then publishes. Inspect interrupted drafts manually. Never overwrite published assets.
 4. Inside Aides-Project, tag checks use read-only access. The [central publisher](../registry/README.md) verifies registered origins and tags on protected main and delivers canonical packages through a [signed catalog](../specifications/registry/v2/README.md). Keep signing and bucket credentials out of component repositories. Forks and independent repositories retain their own GitHub releases or local ZIPs and need no registration.
 
