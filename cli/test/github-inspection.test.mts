@@ -52,6 +52,7 @@ test('Only controlled codes cross the mock boundary, never response fields',()=>
     const host=mockGitHubInspection(parent,{checks:[code],comments:[{items:[],code:'failed'} as typeof emptyComments]})
     host.run((_,{operations})=>{
       assert.throws(()=>operations.read('checks',checks),error=>error instanceof Error &&
+        error.message==='' && Object.getOwnPropertyDescriptor(error,'code')?.writable===false &&
         Object.keys(error).join()==='code' && 'code' in error && error.code===code)
       assert.deepEqual(operations.read('comments',comments),{items:[],code:'failed'})
     })
@@ -60,6 +61,15 @@ test('Only controlled codes cross the mock boundary, never response fields',()=>
     const host=mockGitHubInspection(parent,{comments:[value as never]})
     assert.throws(()=>host.run((_,{operations})=>operations.read('comments',comments)),/^Error: fixture$/)
   }
+})
+
+test('A failed projected response and a provider denial preserve the other branch',()=>{
+  const host=mockGitHubInspection(parent,{pat:true,checks:['denied'],comments:[{items:[null] as never}]})
+  host.run((_,{operations})=>{
+    assert.throws(()=>operations.read('checks',checks),{code:'patChecks'})
+    assert.throws(()=>operations.read('comments',comments),{code:'failed'})
+  })
+  assert.equal(host.calls.length,2)
 })
 
 test('Parent selection, branch shape and eight-request ceiling are mandatory',()=>{

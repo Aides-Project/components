@@ -23,6 +23,9 @@ export function mockGitHubInspection(input:GitHubInspectionInput,options:Options
     stopped=true
     throw new Error(reason)
   }
+  function failure(code:GitHubReadCode):never {
+    throw Object.defineProperty(new Error(),'code',{value:code,enumerable:true})
+  }
   function check() {
     if (!running||stopped||options.active && !options.active()) abort('denied')
   }
@@ -42,13 +45,13 @@ export function mockGitHubInspection(input:GitHubInspectionInput,options:Options
     check()
     if (typeof response==='string') {
       if (!githubReadCodes.some(code=>code===response)||!checks && response==='patChecks') abort('fixture')
-      throw Object.assign(new Error(response),{code:response})
+      failure(checks&&pat&&response==='denied'?'patChecks':response)
     }
-    if (!response||typeof response!=='object') abort('fixture')
+    if (!response||typeof response!=='object'||!(checks?'data' in response:'items' in response)) abort('fixture')
     const rows=checks && 'data' in response?response.data?.check_runs:
       !checks && 'items' in response?response.items:undefined
     if (!Array.isArray(rows)||rows.length>(checks?10:20)||
-        !rows.every(row=>row && typeof row==='object' && !Array.isArray(row))) abort('fixture')
+        !rows.every(row=>row && typeof row==='object' && !Array.isArray(row))) failure('failed')
     return structuredClone(response)
   }
   function run<T>(callback:(input:GitHubInspectionInput,sdk:Pick<SDK<Reads>,'operations'>)=>T) {
