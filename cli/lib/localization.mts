@@ -107,6 +107,23 @@ function panelLinks(entries:Obj[],pages:Set<string>) {
   return links
 }
 
+// Mirror the native Cloudflare binding. Only account status and the
+// service summary use these labels. Remote row values stay literal.
+const cloudflareActions=new Map<string,string>([
+  ...['zones','zone','settings','certificates','dns','traffic','security','workerstats','workers',
+    'versions','deployments','pages','pagedeployments','buckets','usage'].map(id=>[id,'read'] as const),
+  ['dnscreate','create'],['dnsupdate','update'],['purge','update'],['dnsdelete','delete']
+])
+function cloudflareStatuses(c:Obj,operation:string,connection:unknown,e:Obj) {
+  if(c.id!=='cloudflare'||c.connections?.length!==1||c.connections[0].id!=='cloudflare'||
+    c.connections[0].origin!=='https://api.cloudflare.com'||connection!=='cloudflare'||e.version!==1) return []
+  if(operation==='status'&&e.capability==='account'&&e.action==='status')
+    return ['connected','expired','unavailable']
+  if(e.capability==='service'&&e.profile?.id==='cloudflare'&&cloudflareActions.get(operation)===e.action)
+    return ['ok','empty','partial','restricted','unavailable','rateLimited','accepted','verified','observed']
+  return []
+}
+
 function nativeViewLabels(manifest:Obj,pages:Set<string>,connectors:Obj[]) {
   const links=panelLinks(manifest.views??[],pages)
   const widgets=panelLinks(manifest.widgets??[],pages)
@@ -114,13 +131,15 @@ function nativeViewLabels(manifest:Obj,pages:Set<string>,connectors:Obj[]) {
   for(const c of connectors) {
     const view=links.has('connector:'+c.id), widget=widgets.has('connector:'+c.id)
     if(!view&&!widget) continue
-    for(const {id:operation,execution:e,availability} of c.operations??[]) {
+    for(const {id:operation,connection,execution:e,availability} of c.operations??[]) {
       const id=e.profile?.id
       if(e.adapter!=='host') continue
       if(e.capability==='apple' && widget && availability.includes('widget'))
         for(const key of applePanelLabels(id,'widget')) labels.add(key)
-      if(e.capability==='service' && id==='webdav' &&
-          ((widget && availability.includes('widget')) || (view && availability.includes('view')))) {
+      const visible=(widget&&availability.includes('widget')) || (view&&availability.includes('view'))
+      if(visible && c.id==='cloudflare')
+        for(const status of cloudflareStatuses(c,operation,connection,e)) labels.add('ui.status.'+status)
+      if(e.capability==='service' && id==='webdav' && visible) {
         for(const status of ['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown','offline','unsupported'])
           labels.add('ui.status.'+status)
         for(const kind of ['file','folder','error']) labels.add('ui.kind.'+kind)
