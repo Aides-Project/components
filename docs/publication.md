@@ -92,7 +92,7 @@ and license information in the final three sections on GitHub.
 For an optional [translated README](../conformance/publication/README.zh-Hans.md),
 append each stable ID to its translated heading, as in
 `## 使用入门 {#getting-started}`. Use a canonical BCP 47 suffix for each
-language. English lives in `README.md`. Keep component UI messages in
+language, for example `README.zh-Hans.md`. English lives in `README.md`. Keep component UI messages in
 [their own locale files](development.md#add-a-language-offline).
 
 ## Write release notes
@@ -126,7 +126,7 @@ dates, download links, installation buttons and the minimum Aides version
 out of the notes. The catalog supplies the minimum version for each release.
 
 A [translated changelog](../conformance/publication/CHANGELOG.zh-Hans.md)
-can cover a subset of English versions. Keep the same version headings and
+such as `CHANGELOG.zh-Hans.md` can cover a subset of English versions. Keep the same version headings and
 translate the categories and text. Missing translations fall back to
 English for the corresponding version. Keep unreleased changes out of
 each published section in every language.
@@ -162,3 +162,80 @@ Run the [project tests and release checklist](development.md#release-checklist)
 on the same source. Confirm the verified final ZIP works in a disposable
 workspace. Keep the manifest version, tag and notes aligned. Never retag
 a published commit to refresh its documentation.
+
+## Request the first official listing
+
+1. Confirm the short ID, numeric owner and repository IDs, actual About
+   description and category. Check the [discovery report](../registry/discovery.md).
+   Investigate missing or conflicting identities. A candidate can be
+   reviewed for [pending registration](../registry/entries/README.md).
+   Empty projects, template copies with sample code, forks and archived
+   repositories are ineligible.
+2. Protect `main` against force pushes and deletion and `v*` tags against
+   updates and deletion. Inspect bypass rights on this repository. Require
+   a successful push check with an approved workflow pin on the intended
+   protected commit. A manual test run alone is insufficient. Resolve
+   documentation warnings before tagging. The shared check reports issues
+   during development and requires valid release notes on a stable tag. With approval, create the
+   matching stable `vX.Y.Z` tag. The official tag check is read-only.
+3. Ask the reviewer to verify the pending registration with
+   `node registry/review.mts ID` in the tools checkout. Check the tag,
+   full commit, actual CI run and workflow revision, documentation, ZIP
+   digest, size and minimum host version. Review the final package in an
+   isolated host. Only after review move the registration into
+   `registry/entries/` in an approved change. Registration alone cannot
+   make the package available.
+4. Follow [official catalog operations](../registry/README.md) to publish.
+   Confirm the public signed pointer, matching snapshot, package digest
+   and source. A tag, a preflight, an isolated snapshot or a GitHub Release
+   cannot authorize an installation. For an independent project, follow
+   the [separate release checklist](development.md#release-checklist).
+
+## Verify public history
+
+After public catalog verification, the [central Release job](../registry/showcase.md)
+can create a public GitHub Release for subscribers on the **existing tag**.
+The job and Marketplace read the same version section at the verified
+commit. Check the component name, tag, minimum Aides version, upgrade steps
+and Marketplace link. Official releases have no uploaded package or
+checksum. GitHub's automatic source archives cannot be installed in
+production. Do not enable the independent repository upload job for
+official components.
+
+Check the English and Chinese pages at `/marketplace/ID` and
+`/zh/marketplace/ID`, including `#changelog` and `#vX.Y.Z`. Verify the
+original README link, language fallback and any GitHub Release link.
+Marketplace can show verified changes before the Release link exists.
+Check the current installation source separately against the signed
+catalog. Historical entries must never offer old package downloads.
+
+### Recover a missed Release
+
+- Preview the [reconciliation](../registry/showcase.md) first. Compare
+  numeric repository ID, tag, full commit and package digest with verified
+  publication records. Combine matching v1 and v2 evidence once per
+  repository ID and tag. Preserve legacy recommendations. Stop and
+  investigate any disagreement or ambiguous publication history.
+- Review older Markdown at that commit. Only use the exact version, even
+  if an old heading carried an Unreleased suffix. Never guess a version
+  from draft text. Record missing details. For incomplete old guides,
+  show the verified summary and source link. Correct future documentation
+  on the development branch for the next normal release.
+- Use the first proven publication time when available. Otherwise omit
+  the date. Neither a commit time, catalog renewal nor a later GitHub
+  backfill establishes that date.
+- After approval, check one verified release, then work in small batches
+  from oldest to newest. Keep old versions out of Latest. Verify the
+  resulting tag, Latest and empty uploaded asset list. Preserve human
+  text and drafts. Read back after a timeout before retrying. Retry the
+  display job separately from signing, package publication and website sync.
+- Respect `paused` and `withdrawnThrough`. Never backfill an unavailable
+  version under those restrictions. Mark withdrawn records and remove
+  installation guidance while preserving history. A missing recommendation
+  or temporary network error cannot establish withdrawal. A fix requires a
+  higher version. Never repoint a tag, overwrite a package or roll back
+  a signed revision.
+
+Release writes require a separately protected, narrowly scoped identity.
+Keep it away from component scripts, pull requests, signing credentials,
+About edits and the website. Read repository documents as untrusted data.
