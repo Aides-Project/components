@@ -23,8 +23,8 @@ function destination(value, image, source) {
     if (!url || url.username || url.password) invalid()
     return value
   }
-  const path = decoded.split(/[?#]/, 1)[0]
-  if (decoded.startsWith('/') || path.includes(':') || path.split('/').includes('..')) invalid()
+  const path = decodeURIComponent(value.split(/[?#]/, 1)[0])
+  if (decoded.startsWith('/') || /%(?:2f|23|3f)/i.test(value) || path.includes(':') || path.split('/').includes('..')) invalid()
   if (!source) return value
   const {repository, commit} = source
   const file = path ? value.replace(/^\.\//, '') : source.file + value
@@ -35,11 +35,13 @@ function destination(value, image, source) {
 // Only inline, single-line links are supported. Do not let definitions in a
 // different section silently change a reference when an excerpt is copied.
 function inline(line, source) {
-  if (/<[!/?a-z]|^\s*(?:import|export)\s+(?:[{"'*]|default\b)|\]\s*:/i.test(line))
+  const moduleSyntax = /^\s*(?:import\s*(?:[{"'(*]|[\w$]+\s+from\b)|export\s+(?:[{*]|(?:default|const|let|var|function|class)\b))/
+  if (/<[!/?a-z]|\]\s*:/i.test(line) || moduleSyntax.test(line))
     throw new Error('Raw HTML, module syntax and reference definitions are unsupported')
   return line.replace(/\]\(([^)]*)(\)|$)/g, (match, value, end, index) => {
     if (!end) throw new Error('Unclosed Markdown link')
-    const image = line.lastIndexOf('[', index) > 0 && line[line.lastIndexOf('[', index) - 1] === '!'
+    const label = line.lastIndexOf('[', index)
+    const image = label > 0 && line[label - 1] === '!'
     return '](' + destination(value, image, source) + ')'
   })
 }
@@ -84,7 +86,7 @@ function document(text, source) {
   }
   if (fence) throw new Error('Unclosed code fence')
   const body = node => lines.slice(node.start, node.end).join('\n').trim()
-  return {root, sections, body, lines}
+  return {sections, body, lines}
 }
 
 export function resolvePublicationLinks(markdown, {repository, commit, file = 'CHANGELOG.md'}) {
@@ -96,8 +98,9 @@ export function resolvePublicationLinks(markdown, {repository, commit, file = 'C
 }
 
 function substantive(markdown) {
-  return /[\p{L}\p{N}]/u.test(markdown.replace(/^ {0,3}#{1,6}(?:\s.*)?$/gm, '')) &&
-    !/^(?:[-*+]\s*)?(?:TODO|TBD|N\/A|Unreleased|Coming soon)[.!…]*$/i.test(markdown)
+  const text = markdown.replace(/^ {0,3}#{1,6}(?:[ \t].*)?$/gm, '').trim()
+  return /[\p{L}\p{N}]/u.test(text) &&
+    !/^(?:[-*+]\s*)?(?:TODO|TBD|N\/A|Unreleased|Coming soon)[.!…]*$/i.test(text)
 }
 
 export function parseReadme(text, {strict = false, locale = 'en'} = {}) {
@@ -143,6 +146,16 @@ function descending(a, b) {
   return false
 }
 
+function installationLink(body) {
+  if (/\[(?:install\b|download\b|安装|下载)[^\]]*\]\(/i.test(body)) return true
+  for (const [url] of body.matchAll(/(?:\]\(|https:\/\/)[^\s)]*/gi)) {
+    let value
+    try { value = decodeURIComponent(url) } catch { return true }
+    if (/\/releases\/download\/|\.(?:zip|dmg|pkg)(?:[?#.,]|$)/i.test(value)) return true
+  }
+  return false
+}
+
 export function parseChangelog(text, version, {strict = false, locale = 'en'} = {}) {
   const doc = document(text)
   const issues = []
@@ -171,6 +184,11 @@ export function parseChangelog(text, version, {strict = false, locale = 'en'} = 
     if (draft && !body) continue
     if (!substantive(body)) {
       issues.push(`Missing change description: ${key}`)
+      continue
+    }
+    // Neither a changelog nor its translation can publish an installer.
+    if (installationLink(body)) {
+      issues.push(`Remove download or installation links from ${key}`)
       continue
     }
     if (!draft && key === version) markdown = body
