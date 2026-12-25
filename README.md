@@ -25,6 +25,11 @@ and [runtime types](sdk/typescript/index.d.ts). Append --json for machine-readab
 
 The official catalog uses a [signed envelope](specifications/registry/v2/README.md) and canonical ZIPs built from verified Git tags. Anyone can develop, test and distribute an independent component without a registry entry.
 
+For a first official listing, review [repository discovery](registry/discovery.md)
+and the [registration checklist](docs/publication.md#request-the-first-official-listing).
+After public verification, [GitHub Releases](registry/showcase.md) document
+published versions for subscribers without uploading installation packages.
+
 Production installation uses the signed official catalog. For local testing, follow the [isolated debug walkthrough](docs/development.md#reproduce-an-isolated-installation).
 
 For an external account, [choose a connection](specifications/oauth/v1/README.md#choose-a-connection).
