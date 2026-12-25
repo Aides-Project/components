@@ -1,0 +1,13 @@
+{
+  "services": [
+    "fastmail", "outlook", "onedrive", "gmail", "gmailagent", "googledrive", "googledriveagent",
+    "vercel", "cloudflare", "github", "githubapp", "notion", "imap", "smtp", "icloud", "icloudsmtp",
+    "webdav", "rss", "chatgpt"
+  ],
+  "domains": [
+    "fastmail.com", "fastmailusercontent.com", "microsoft.com", "microsoftonline.com", "live.com",
+    "google.com", "gmail.com", "googlemail.com", "googleapis.com", "vercel.com", "cloudflare.com",
+    "github.com", "notion.com", "icloud.com", "me.com", "openai.com", "chatgpt.com"
+  ],
+  "privateSuffixes": ["local", "localhost", "internal", "lan", "home", "invalid", "onion"]
+}

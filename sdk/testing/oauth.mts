@@ -1,6 +1,6 @@
 // Shared by the package validator and the mock host. These are upper bounds,
 // independent of registration, signature verification and live authorization.
-const reservedIDs = new Set('fastmail outlook onedrive googledrive googledriveagent gmail gmailagent vercel cloudflare github notion imap smtp icloud icloudsmtp webdav rss chatgpt'.split(' '))
+const reservedIDs = new Set('fastmail outlook onedrive googledrive googledriveagent gmail gmailagent vercel cloudflare github githubapp notion imap smtp icloud icloudsmtp webdav rss chatgpt'.split(' '))
 const reservedDomains = 'fastmail.com fastmailusercontent.com microsoft.com microsoftonline.com live.com google.com gmail.com googlemail.com googleapis.com vercel.com cloudflare.com github.com notion.com icloud.com me.com openai.com chatgpt.com'.split(' ')
 const reservedFields = new Set('accesstoken refreshtoken idtoken token clientsecret password secret authorization apikey cookie constructor prototype'.split(' '))
 
@@ -41,4 +41,19 @@ export function oauthIssue(op:Obj):string | undefined {
       !fields.every(k=>projectedField(k) && required.includes(k) && record(properties[k]) &&
         Object.keys(properties[k]).length===1 && ['string','boolean','integer','number'].includes(properties[k].type)))
     return 'output'
+}
+
+// Both the CLI and the offline fixture require one dedicated connector.
+// Validate the operation separately with hostIssue before accepting it.
+export function oauthConnectorIssue(c:Obj,entry:string):string|undefined {
+  if (!record(c) || Object.keys(c).length!==3 || !serviceID(entry) ||
+      !Array.isArray(c.operations) || c.operations.length!==1 ||
+      c.operations[0]?.execution?.profile?.id!=='oauth.'+entry) return 'operations'
+  if (!Array.isArray(c.connections) || c.connections.length!==1) return 'connections'
+  const connection=c.connections[0]
+  if (!record(connection) || Object.keys(connection).length!==2 || connection.id!==entry ||
+      !serviceOrigin(connection.origin)) return 'connections/0/origin'
+  const resource=c.resources?.[0]
+  if (!Array.isArray(c.resources) || c.resources.length!==1 || !record(resource) ||
+      Object.keys(resource).length!==2 || resource.id!=='service' || resource.type!=='resource') return 'resources'
 }

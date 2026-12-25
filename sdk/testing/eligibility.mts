@@ -5,7 +5,7 @@ type Obj = Record<string,any>
 export function eligible(op:Obj,caller:string):boolean {
   const e=op.execution
   if(e?.adapter==='host') return !hostIssue(op) && op.availability.includes(caller)
-  if(referencesDrive(op)) return false
+  if(referencesDrive(op) || typeof e?.profile?.id==='string' && e.profile.id.startsWith('oauth.')) return false
   const read=op.effects.includes('read') && op.effects.every((s:string)=>['read','outbound'].includes(s))
   if(!op.availability.includes(caller)) return false
   switch(caller) {

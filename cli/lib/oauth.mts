@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util'
 import {idPattern,ownerID,parseRegistryJSON,lifetime} from '../../registry/verify.mts'
-import {serviceOrigin,serviceID,projectedField} from '../../sdk/testing/oauth.mts'
+import {serviceOrigin,serviceID,projectedField,oauthConnectorIssue} from '../../sdk/testing/oauth.mts'
 import type {OAuthServiceProfile,OAuthServiceSnapshot,OAuthSource} from '../../sdk/typescript/index.d.ts'
 import {fail} from './archive.mts'
 import type {Obj} from './fields.mts'
@@ -105,13 +105,8 @@ export function oauthReference(c:Obj):string|undefined {
 export function checkOAuthConnector(c:Obj,entry:string,at:string) {
   const id=oauthReference(c)
   if (id===undefined) return
-  exact(c,'operations connections resources',at)
-  check(entry===id && c.operations.length===1,at+'/operations')
-  check(c.connections.length===1,at+'/connections')
-  const connection=c.connections[0]
-  exact(connection,'id origin',at+'/connections/0')
-  check(connection.id===id && serviceOrigin(connection.origin),at+'/connections/0/origin')
-  check(isDeepStrictEqual(c.resources,[{id:'service',type:'resource'}]),at+'/resources')
+  const issue=oauthConnectorIssue(c,entry)
+  if(issue) check(false,at+'/'+issue)
 }
 
 type Validated=ReturnType<typeof validate>
