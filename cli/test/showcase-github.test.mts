@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {showcaseGitHub} from '../../registry/showcase-github.mts'
+import {ownerID} from '../../registry/verify.mts'
+
+const source = {id:'demo', repository:'Aides-Project/comp-demo', ownerID,
+  repositoryID:3, version:'1.1.0', commit:'a'.repeat(64)}
+const env = {SHOWCASE_TOKEN:'scoped', GH_TOKEN:'reader', GITHUB_REF:'refs/heads/main', GITHUB_REF_PROTECTED:'true',
+  GITHUB_ACTIONS:'true', GITHUB_REPOSITORY:'Aides-Project/components'}
+
+test('require protected main and a separate credential, never send credentials to raw content',async () => {
+  for (const key of Object.keys(env).filter(key => key !== 'GH_TOKEN'))
+    assert.throws(()=>showcaseGitHub({...env,[key]:''},true),/protected main/)
+  const writes = []
+  const api = showcaseGitHub(env,true, async (url,options)=>{
+    assert.equal(options.redirect,'error')
+    if (url.startsWith('https://raw.githubusercontent.com/')) {
+      assert.equal(options.headers,undefined)
+      assert.equal(url,'https://raw.githubusercontent.com/' + source.repository + '/' + source.commit + '/CHANGELOG.md')
+      return new Response('changes')
+    }
+    assert.equal(options.headers.Authorization,'Bearer scoped')
+    writes.push([url, options.method, JSON.parse(options.body)])
+    return Response.json({}, {status:options.method === 'POST' ? 201 : 200})
+  })
+  assert.equal(await api.changelog(source),'changes')
+  await api.create(source,{tag_name:'v1.1.0',target_commitish:source.commit,make_latest:'false'})
+  await api.update(source,22,{body:'withdrawn',make_latest:'false'})
+  const base = 'https://api.github.com/repos/' + source.repository + '/releases'
+  assert.deepEqual(writes,[
+    [base,'POST',{tag_name:'v1.1.0',target_commitish:source.commit,make_latest:'false',draft:false,prerelease:false,generate_release_notes:false}],
+    [base+'/22','PATCH',{body:'withdrawn',make_latest:'false'}]
+  ])
+  await assert.rejects(showcaseGitHub(env,false).create(source,{tag_name:'v1.1.0',target_commitish:source.commit}),/Read-only/)
+  await assert.rejects(api.releases({...source,repository:'someone/comp-demo'}),/Unexpected repository/)
+})
+
+test('verify annotated and lightweight tags, reject changes, missing refs and rate limits', async () => {
+  const sha = 'b'.repeat(64)
+  let commit = source.commit, type = 'tag'
+  const api = showcaseGitHub(env,false,async (url,options)=>{
+    assert.equal(options.headers.Authorization,'Bearer reader')
+    const object = {type:'commit',sha:commit}
+    if (url.endsWith('/git/ref/tags/v1.1.0')) return Response.json({ref:'refs/tags/v1.1.0',object:type==='tag'?{sha,type}:object})
+    assert.ok(url.endsWith('/git/tags/'+sha))
+    return Response.json({sha,object})
+  })
+  await api.verifyTag(source)
+  type = 'commit'
+  await api.verifyTag(source)
+  commit = 'd'.repeat(64)
+  await assert.rejects(api.verifyTag(source),/moved/)
+  for (const status of [404,429])
+    await assert.rejects(showcaseGitHub(env,false,async()=>new Response('',{status})).verifyTag(source),new RegExp(String(status)))
+})
+
+test('reject missing or bypassed tag protection, mismatched repository and unprotected main',async()=>{
+  const repo = {id:3,full_name:source.repository,owner:{type:'Organization',id:ownerID},private:false,
+    fork:false,archived:false,is_template:false,default_branch:'main'}
+  const branch = {protected:true}
+  const rule = {id:8,target:'tag',enforcement:'active',conditions:{ref_name:{exclude:[],include:['refs/tags/v*']}},
+    rules:[{type:'deletion'},{type:'update'}],current_user_can_bypass:'never'}
+  const api = showcaseGitHub(env,true,async url=>Response.json(url.endsWith('/branches/main')?branch:
+    url.endsWith('/rulesets/8')?rule:url.includes('/rulesets?')?[rule]:repo))
+  await api.protectedTag(source)
+  rule.bypass_actors = [{}]
+  await assert.rejects(api.protectedTag(source),/ruleset/)
+  delete rule.bypass_actors
+  rule.rules.pop()
+  await assert.rejects(api.protectedTag(source),/ruleset/)
+  branch.protected = false
+  await assert.rejects(api.protectedTag(source),/Unprotected/)
+  repo.id++
+  await assert.rejects(api.protectedTag(source),/changed/)
+})
+
+test('list all drafts and published records across pages, reject duplicates',async()=>{
+  const page = Array.from({length:100},(_,i)=>({id:i+1}))
+  const api = showcaseGitHub(env,true,async url=>Response.json(url.endsWith('page=1')?page:[{id:101,draft:true}]))
+  assert.equal((await api.releases(source))[100].draft,true)
+  await assert.rejects(showcaseGitHub(env,true,async()=>Response.json(page)).releases(source),/pagination/)
+})
