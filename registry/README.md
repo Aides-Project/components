@@ -92,6 +92,17 @@ After an outage longer than the signing lifetime, consumers still reject the exp
 
 Audit the full commit of check.yml in the tools repository. Compare its checkout permissions and companion release workflow. Add a reviewed immutable revision to reviewedChecks in registry/sources.mts before migrating package workflows. For each tag, the resolver requires the successful push on protected main, the same repository IDs, and a single referenced check workflow whose full path and resolved SHA agree. The scanner records the actual revision per package. Keep previous pins until every eligible tag using them has been replaced or deliberately withdrawn. A retired pin fails closed.
 
+Add new pins directly to `reviewedChecks`. The fixed `legacyChecks` set
+keeps existing releases eligible for renewal without fetching root documents.
+For every newer pin and every first registration, the resolver reads the
+English README and changelog as regular Git blobs from the same tagged
+tree as the package. It checks their sizes, Git IDs, UTF-8 and
+[publication format](../docs/publication.md#check-a-version). The first
+numbered changelog section must match both the tag and manifest and
+contain categorized changes. Passing a development push check with
+Unreleased alone cannot qualify a release. A later README edit on main
+does not change tagged content. Withdrawals do not require these files.
+
 The [OAuth template](https://github.com/Aides-Project/template-comp-repo/tree/d00d6d264f5ffe165832044b1dac94066ff8c07df1f653d598d2a7719b521a4d)
 pins both reusable workflows to
 `979c7e822a3f569750b74ede48faa4b0455fa79f`. Compared with `e1337eb`,

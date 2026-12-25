@@ -3,7 +3,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { json } from '../cli/lib/fields.mts'
+import { json, type Obj } from '../cli/lib/fields.mts'
+import { parseReadme, parseChangelog } from '../cli/lib/publication.mjs'
 import { pack, type Files } from '../cli/lib/archive.mts'
 import { describe } from './package.mts'
 import { idPattern, ownerID, versionPattern, limit, type Entry, type Channel } from './verify.mts'
@@ -14,10 +15,9 @@ export type Source = {
 }
 export type Candidate = {entry: Entry, zip: Buffer, runID: number, toolsCommit: string}
 type Tag = {name: string, commit:{sha:string}}
-export const toolsCommit = '85825e0a2c09f1f55bbec3be90db24d296250c60'
-// Remove a revision only after upgrading or withdrawing all affected sources.
-export const reviewedChecks = Object.freeze([
-  toolsCommit,
+// Fixed compatibility set for pre-publication workflows. Never add new pins here.
+export const legacyChecks = Object.freeze([
+  '85825e0a2c09f1f55bbec3be90db24d296250c60',
   'f1d1bbafa0307138d68067121f5e02eb0ff8376d',
   '1e0dbc31301348e69835eaa5a08df7d876e994f8',
   '5e3d8703b6fb866105a1fd88a3a529104d2b8a6e',
@@ -30,6 +30,11 @@ export const reviewedChecks = Object.freeze([
   'e1337eb75ffa3eab055106543100abb69d5bdae2',
   'b58845d235b7188a2ed166bd270c2f92950e85e4',
   'f03f5dccee3d99d7ae541014ed22cc97dadfaa89'
+])
+export const toolsCommit = legacyChecks[0]
+// Add new reviewed pins here. Retire a pin only after upgrading or withdrawing its sources.
+export const reviewedChecks = Object.freeze([
+  ...legacyChecks
 ])
 const checkPath = 'Aides-Project/components/.github/workflows/check.yml@'
 
@@ -116,7 +121,24 @@ async function readPackage(root: string, repository: string, commit: string, get
     requireThat(bytes.length === item.size && item.sha === hash,'Git blob identity mismatch')
     files.set(relative,bytes)
   }
-  return pack(files)
+  return {zip:pack(files),tree:result.tree}
+}
+
+async function verifyPublication(tree: Obj[], repository: string, commit: string, version: string, read: typeof readFile) {
+  const doc = async (path:string) => {
+    const entries = tree.filter(item=>item.path === path)
+    const item = entries[0]
+    requireThat(entries.length === 1 && item.mode === '100644' && item.type === 'blob' &&
+      Number.isSafeInteger(item.size) && item.size > 0 && item.size <= 262144,'Expected a regular publication file ' + path)
+    const bytes = await read(repository,commit,path)
+    const hash = createHash(commit.length === 64 ? 'sha256' : 'sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex')
+    requireThat(bytes.length === item.size && item.sha === hash,'Git publication blob identity mismatch')
+    return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+  }
+  const readme = parseReadme(await doc('README.md'),{strict:true})
+  const changes = parseChangelog(await doc('CHANGELOG.md'),version,{strict:true})
+  requireThat(!readme.issues.length && !changes.issues.length && changes.markdown && changes.versions[0] === version,
+    'Check README and the tagged changelog with publication check --version ' + version)
 }
 
 async function stableTags(root: string, get: typeof github): Promise<Tag[]> {
@@ -143,7 +165,8 @@ export function legacyCompatible(entry: Entry) {
   return compare(entry.minAidesVersion,'0.8.0') < 0 && entry.capabilities.every(c => c.adapter !== 'host')
 }
 
-async function buildTag(source: Source, tag: Tag, head: string, get: typeof github, read: typeof readFile): Promise<Candidate> {
+type CheckMode = 'scan' | 'registration'
+async function buildTag(source: Source, tag: Tag, head: string, get: typeof github, read: typeof readFile, mode: CheckMode): Promise<Candidate> {
   const {id,category,repositoryID} = source
   const repository = 'Aides-Project/comp-' + id
   const root = '/repos/' + repository
@@ -162,9 +185,13 @@ async function buildTag(source: Source, tag: Tag, head: string, get: typeof gith
     && Number.isSafeInteger(run.id) && run.id > 0 && run.referenced_workflows?.length === 1
     && reviewedChecks.includes(workflow?.sha) && workflow.path === checkPath + workflow.sha,
     'Expected successful main CI at approved tools revision for ' + id)
-  const zip = await readPackage(root,repository,commit,get,read)
+  const {zip,tree} = await readPackage(root,repository,commit,get,read)
   const entry = describe(zip,{commit,category,repositoryID})
   requireThat(entry.id === id && entry.version === version,'Package and release tag disagree')
+  // A successful push may still have only an Unreleased section. Enforce
+  // the tagged version independently before signing, on the package tree.
+  if (mode === 'registration' || !legacyChecks.includes(workflow.sha))
+    await verifyPublication(tree,repository,commit,version,read)
   return {entry,zip,runID:run.id,toolsCommit:workflow.sha}
 }
 
@@ -176,7 +203,7 @@ function checkContinuity(candidate: Candidate, previous: Entry) {
 }
 
 export async function resolveChannels(source: Source, previous: SourcesByChannel<Entry> = {},
-  get = github, read = readFile): Promise<SourcesByChannel<Candidate>> {
+  get = github, read = readFile, mode: CheckMode = 'scan'): Promise<SourcesByChannel<Candidate>> {
   const {id,repositoryID,withdrawnThrough,paused} = source
   const repository = 'Aides-Project/comp-' + id
   const root = '/repos/' + repository
@@ -205,7 +232,7 @@ export async function resolveChannels(source: Source, previous: SourcesByChannel
   const tag = tags[0]
   requireThat(tag || withdrawnThrough,'Registered source has no stable release')
   if (!tag || withdrawn(tag.name.slice(1))) return {}
-  const latest = await buildTag(source,tag,head,get,read)
+  const latest = await buildTag(source,tag,head,get,read,mode)
   for (const old of history) checkContinuity(latest,old)
   const result: SourcesByChannel<Candidate> = {2:latest}
   if (legacyCompatible(latest.entry)) {
@@ -215,7 +242,7 @@ export async function resolveChannels(source: Source, previous: SourcesByChannel
     // older tag, trust a cached package, or skip a failed latest release.
     const old = previous[1]
     const retained = tags.find(t => t.name === 'v' + old.version)!
-    const candidate = await buildTag(source,retained,head,get,read)
+    const candidate = await buildTag(source,retained,head,get,read,mode)
     checkContinuity(candidate,old)
     requireThat(legacyCompatible(candidate.entry),'Incompatible legacy recommendation')
     result[1] = candidate
@@ -226,6 +253,6 @@ export async function resolveChannels(source: Source, previous: SourcesByChannel
   return result
 }
 
-export async function resolveSource(source: Source, previous?: Entry, get = github, read = readFile): Promise<Candidate|undefined> {
-  return (await resolveChannels(source,previous ? {2:previous} : {},get,read))[2]
+export async function resolveSource(source: Source, previous?: Entry, get = github, read = readFile, mode: CheckMode = 'scan'): Promise<Candidate|undefined> {
+  return (await resolveChannels(source,previous ? {2:previous} : {},get,read,mode))[2]
 }

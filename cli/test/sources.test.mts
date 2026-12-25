@@ -1,8 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { folder, pack } from '../lib/archive.mts'
-import { resolveChannels, reviewedChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
+import { resolveChannels, reviewedChecks, legacyChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
 import { scan } from '../../registry/publish.mts'
 
 const files = folder('examples/observations')
@@ -100,7 +104,13 @@ test('each reviewed immutable workflow resolves to its actual revision',async()=
     const ref=run.referenced_workflows[0]
     ref.sha=revision
     ref.path='Aides-Project/components/.github/workflows/check.yml@'+revision
-    assert.equal((await resolveSource(source,undefined,get,read))?.toolsCommit,revision)
+    // This legacy fixture has no root documentation.
+    if (legacyChecks.includes(revision)) {
+      const candidate = await resolveSource(source,undefined,get,read)
+      assert.equal(candidate?.toolsCommit,revision)
+      assert.deepEqual(await resolveSource(source,candidate!.entry,get,read),candidate)
+    } else await assert.rejects(resolveSource(source,undefined,get,read),/publication file README/)
+    assert.equal(await resolveSource({...source,withdrawnThrough:'1.0.1'},undefined,get,read),undefined)
     for(const path of [ref.path.replace('components/','fork/'),ref.path.replace(revision,'main'),ref.path.replace('check.yml','release.yml')]) {
       ref.path=path
       await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
@@ -210,4 +220,65 @@ test('legacy renewal requalifies the exact signed tag, CI and bytes behind a new
     current.tags[1].commit.sha='d'.repeat(64)
     return read(...args)
   }),/moved/)
+})
+
+test('registration and new check pins verify the exact tagged Git blobs even after main changes',async t=>{
+  const cwd = mkdtempSync(join(tmpdir(),'aides-publication-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  const git = (...args:string[])=>execFileSync('git',args,{cwd,stdio:'pipe',env:{
+    PATH:process.env.PATH,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1',
+    GIT_AUTHOR_NAME:'Test',GIT_COMMITTER_NAME:'Test',GIT_AUTHOR_EMAIL:'test@example.invalid',GIT_COMMITTER_EMAIL:'test@example.invalid'
+  }})
+  git('init','--quiet','--template=','--initial-branch=main')
+  cpSync('examples/observations',join(cwd,'component'),{recursive:true})
+  const readme = readFileSync('conformance/publication/README.md')
+  const notes = '## 1.0.1\n\n### Fixed\n\n- Show the last observation.\n'
+  const commit = (log:string, guide = readme)=>{
+    writeFileSync(join(cwd,'README.md'),guide)
+    writeFileSync(join(cwd,'CHANGELOG.md'),log)
+    git('add','.')
+    git('commit','--quiet','-m','Test documents')
+    return git('rev-parse','HEAD').toString().trim()
+  }
+  const invalid = [
+    commit('## Unreleased\n'),
+    commit(notes+notes),
+    commit('## 1.0.1\n### Added\n- TODO\n'),
+    commit('## 2.0.0\n### Fixed\n- Later change.\n'+notes),
+    commit(notes,Buffer.from('## Overview\nIncomplete README.'))
+  ]
+  const valid = commit(notes)
+  const head = commit('## Unreleased\n\n'+notes)
+  const resolve = (sha:string, pin:string, altered = false)=>{
+    const f = fixture('sha1')
+    f.branch.commit.sha = head
+    f.history.merge_base_commit.sha = sha
+    f.tags[1].commit.sha = f.run.head_sha = sha
+    f.run.referenced_workflows = [{path:'Aides-Project/components/.github/workflows/check.yml@'+pin,sha:pin}]
+    const get = async (path:string)=>{
+      if (!path.includes('/git/trees/')) return f.get(path)
+      assert.equal(path,'/repos/'+repository+'/git/trees/'+sha+'?recursive=1')
+      const tree = git('ls-tree','-rl',sha).toString().trim().split('\n').map(line=>{
+        const [mode,type,hash,size,path] = line.split(/\s+/)
+        return {mode,type,sha:hash,size:Number(size),path}
+      })
+      return {truncated:false,tree}
+    }
+    const read = async (repo:string,commit:string,path:string)=>{
+      assert.equal(repo,repository)
+      assert.equal(commit,sha)
+      return git('show',(altered && path==='CHANGELOG.md' ? head : commit)+':'+path)
+    }
+    // First registration enforces the same checks even before pin rotation.
+    return resolveChannels(source,{},get,read,pin === toolsCommit ? 'registration' : 'scan')
+  }
+  for (const pin of [toolsCommit,...reviewedChecks.filter(sha=>!legacyChecks.includes(sha))]) {
+    for (const sha of invalid) await assert.rejects(resolve(sha,pin),/publication check --version 1.0.1/)
+    await assert.rejects(resolve(valid,pin,true),/publication blob identity/)
+    const result = await resolve(valid,pin)
+    assert.equal(result[1],result[2])
+    assert.equal(result[2]?.toolsCommit,pin)
+    assert.equal(result[2]?.entry.commit,valid)
+    assert.deepEqual(result[2]?.zip,pack(files))
+  }
 })
