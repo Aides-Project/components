@@ -117,6 +117,20 @@ export function childEnv(env:Env, token?:string) {
   return child
 }
 
+export function runShowcase(env:Env, args:string[],token?:string,self=false) {
+  const child = childEnv(env,token)
+  if (self) child.SHOWCASE_SELF = 'true'
+  const result = spawnSync(process.execPath,[join(import.meta.dirname,'showcase.mts'),...args,...(token?['--apply']:[])],{
+    env:child,encoding:'utf8',maxBuffer:16*1024*1024,timeout:25*60_000
+  })
+  // Reports can contain untrusted text. Keep them out of workflow commands.
+  const report = result.stdout
+  requireThat(report && ![env.GH_TOKEN,token].some(value=>value && report.includes(value)),'Invalid report')
+  JSON.parse(report)
+  writeFileSync('showcase-report.json',report,{flag:'wx'})
+  if (result.status!==0) process.exitCode = 1
+}
+
 async function main(env:Env) {
   const event:Event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!,'utf8'))
   const mode = await gate(env,event)
@@ -128,17 +142,7 @@ async function main(env:Env) {
   const {args,targets} = selection(env,event)
   if (command==='--check') return appendFileSync(env.GITHUB_OUTPUT!,'mode='+mode+'\n')
   requireThat(command==='--'+mode,'Showcase mode changed')
-  function execute(token?:string) {
-    const result = spawnSync(process.execPath,[join(import.meta.dirname,'showcase.mts'),...args,...(token?['--apply']:[])],{
-      env:childEnv(env,token),encoding:'utf8',maxBuffer:16*1024*1024,timeout:25*60_000
-    })
-    // Reports can contain untrusted text. Keep them out of workflow commands.
-    const report = result.stdout
-    requireThat(report && ![env.GH_TOKEN,token].some(value=>value && report.includes(value)),'Invalid report')
-    JSON.parse(report)
-    writeFileSync('showcase-report.json',report,{flag:'wx'})
-    if (result.status!==0) process.exitCode = 1
-  }
+  const execute = (token?:string)=>runShowcase(env,args,token)
   if (mode==='preview') return execute()
   if (!env.SHOWCASE_APP_ID || !env.SHOWCASE_INSTALLATION_ID || !env.SHOWCASE_APP_PRIVATE_KEY) {
     console.warn('::warning::Missing protected App configuration. Producing a read-only preview.')
