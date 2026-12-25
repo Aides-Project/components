@@ -190,6 +190,8 @@ async function run(config: Options) {
   }
   const api = showcaseGitHub(process.env,config.apply,fetch,component,source)
   const verified = await verifiedPublications({component,...(source && {sources:[source]})})
+  if (source && !config.version && !verified.entries.length && !verified.problems.length)
+    return {...config,rows:[],problems:[],receipts:verified.receipts,skipped:'Waiting for a signed publication'}
   const {rows,problems} = await reconcile(verified.entries,api,config)
   problems.push(...verified.problems)
   return {...config,rows,problems,receipts:verified.receipts}
