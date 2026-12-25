@@ -215,6 +215,36 @@ and automatic page loads. In an isolated workspace, use a disposable
 repository and confirm the Widget needs an active binding. Check that
 switching targets or revoking the directory blocks future reads.
 
+## Review an account connection
+
+Start with [the connection types](../specifications/oauth/v1/README.md#choose-a-connection).
+Record which component, connector, operation, caller and destination need
+access. Specify the selected account and resource, the fields leaving the
+workspace, the result shown to the user and any retained copies. For a
+write, identify the exact approval and how the host can confirm delivery.
+
+- For a [standard View read](#check-a-standard-oauth-reference), compare the
+  ZIP with an independently obtained profile and source. The test below
+  uses synthetic input.
+- For a [dedicated service](../specifications/oauth/v1/README.md#dedicated-services),
+  use the host's exact connector and a build approved for that service,
+  purpose and environment. Never bundle client registration files. Running
+  `oauth` on a standard fixture cannot qualify a dedicated adapter.
+- For manual credentials, use native setup only. For example, limit a Notion
+  connection to shared pages, bind WebDAV to an HTTPS root and grant mail
+  receipt and submission separately. Keep application passwords out of
+  package fields. Do not route a reserved provider through generic mail.
+
+Use a disposable workspace. Verify denial before login, then bind the
+smallest read on one Area. Repeat with a second installation, a second
+account and an ungranted caller. Verify each needs its own grant.
+Test a paired device interruption, a stale callback, renewal with reduced
+permissions, pause, reconnect and disconnect. Check that a pending approval
+cannot follow an account switch. Distinguish a denied request from an empty
+result and uncertain delivery from an ordinary error. Verify retained data
+and required cleanup after removal. Record mock results, isolated host
+behavior and approved live tests separately.
+
 ## Check a standard OAuth reference
 
 Start with the [OAuth v1 contract](../specifications/oauth/v1/README.md).
@@ -222,7 +252,7 @@ From the tools root, create a temporary connector-only test component.
 The snapshot and the independently supplied source record stay outside it.
 
 ~~~sh
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/aides-oauth.XXXXXXXX")
 mkdir -p "$work/component/connector"
 cp conformance/oauth/component.json "$work/component/"
 cp conformance/oauth/connector.json "$work/component/connector/demo.json"
@@ -244,6 +274,36 @@ shown in [source.json](../conformance/oauth/source.json). An optional id
 must also match the manifest. The command checks structure offline and can
 inspect expired or withdrawn records for debugging. It cannot authenticate
 the source, verify the signature or grant access.
+
+Use [the testing SDK](../sdk/testing/index.mts) to exercise the View read
+without any network access. `calls` records dispatches, even if
+access is revoked before a result returns.
+The mock takes a fixed projection and a simulated grant. It cannot verify
+a signature, establish provider identity or approve a real operation.
+
+~~~sh
+node --input-type=module <<'END'
+import assert from 'node:assert/strict'
+import {mockOAuthRead} from './sdk/testing/index.mts'
+import connector from './conformance/oauth/connector.json' with {type:'json'}
+let active = true
+const service = mockOAuthRead(connector, {
+  entry: 'demo', origin: 'https://api.example.com', operation: 'items',
+  projection: {title: 'Synthetic'}, active: () => active
+})
+assert.throws(() => service.read('agent', {}), /denied/)
+assert.throws(() => service.read('view', {path: '/other'}), /denied/)
+assert.deepEqual(service.read('view', {}), {title: 'Synthetic'})
+active = false
+assert.throws(() => service.read('view', {}), /denied/)
+assert.deepEqual(service.calls, ['items'])
+END
+~~~
+
+Review the [reserved IDs and origins](../conformance/oauth/reserved.json).
+Test both the connector and the profile. For example, changing the service
+ID to `githubapp` must fail even with an unrelated origin. Changing only the
+API origin to `https://api.github.com` must also fail.
 
 Use the [isolated signing exercise](../registry/README.md#exercise-the-oauth-mirror-offline)
 with a matching native View and synthetic provider before considering a
@@ -400,3 +460,27 @@ for language in en zh-Hans; do
   done
 done
 ~~~
+
+### Verify GitHub bindings in an isolated workspace
+
+Use the [GitHub connection rules](../specifications/v1/README.md#github-pull-request-inspection).
+Keep synthetic data in the offline tests above. Only run the following live
+checks with an approved test build, an authorized account and designated
+private test repositories. Never record device codes, credentials or PR text.
+
+1. Upgrade a fine-grained PAT binding that can read PRs and comments.
+   Verify that it still uses the PAT. Confirm that denied Checks leave the
+   discussion visible and that a read-only binding cannot post.
+2. Connect the reviewed App explicitly through Accounts. Check the App and
+   owner before approving the device request. Use one private repository
+   with a test PR and a check run, plus a second private repository visible
+   to the same test user but excluded from the installation. Verify the
+   first repository's run and conclusion. Reject the second repository even
+   when its name or ID is known. Public reads cannot validate this boundary.
+3. Deny comments independently. Check that authorized runs still appear.
+   Remove repository access, suspend the installation or switch accounts
+   and recheck any prior selection. Verify that expired sessions cannot
+   supply new results. Test cancellation and revocation separately.
+4. Test posting with a simulated service unless a write is explicitly
+   authorized. Change the head after review and verify that delivery stops.
+   Simulate a lost response and check for one receipt and no duplicate post.

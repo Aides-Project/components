@@ -42,8 +42,9 @@ Fastmail registers dynamically under its own host checks. Keep registrations,
 account credentials and review evidence outside component repositories.
 
 The following IDs are reserved even when a service is unavailable.
-The [validator](../../../sdk/testing/oauth.mts) also reserves provider domains
-and their subdomains for both issuer and API origin.
+The [validator](../../../sdk/testing/oauth.mts) also reserves
+[provider domains](../../../conformance/oauth/reserved.json) and their
+subdomains for both issuer and API origin.
 
 ~~~
 fastmail outlook onedrive gmail gmailagent googledrive googledriveagent

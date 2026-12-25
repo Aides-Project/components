@@ -546,6 +546,27 @@ on the final ZIP. A profile reference alone grants no access. Consult the
 [dedicated service rules](../oauth/v1/README.md#dedicated-services) before
 choosing a provider. Never use the prefix to request a built-in adapter.
 
+### Cloudflare services
+
+Use `cloudflare` for the connector entry and connection ID. Declare
+`https://api.cloudflare.com` as the origin and bind one `target` resource.
+A restricted token can request `zone.read` alone. A token status check
+does not prove access to a specific zone. Confirm ownership on use.
+
+Where available, the separate OAuth route requires `account.read` and
+`zone.read`. The host maps `account.read` to `account-settings.read`.
+Request `dns.read` separately to read records. OAuth permits only zone
+listing, zone details and authorized record reads. Never switch to a token
+to retry a denied action.
+
+On a linked View or Widget, use optional, argument-free English labels for
+the `status` field of a `text`, `badge` or `tag` source, or a `result` with
+`itemsKey` set to `summary`. Require the corresponding caller on the operation.
+Use `ui.status.{connected,expired,unavailable}` for account status and
+`ui.status.{ok,empty,partial,restricted,unavailable,rateLimited,accepted,verified,observed}`
+for service summaries. Keep remote row values literal. An accepted request
+still needs verification.
+
 ### Google Drive services
 
 Require stable Aides 0.8.1 or later and v1 on both ends of the connection.
