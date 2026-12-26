@@ -35,11 +35,15 @@ function checkUpdate(payload: OAuthServiceSnapshot, now: number, prior?: OAuthSe
   requireThat(Number.isFinite(now) && Date.parse(payload.issuedAt) <= now + 300_000,'OAuth issued in future')
   requireThat(Date.parse(payload.expiresAt) > now,'OAuth expired')
   if (!prior) return
+  requireThat(payload.schemaVersion >= prior.schemaVersion,'OAuth schema downgrade')
   requireThat(payload.revision >= prior.revision,'OAuth snapshot rollback')
   const profiles = new Map(payload.profiles.map(p=>[p.id,p]))
   for (const old of prior.profiles) {
     const next = profiles.get(old.id)
     requireThat(next,'Keep disabled and withdrawn OAuth profiles')
+    // A mixed v2 snapshot must not silently drop the action-level restrictions
+    // on an existing service, even if the issuer increments both revisions.
+    requireThat(!('actions' in old) || 'actions' in next,'OAuth profile downgrade')
     requireThat(next.revision > old.revision || isDeepStrictEqual(old,next),'OAuth profile rollback or revision conflict')
   }
 }
