@@ -56,7 +56,7 @@
         "issuer":{"$ref":"#/$defs/origin"},
         "authorizationURL":{"$ref":"../v1/payload.json#/$defs/endpoint"},
         "tokenURL":{"$ref":"../v1/payload.json#/$defs/endpoint"},
-        "revocationURL":{"$ref":"../v1/payload.json#/$defs/endpoint"},
+        "revocationURL":{"description":"Only native Airtable requires explicit null for manual revocation. All other profiles require a fixed endpoint."},
         "callbackType":{"const":"loopback"},
         "callbackPath":{"type":"string","pattern":"^/oauth/[a-z][a-z0-9-]{0,54}$"},
         "identityPath":{"$ref":"../v1/payload.json#/$defs/path"},
@@ -70,6 +70,11 @@
         "native":{"const":true},
         "actions":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true}
       },
+      "allOf":[{
+        "if":{"required":["native","id"],"properties":{"native":{"const":true},"id":{"const":"airtable"}}},
+        "then":{"properties":{"revocationURL":{"type":"null"}}},
+        "else":{"properties":{"revocationURL":{"$ref":"../v1/payload.json#/$defs/endpoint"}}}
+      }],
       "if":{"required":["native"]},
       "then":{"properties":{
         "id":{"enum":["todoist","linear","airtable","dropbox","zoom","trakt"]},

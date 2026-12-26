@@ -40,9 +40,16 @@ export function validateOAuthProfile(p:unknown,at='profile'):OAuthServiceProfile
   check(validOrigin(p.issuer),at+'/issuer')
   check(p.clientType==='public' && typeof p.clientID==='string' && /^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/.test(p.clientID),at+'/clientID')
   check(p.callbackType==='loopback' && p.callbackPath==='/oauth/'+p.id,at+'/callbackPath')
+  // Airtable's native client has no token revocation endpoint. A manual
+  // settings page must never be treated as a destination for credentials.
+  const manual=table && p.native===true && p.id==='airtable'
   const endpoints=new Set<string>()
   for (const key of ['authorizationURL','tokenURL','revocationURL']) {
     const url=p[key]
+    if(manual && key==='revocationURL') {
+      check(url===null,at+'/'+key)
+      continue
+    }
     const bases=table && key!=='authorizationURL'?[p.issuer,p.origin]:[p.issuer]
     check(typeof url==='string' && bases.some(base=>url.startsWith(base) && path(url.slice(base.length))),at+'/'+key)
     endpoints.add(url)
@@ -52,7 +59,7 @@ export function validateOAuthProfile(p:unknown,at='profile'):OAuthServiceProfile
   const graphql=table && p.native===true && p.id==='linear' && p.apiRoot==='/graphql' && p.identityPath===p.apiRoot
   check(path(p.identityPath) && (graphql || p.identityPath.startsWith(p.apiRoot+'/')),at+'/identityPath')
   endpoints.add(p.origin+p.identityPath)
-  check(endpoints.size===4,at+'/endpoints')
+  check(endpoints.size===(manual?3:4),at+'/endpoints')
   if(table) {
     validateActions(p,endpoints,at)
     return p as OAuthServiceProfile
