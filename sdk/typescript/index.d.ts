@@ -190,10 +190,15 @@ export interface StandardControl {
   reference?:string[]
 }
 export interface PageOperation {id:string,operation:string,input?:Input,name?:string}
-export type NativePage = PageBody & (
-  | {presentationVersion?:never,translations?:never}
-  | {presentationVersion:2,translations?:Record<string,string>}
-  | {presentationVersion:3|4,translations?:never}
+import type {ChatEntry,ChatPageKind,ChatPresentation,ChatResults} from './chat.js'
+export type * from './chat.js'
+type PageChat<K extends ChatPageKind> = K extends 'widget'
+  ? {chat:readonly [ChatEntry],target:string} | {chat?:ChatResults<'widget'>}
+  : {chat?:ChatPresentation<'view'>}
+export type NativePage<K extends ChatPageKind = ChatPageKind> = PageBody & (
+  | {presentationVersion?:never,translations?:never,chat?:never}
+  | {presentationVersion:2,translations?:Record<string,string>,chat?:never}
+  | ({presentationVersion:3|4,translations?:never} & PageChat<K>)
 )
 export interface PageBody {
   title:string
