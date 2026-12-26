@@ -65,6 +65,15 @@ source, current subject, selected resources and grants.
 A reviewed `native: true` record instead selects the compiled adapter by
 bare service ID. Its actions contain operation, action, scopes, callers and
 uses. Keep transport settings in the reviewed host implementation.
+
+In a v2 profile with `native: true` and `id: "airtable"`, include
+`"revocationURL": null` even for disabled and withdrawn records. This
+signals manual revocation. Disconnect locally and direct the user to
+revoke access in Airtable. Never send tokens to a settings page or
+report provider revocation based on a local disconnect. Every other
+profile requires an endpoint string, including standard profiles with
+the same ID and retained v1 records.
+
 For scheduled refresh use a dedicated `EcosystemSyncOperation` with
 `sync: 1`, `ecosystemServices: 2`, caller `automation`, action `refresh`
 and effects `read` and `outbound`. Obtain separate permission for automation,

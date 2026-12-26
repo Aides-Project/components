@@ -26,19 +26,23 @@ export type OAuthServiceActionV2 = Review & {
   | (Write & {action:'delete',method:'DELETE',parameters:Params})
 )
 
-export type OAuthNativeActionV2 = Review & (
+// A spread of an HTTP action must not satisfy the smaller native shape.
+export type OAuthNativeActionV2 = Review & {method?:never} & (
   | {action:'read',callers:Nonempty<ReadCaller>}
   | {action:'create'|'update'|'delete'|'send',callers:Nonempty<WriteCaller>}
   | {action:'refresh',callers:Nonempty<WriteCaller|'automation'>}
 )
 
-export type OAuthServiceProfileV2 = Omit<OAuthServiceProfileV1,'read'|'minimumCapability'|'scopes'> & {
+export type OAuthServiceProfileV2 = Omit<OAuthServiceProfileV1,'read'|'minimumCapability'|'scopes'|'revocationURL'> & {
   minimumCapability:2
   scopes:Record<string,string>
   refreshPolicy:'rotate'|'retainIfOmitted'
 } & (
-  | {native?:never,actions:Nonempty<OAuthServiceActionV2>}
-  | {native:true,id:OAuthNativeID,actions:Nonempty<OAuthNativeActionV2>}
+  | {native?:never,actions:Nonempty<OAuthServiceActionV2>,revocationURL:string}
+  | ({native:true,actions:Nonempty<OAuthNativeActionV2>} & (
+      | {id:'airtable',revocationURL:null}
+      | {id:Exclude<OAuthNativeID,'airtable'>,revocationURL:string}
+    ))
 )
 export type OAuthServiceProfile = OAuthServiceProfileV1 | OAuthServiceProfileV2
 // One or more profiles must have actions. Retained v1 records may precede them.

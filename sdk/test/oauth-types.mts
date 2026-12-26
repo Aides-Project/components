@@ -1,6 +1,6 @@
 // Compile with tsc --strict --noEmit --module nodenext sdk/test/oauth-types.mts
 import type {
-  OAuthServiceActionV2, OAuthNativeActionV2, OAuthServiceProfile, OAuthServiceProfileV1,
+  OAuthServiceActionV2, OAuthNativeActionV2, OAuthServiceProfile, OAuthServiceProfileV1, OAuthServiceProfileV2,
   OAuthServiceSnapshotV2, OAuthServiceSnapshot, OAuthServiceOperationV2,
   OAuthServiceConnectorV2, Operation, EcosystemSyncOperation, EcosystemRequirements
 } from '../typescript/index.js'
@@ -44,3 +44,29 @@ const invalidCaller:OAuthServiceOperationV2<'update'>['availability']=['widget']
 const invalidABI:EcosystemRequirements={service:2,ecosystemServices:2}
 // @ts-expect-error An operation table cannot grant an unknown use.
 const invalidUse:OAuthNativeActionV2={...refresh,uses:['all']}
+
+// @ts-expect-error A standard HTTP action cannot stand in for a reviewed native action.
+const invalidNativeAction:OAuthNativeActionV2=list
+
+// The native Airtable exception must narrow on both the driver and the ID.
+export function revocation(profile:OAuthServiceProfileV2, legacy:OAuthServiceProfileV1) {
+  if (profile.native && profile.id==='airtable') {
+    const manual:null=profile.revocationURL
+    const {revocationURL,...missing}=profile
+    // @ts-expect-error The signed record must explicitly encode null.
+    const absent:OAuthServiceProfileV2=missing
+    // @ts-expect-error A settings URL cannot receive credentials.
+    const settings:OAuthServiceProfileV2={...profile,revocationURL:'https://example.org/settings'}
+    // @ts-expect-error No other native ID inherits manual revocation.
+    const other:OAuthServiceProfileV2={...profile,id:'linear'}
+    return manual
+  }
+  const endpoint:string=profile.revocationURL
+  if (!profile.native) {
+    // @ts-expect-error A standard profile with the same ID must retain an endpoint.
+    const standard:OAuthServiceProfileV2={...profile,id:'airtable',revocationURL:null}
+  }
+  // @ts-expect-error Legacy records never permit null.
+  const old:OAuthServiceProfileV1={...legacy,revocationURL:null}
+  return endpoint
+}

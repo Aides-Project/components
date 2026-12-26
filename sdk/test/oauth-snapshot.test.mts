@@ -30,3 +30,19 @@ test('SDK parser rejects duplicate keys, unsafe literals, invalid UTF-8 and over
     Buffer.concat([Buffer.from(source),Buffer.alloc(1<<20,32)])
   ]) assert.throws(()=>parseOAuthSnapshot(body),{code:'oauth'})
 })
+
+test('Only the native Airtable record narrows to manual revocation in a mixed snapshot',()=>{
+  const service=current.profiles[0]
+  const manual={...service,id:'airtable',entry:'airtable',declaration:'airtable',callbackPath:'/oauth/airtable',
+    native:true,revocationURL:null,
+    actions:service.actions.map(({operation,action,scopes,callers,uses})=>({operation,action,scopes,callers,uses}))}
+  const old={...legacy.profiles[0],id:'old',entry:'old',declaration:'old',callbackPath:'/oauth/old'}
+  const parse=(profiles:object[])=>parseOAuthSnapshot(Buffer.from(JSON.stringify({...current,profiles})))
+  const result=parse([manual,service,old])
+  assert.deepEqual(result.profiles.map(p=>p.revocationURL),[null,service.revocationURL,old.revocationURL])
+  for (const revocationURL of [undefined,'null',service.revocationURL]) {
+    assert.throws(()=>parse([{...manual,revocationURL},service,old]),{code:'oauth'})
+  }
+  assert.throws(()=>parse([manual,{...service,revocationURL:null},old]),{code:'oauth'})
+  assert.throws(()=>parse([manual,service,{...old,revocationURL:null}]),{code:'oauth'})
+})
