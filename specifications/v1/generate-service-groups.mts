@@ -21,6 +21,17 @@ function operationRule(ids:string[],spec:Row) {
     effects:{...list(effects),minItems:effects.length},
     connection:origin?{const:id}:false,resources:resource?{const:[resource]}:false
   }
+  if(adapter==='storage'){
+    properties.verification=false
+    properties.output={properties:{type:{const:'object'}}}
+    if(action==='commit') {
+      const single={required:['items','minItems','maxItems'],properties:{
+        type:{const:'array'},minItems:{const:1},maxItems:{const:1},
+        items:{...ref('bookmarkRecord'),...sourceRule(id)}
+      }}
+      properties.input=field('properties',field('records',single))
+    }
+  }
   if((id==='discord'||id==='telegram')&&ids.includes('status')) {
     assert.deepEqual(ids,['status'])
     properties.output=ref('botOutput')
@@ -33,9 +44,12 @@ function operationRule(ids:string[],spec:Row) {
   return {required,properties}
 }
 
+function sourceRule(profile:string) {
+  return field('properties',field('source',field('enum',{const:[profile]})))
+}
+
 function bookmarks(profile:string) {
-  const source=field('enum',{const:[profile]})
-  const collection=field('schema',field('properties',field('source',source)))
+  const collection=field('schema',sourceRule(profile))
   return {minItems:1,maxItems:1,items:{
     ...ref('bookmarks'),properties:{id:{const:profile},collections:{items:collection}}
   }}

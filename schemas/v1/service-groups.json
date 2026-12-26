@@ -46,7 +46,9 @@
       }
     },
     "bookmarks":{
+      "additionalProperties":false,
       "properties":{
+        "id":{},"name":{},
         "version":{"const":1},
         "collections":{
           "minItems":1,"maxItems":1,
@@ -54,27 +56,29 @@
             "required":["unique"],
             "properties":{
               "id":{"const":"bookmarks"},"unique":{"const":["id"]},
-              "schema":{
-                "required":["properties","required","additionalProperties"],
-                "properties":{
-                  "additionalProperties":{"const":false},
-                  "required":{"uniqueItems":true,"minItems":9,"items":{
-                    "enum":["id","source","language","title","objectID","revision","fetched","permalink","citation"]
-                  }},
-                  "properties":{
-                    "required":["id","source","language","title","objectID","revision","fetched","permalink","citation"],
-                    "maxProperties":9,
-                    "properties":{
-                      "id":{"const":{"type":"string","format":"uuid"}},
-                      "fetched":{"const":{"type":"string","format":"date-time"}},
-                      "source":{"required":["enum"]}
-                    },
-                    "patternProperties":{".":{"properties":{"type":{"const":"string"}}}}
-                  }
-                }
-              }
-            }
+              "schema":{"$ref":"#/$defs/bookmarkRecord"}
+            },
+            "maxProperties":3
           }
+        }
+      }
+    },
+    "bookmarkRecord":{
+      "required":["type","properties","required","additionalProperties"],"maxProperties":4,
+      "properties":{
+        "type":{"const":"object"},"additionalProperties":{"const":false},
+        "required":{"uniqueItems":true,"minItems":9,"items":{
+          "enum":["id","source","language","title","objectID","revision","fetched","permalink","citation"]
+        }},
+        "properties":{
+          "required":["id","source","language","title","objectID","revision","fetched","permalink","citation"],
+          "maxProperties":9,
+          "properties":{
+            "id":{"required":["format"],"properties":{"format":{"const":"uuid"}}},
+            "fetched":{"required":["format"],"properties":{"format":{"const":"date-time"}}},
+            "source":{"required":["enum"]}
+          },
+          "patternProperties":{".":{"properties":{"type":{"const":"string"}}}}
         }
       }
     }

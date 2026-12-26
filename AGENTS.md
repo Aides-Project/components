@@ -74,8 +74,10 @@ Maintain [the connector schema](schemas/v1/service-groups.json),
 [shared OAuth exclusions](conformance/oauth/reserved.json), the CLI,
 SDK, [positive and negative cases](conformance/service-groups), template
 and host together. Regenerate the shared Google origin constraints with
-`node cli/lib/generate-drive-schema.mts` when needed. Test exact hosts,
-subdomains, both issuer and API substitutions, and each reviewed caller.
+`node cli/lib/generate-drive-schema.mts` when needed. Keep the [grouped route table](specifications/v1/service-group-routes.json)
+aligned with host actions, effects, selectors and callers. Regenerate both
+the [Schema and SDK declarations](docs/development.md#maintain-the-grouped-route-table)
+after changing a row. Test exact hosts, subdomains, both issuer and API substitutions, and each reviewed caller.
 For every source, verify the seven uses separately, including restricted
 derivatives, revoked grants and the unaffected sibling source. Record
 actual eligibility and registration gaps outside component archives.

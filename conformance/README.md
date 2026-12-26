@@ -37,6 +37,13 @@ and `serviceGroupConnectorIssue`. The general host v1 validator checks a
 broader range of operations. Use [caller cases](service-groups/contracts.json)
 to check input, output and declared availability independently of consent.
 
+[Bot status examples](service-groups/bot-status.json) contain independent
+Discord and Telegram connectors. Apply each [negative case](service-groups/bot-invalid.json)
+at the given path relative to the sole operation in a fresh copy of each
+example. Both dedicated checks must reject the mutation. The approved
+projection has five fields. Adding an optional message field, swapping
+the resource or allowing a View must fail. These checks make no request.
+
 [Apple host v1](apple/vectors.json) follows the host.json format above.
 Replay the same connector at the listed minimum in directory, canonical ZIP
 and host checks. Use [the route table](../specifications/v1/apple-routes.json)
