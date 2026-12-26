@@ -10,12 +10,13 @@ import {serviceGroupConnectorIssue} from '../../sdk/testing/index.mts'
 import schema from '../../schemas/v1/service-groups.json' with {type:'json'}
 import routes from '../../specifications/v1/service-group-routes.json' with {type:'json'}
 import {serviceGroupRoutes} from '../../specifications/v1/generate-service-groups.mts'
-import generated from '../../schemas/v1/service-group-routes.json' with {type:'json'}
+import {readFileSync} from 'node:fs'
 import statuses from '../../conformance/service-groups/bot-status.json' with {type:'json'}
 import botInvalid from '../../conformance/service-groups/bot-invalid.json' with {type:'json'}
 import invalid from '../../conformance/service-groups/invalid.json' with {type:'json'}
 import reserved from '../../conformance/oauth/reserved.json' with {type:'json'}
 
+const generated=JSON.parse(readFileSync(new URL('../../schemas/v1/service-group-routes.json',import.meta.url),'utf8'))
 const root=join(import.meta.dirname,'../../conformance/service-groups')
 const files=folder(join(root,'component'))
 const expected={service:1,serviceGroups:1,ecosystemServices:2}
