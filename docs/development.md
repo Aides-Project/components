@@ -315,6 +315,9 @@ write, identify the exact approval and how the host can confirm delivery.
 - For a [standard View read](#check-a-standard-oauth-reference), compare the
   ZIP with an independently obtained profile and source. The test below
   uses synthetic input.
+- For a [v2 action table](#check-an-action-table-offline), compare every
+  exposed action with the separate snapshot. Review caller, scope and use
+  independently. A native action also requires a compiled route.
 - For a [dedicated service](../specifications/oauth/v1/README.md#dedicated-services),
   use the host's exact connector and a build approved for that service,
   purpose and environment. Never bundle client registration files. Running
@@ -573,3 +576,79 @@ private test repositories. Never record device codes, credentials or PR text.
 4. Test posting with a simulated service unless a write is explicitly
    authorized. Change the head after review and verify that delivery stops.
    Simulate a lost response and check for one receipt and no duplicate post.
+
+## Check an action table offline
+
+Use the [v2 contract](../specifications/oauth/v2/README.md) for a standard
+public client that needs several scoped operations. In this synthetic demo,
+`items` pages through a collection and `rename` updates a selected item.
+The package exposes `items` to the View and Widget even though the table
+also allows an Agent. Only the View can submit `rename`. Keep a separate
+confirmation and readback for the update.
+
+Run from the tools root with Node 24.12 or later. Use a fresh directory for
+the package. Keep registration and snapshot files outside it.
+
+~~~sh
+fixture=conformance/oauth/v2
+work=$(mktemp -d "${TMPDIR:-/tmp}/aides-table.XXXXXXXX")
+mkdir -p "$work/component/connector"
+cp "$fixture/component.json" "$work/component/"
+cp "$fixture/connector.json" "$work/component/connector/demo.json"
+node cli/index.mts validate "$work/component"
+node cli/index.mts inspect "$work/component" --json
+node cli/index.mts oauth "$fixture/payload.json" "$work/component" conformance/oauth/source.json
+node cli/index.mts package "$work/component" "$work/dist"
+zip="$work/dist/demo-1.0.0.zip"
+node cli/index.mts verify "$zip" "$zip.sha256"
+node cli/index.mts oauth "$fixture/payload.json" "$zip" conformance/oauth/source.json --json
+~~~
+
+Expect `hostRequirements` to include `service: 1` and `ecosystemServices: 2`.
+The two matching checks should report `check: "structure"` and one match,
+`demo`. A match does not evaluate time, signatures, host registration,
+provider approval or live permission.
+
+Exercise the [SDK checks](../sdk/README.md#check-a-service-declaration)
+in memory. Giving the Widget a write is invalid in the package. Giving
+the Agent that same write could pass the general shape check, so also test
+against the narrower reviewed table.
+
+~~~sh
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {parseOAuthSnapshot} from './sdk/testing/index.mts'
+import {hostIssue} from './sdk/testing/host.mts'
+import {oauthConnectorIssue} from './sdk/testing/oauth.mts'
+import {matchOAuthProfile} from './cli/lib/oauth.mts'
+import {validate} from './cli/lib/validator.mts'
+const fixture = name => readFileSync('conformance/oauth/v2/' + name + '.json')
+const [profile] = parseOAuthSnapshot(fixture('payload')).profiles
+const source = JSON.parse(readFileSync('conformance/oauth/source.json'))
+const connector = JSON.parse(fixture('connector'))
+const rename = connector.operations.find(op => op.id === 'rename')
+const project = () => validate(new Map([
+  ['component.json', fixture('component')],
+  ['connector/demo.json', Buffer.from(JSON.stringify(connector))]
+]))
+assert.equal(oauthConnectorIssue(connector, 'demo'), undefined)
+assert.equal(hostIssue(rename), undefined)
+matchOAuthProfile(profile, project(), source)
+rename.availability = ['widget']
+assert.ok(hostIssue(rename))
+rename.availability = ['agent']
+assert.equal(hostIssue(rename), undefined)
+const wider = project()
+assert.throws(() => matchOAuthProfile(profile, wider, source), {code: 'oauth'})
+JS
+~~~
+
+Check [invalid declarations](../conformance/oauth/v2/invalid.json), the old
+single-read connector and the separate native callback rules with
+`node --test cli/test/oauth-*.test.mts sdk/test/*.test.mts`. Use
+`OAuthServiceConnectorV2` for a standard action table. Narrow the parsed
+profile with `'actions' in profile` and then check `profile.native` before
+reading protocol-specific fields. The v1 `mockOAuthRead` helper cannot run
+an action table. Follow the [isolated host walkthrough](#reproduce-an-isolated-installation)
+for the verified ZIP and report host-dependent skips separately.

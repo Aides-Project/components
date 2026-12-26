@@ -11,7 +11,8 @@ callback URL or session handle belongs in a component, page, log or model input.
 | Need | Registration and authoring path |
 | --- | --- |
 | One fixed GET for a native View, with a public client and a compatible provider | Use a [standard profile](#component-authors). An already compatible host can accept a new reviewed, signed snapshot without a rebuild. |
-| A reserved service, device flow, dynamic registration, Picker, Agent access, writes or provider-specific identity checks | Use a [dedicated host adapter](#dedicated-services) where available. Adding one or changing its approved client requires host review and a new build. |
+| Several fixed HTTP actions, paginated results, Widget or Agent access, or writes on a compatible public client | Review the [v2 action table](../v2/README.md). Keep existing v1 references single-read and View-only. |
+| A reserved service, device flow, dynamic registration, Picker or provider-specific identity checks | Use a [dedicated host adapter](#dedicated-services) where available. Adding one or changing its approved client requires host review and a new build. |
 | A supported API token, internal connection or application password | Declare the existing connector. Let the user select a restricted credential through native account controls. Keep each binding separate. |
 | An Apple device service | Use the [Apple contract](../../v1/README.md#apple-services). Check the selected Mac, signed application, service eligibility and system permission separately. |
 
@@ -86,7 +87,8 @@ substitute a typed token, a generic HTTP declaration or a second destination.
   bindings, scopes and projected data. A language change cannot start a read.
 * The [SDK](../../../sdk/typescript/index.d.ts) provides
   `OAuthServiceConnector`, `OAuthServiceOperation`, `OAuthServiceProfile`
-  and `OAuthServiceSnapshot`. These types describe build inputs. There is no
+  and `OAuthServiceSnapshot`. Use `OAuthServiceProfileV1` and
+  `OAuthServiceSnapshotV1` for v1-only code. These types describe build inputs. There is no
   component script method to perform OAuth or obtain the credential.
 
 Validate the directory and final ZIP with the [offline checks](../../../docs/development.md#check-a-standard-oauth-reference).
