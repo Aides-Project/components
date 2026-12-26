@@ -64,3 +64,33 @@ test('Renaming a connection cannot expose a Drive origin to legacy HTTP, browser
     }
   }
 })
+
+test('The shared Google REST origin only permits dedicated Calendar View, Widget and automatic refresh routes',()=>{
+  const id='googlecalendar',origin='https://www.googleapis.com'
+  const execution={adapter:'host',version:1,capability:'service',action:'read',profile:{id}}
+  const view={id:'events',name:'Events',connection:id,input:{type:'object'},output:{type:'object'},
+    availability:['view','widget'],effects:['read','outbound'],execution}
+  const refresh={...view,id:'sync',execution:{...execution,capability:'sync',action:'refresh'},availability:['automation']}
+  const c={connections:[{id,origin}],operations:[view,refresh]}
+  const packageOf=(c:unknown,entry=id)=>files(c,entry,'0.8.3')
+  validate(unzip(pack(packageOf(c))))
+  assert.throws(()=>validate(files(c,id,'0.8.3-rc.1')),{code:'version'})
+  assert.throws(()=>validate(packageOf(c,'other')),{code:'drive'})
+  const wrong=[
+    {operations:[]},{operations:[view,{...refresh,availability:['view']}]},
+    {connections:[...c.connections,{id:'other',origin}]},
+    {connections:[]},{connections:[{id,origin:'https://example.org'}]},
+    {connections:[{id,origin:'https://drive.googleapis.com'}]},
+    {connections:[{id,origin:origin+'/calendar/v3'}]},
+    {connections:[{id,origin,token:'untrusted'}]},
+    ...[{availability:['agent']},{execution:{...execution,profile:{id:'googlecalendaragent'}}},
+      {execution:{...execution,url:origin+'/drive/v3/files'}},{connection:'googledrive'},
+      {execution:{adapter:'http',method:'GET',url:origin+'/calendar/v3/calendars'}}]
+      .map(patch=>({operations:[{...view,...patch}]}))
+  ]
+  for(const patch of wrong){
+    const updated={...c,...patch}
+    assert(driveConnectorIssue(updated,id))
+    assert.throws(()=>validate(unzip(pack(packageOf(updated)))))
+  }
+})
