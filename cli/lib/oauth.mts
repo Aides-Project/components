@@ -39,7 +39,9 @@ export function validateOAuthProfile(p:unknown,at='profile'):OAuthServiceProfile
   check(validOrigin(p.origin),at+'/origin')
   check(validOrigin(p.issuer),at+'/issuer')
   check(p.clientType==='public' && typeof p.clientID==='string' && /^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/.test(p.clientID),at+'/clientID')
-  check(p.callbackType==='loopback' && p.callbackPath==='/oauth/'+p.id,at+'/callbackPath')
+  const appLink=table && p.native===true && p.id==='trakt'
+  check(p.callbackType===(appLink?'appLink':'loopback'),at+'/callbackType')
+  check(p.callbackPath==='/oauth/'+p.id,at+'/callbackPath')
   // Airtable's native client has no token revocation endpoint. A manual
   // settings page must never be treated as a destination for credentials.
   const manual=table && p.native===true && p.id==='airtable'
