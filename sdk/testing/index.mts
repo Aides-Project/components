@@ -51,3 +51,6 @@ export function mockDataset(initial:Input[], validate:(row:Input)=>boolean) {
 
 export {mockGitHubInspection} from './github.mts'
 export {mockOAuthRead} from './oauth-read.mts'
+// Use the CLI's strict bounded parser for trusted build-time checks. Parsing
+// a snapshot does not verify its signature, freshness or registration.
+export {parseOAuthSnapshot} from '../../cli/lib/oauth.mts'

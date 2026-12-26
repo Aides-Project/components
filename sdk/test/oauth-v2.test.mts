@@ -64,7 +64,7 @@ test('Bounded closed scalar projections allow optional fields and one flat colle
 test('Connector identity, count, destination and v1-only fixture stay isolated',()=>{
   assert.equal(serviceIDV2('a'.repeat(55)),true)
   assert.equal(serviceIDV2('a'.repeat(56)),false)
-  for(const id of ['github','zotero','reader','paperless','immich','homeassistant','openalex','googlebooks'])
+  for(const id of ['github','zotero','reader','paperless','immich','homeassistant','homehistory','openalex','googlebooks'])
     assert.equal(serviceIDV2(id),false,id)
   for(const origin of ['https://api.github.com','https://readwise.io','https://api.zotero.org','https://api.nal.usda.gov']) {
     assert.equal(serviceOriginV2(origin),false)
