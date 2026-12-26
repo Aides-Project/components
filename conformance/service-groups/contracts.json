@@ -1,0 +1,12 @@
+[
+  {"connector":"wikipedia","operation":"search","caller":"view","input":{"language":"en","query":"Lunar eclipse"},"output":{"status":"empty","source":"wikipedia","language":"en","fetched":"2026-01-01T00:00:00Z","items":[],"summary":[{"status":"empty","source":"wikipedia","language":"en","fetched":"2026-01-01T00:00:00Z"}]},"expect":"accept"},
+  {"connector":"wikipedia","operation":"search","caller":"view","input":{"language":"en.example.org","query":"Moon"},"expect":"deny"},
+  {"connector":"wikipedia","operation":"search","caller":"agent","input":{"language":"en","query":"Moon"},"expect":"deny"},
+  {"connector":"asana","operation":"sections","caller":"view","input":{"resource":"asana.12001.12002"},"output":{"resource":"asana.12001.12002","status":"ok","items":[{"id":"12003","title":"New requests"}]},"expect":"accept"},
+  {"connector":"asana","operation":"sections","caller":"view","input":{},"expect":"deny"},
+  {"connector":"asana","operation":"sections","caller":"view","input":{"resource":"asana.12001.12002","tenant":"other"},"expect":"deny"},
+  {"connector":"polar","operation":"sleep","caller":"view","input":{"resource":"sleep","from":"2026-01-01","to":"2026-01-03"},"output":{"source":"Polar","resource":"sleep","from":"2026-01-01","to":"2026-01-03","status":"empty","items":[]},"expect":"accept"},
+  {"connector":"polar","operation":"sleep","caller":"agent","input":{"resource":"sleep","from":"2026-01-01","to":"2026-01-03"},"expect":"deny"},
+  {"connector":"polar","operation":"sleep","caller":"widget","input":{"resource":"sleep","from":"2026-01-01","to":"2026-01-03"},"expect":"deny"},
+  {"connector":"polar","operation":"sleep","caller":"view","input":{"resource":"sleep","from":"2026-01-01","to":"2026-01-03","uses":["storage"]},"expect":"deny"}
+]
