@@ -74,6 +74,7 @@ export function validate(files:Files) {
           fail('version',root+'/minAidesVersion','Require minAidesVersion 0.8.1 for Google Drive.')
         const driveIssue=driveConnectorIssue(data,e.id)
         if (driveIssue) fail('drive',path+'#/'+driveIssue,
+          e.id==='googlecalendar' ? 'Use a dedicated Google Calendar View, Widget or background refresh route.' :
           'Use separate Google Drive View and Agent connectors with the matching dedicated host declarations.')
         connectors.push({id:e.id,...data})
       } else {

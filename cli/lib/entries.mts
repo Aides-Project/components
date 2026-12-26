@@ -6,7 +6,8 @@ import {pageContract} from './page-contract.mts'
 import {presentation} from './presentation.mts'
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
-import {object,entries,fields,str,strings,supportsAppleVersion as supportsVersion081} from './fields.mts'
+import {ecosystemProfile} from './ecosystem.mts'
+import {object,entries,fields,str,strings,supportsHostPatch,supportsAppleVersion as supportsVersion081} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
@@ -69,13 +70,15 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
     }
     if (e.adapter==='host') {
+      if (ecosystemProfile(e.profile?.id) && !supportsHostPatch(minimum,3))
+        fail('version',at,'Require minAidesVersion 0.8.3 for ecosystem services.')
       if (e.capability==='apple' && !supportsVersion081(minimum))
         fail('version',at,'Require minAidesVersion 0.8.1 for Apple host operations.')
       if (!modern)
         fail('version',at,'Require minAidesVersion 0.8.0 for host operations.')
       const issue=hostIssue(op)
       if (issue && typeof e.profile?.id==='string' && e.profile.id.startsWith('oauth.')) fail('oauth',f+'/'+issue,
-        'Use a dedicated View read with a valid standard OAuth service ID. Built-in services require their host adapters.')
+        'Check the dedicated OAuth connector, action, callers and projection. Built-in services require their host adapters.')
       if (issue && e.capability==='apple') fail('host',f+'/'+issue,
         'Use a reviewed Apple profile, operation ID, action, effects and callers. Close all input objects and bind the apple resource.')
       if (issue) fail('host',f+'/'+issue,issue==='execution/profile' && e.capability==='command' && e.action!=='read'

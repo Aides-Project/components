@@ -28,12 +28,21 @@ function syntheticSource(bytes:Buffer):Source {
 function series(initial:OAuthServiceSnapshot):OAuthServiceSnapshot[] {
   const first = initial.profiles[0]
   const name = first.name === 'Preview' ? 'Preview 2' : 'Preview'
-  const read = first.scopes.read === 'items.summary' ? 'items.preview' : 'items.summary'
-  const label = {...first,name,revision:2}
-  const reduced = {...label,scopes:{read},revision:3}
-  const withdrawn = {...reduced,status:'withdrawn' as const,revision:4}
-  const restored = {...first,revision:5}
-  return [first,label,reduced,withdrawn,restored].map(p=>({...initial,revision:p.revision,profiles:[p]}))
+  // Keep every local scope referenced by an action. Change one remote
+  // mapping and let the synthetic provider enforce the narrower grant.
+  const alias = 'actions' in first ? first.actions[0].scopes[0] : 'read'
+  const used = new Set(Object.values(first.scopes))
+  let scope = 'items.summary'
+  for (let i=0; used.has(scope); i++) scope = 'items.preview'+(i || '')
+  return [1,2,3,4,5].map(revision=>{
+    const snapshot = structuredClone(initial)
+    const profile = snapshot.profiles[0]
+    snapshot.revision = profile.revision = revision
+    if (revision >= 2 && revision <= 4) profile.name = name
+    if (revision === 3 || revision === 4) profile.scopes = {...profile.scopes,[alias]:scope}
+    if (revision === 4) profile.status = 'withdrawn'
+    return snapshot
+  })
 }
 
 function mirror(payload:Buffer,registration:Buffer,zip:Buffer,includeSeries:boolean) {

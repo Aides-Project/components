@@ -5,6 +5,7 @@ import type {HostExecution} from '../../sdk/typescript/index.d.ts'
 import {fields,json,type Obj} from './fields.mts'
 import type {Files} from './archive.mts'
 import {matches} from './shapes.mts'
+import {ecosystemProfile} from './ecosystem.mts'
 import {driveProfile} from '../../sdk/testing/drive.mts'
 import {eligible} from '../../sdk/testing/eligibility.mts'
 
@@ -12,13 +13,14 @@ const supported:Record<HostExecution['capability'],HostExecution['version']>={
   file:1,format:1,account:1,content:1,sync:1,service:1,system:1,command:1,model:1,apple:1
 }
 
-// Display markers negotiate rendering support only.
-const advertised={...supported,driveView:1,plotView:1,chatSummary:1}
+// Protocol markers never add executable capabilities.
+const advertised={...supported,driveView:1,plotView:1,chatSummary:1,ecosystemServices:2}
 
-export function manageRequest(action:string,fields:Obj={}){
-  // Debug ZIP installation has a closed set of fields, unlike registry delivery.
+export function manageRequest(action:string,fields:Obj={},required:Record<string,number>={}){
+  // Keep the old debug request shape for packages compatible with legacy hosts.
   const advertise=['catalog','index','bind','page','invoke','approve','automate','connect','rotateAccount','oauthBegin'].includes(action)
-    || (action==='install' && fields.delivery==='registry')
+    || (action==='install' && (fields.delivery==='registry' ||
+      (('zip' in fields || 'token' in fields) && required.ecosystemServices===advertised.ecosystemServices)))
   return {...fields,action,...(advertise?{hostCapabilities:advertised}:{})}
 }
 
@@ -31,6 +33,7 @@ export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages
     assert(Object.hasOwn(supported,capability) && supported[capability as keyof typeof supported]===version,
       'Upgrade the isolated client for this host capability.')
     required[capability]=version
+    if(ecosystemProfile(execution.profile?.id)) required.ecosystemServices=advertised.ecosystemServices
     if(capability==='service') {
       const profile=execution.profile?.id
       const paginated=profile==='onedrive'&&op.id==='browse'&&op.availability?.includes('view')&&

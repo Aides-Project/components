@@ -36,8 +36,9 @@ const listener=createServer().listen(0,'127.0.0.1')
 await once(listener,'listening')
 const address=listener.address()
 assert(address&&typeof address!=='string')
+const port=String(address.port)
 const env={PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:dir,TMPDIR:dir,AIDES_DATA_DIR:data,AIDES_TEST_COMPONENT_ROOT:data,
-  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:String(address.port)}
+  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:port}
 listener.close()
 await once(listener,'close')
 const child=spawn(resolve(executable),['serve'],{env,cwd:dir,stdio:'ignore'})
@@ -47,7 +48,7 @@ process.once('SIGINT',interrupt)
 process.once('SIGTERM',interrupt)
 let token=''
 async function call(route:string,body?:unknown){
-  const res=await fetch('http://127.0.0.1:'+address.port+'/api/v1/'+route,{
+  const res=await fetch('http://127.0.0.1:'+port+'/api/v1/'+route,{
     redirect:'error',signal:AbortSignal.timeout(10000),method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
     headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}
   })
@@ -56,6 +57,7 @@ async function call(route:string,body?:unknown){
 }
 try {
   for(let attempt=0;;attempt++){
+    assert(child.signalCode===null,'Debug server terminated by '+child.signalCode+'. Check the debug executable and its local signature.')
     assert(child.exitCode===null&&child.pid&&attempt<100,'Debug server unavailable')
     if(await call('health').then(v=>v.status==='ok',()=>false)) break
     await delay(100)
@@ -65,7 +67,7 @@ try {
   assert(token)
   const area=randomUUID().toUpperCase()
   await call('areas',{name:'Disposable area',icon:'book',id:area})
-  const api=(action:string,fields={})=>call('components/manage',manageRequest(action,fields))
+  const api=(action:string,fields={},required={})=>call('components/manage',manageRequest(action,fields,required))
   const catalog=()=>api('catalog',{area})
   const edit=async(action:string,fields:object)=>api(action,{revision:(await catalog()).revision,...fields})
   const initial=await catalog(), {workspaceID,installations}=initial
@@ -74,7 +76,7 @@ try {
   async function install(pkg:typeof current,previous?:string){
     const before=await catalog()
     checkServer(before,pkg.required)
-    const result=await api('install',{revision:before.revision,zip:pkg.zip,installation:previous})
+    const result=await api('install',{revision:before.revision,zip:pkg.zip,installation:previous},pkg.required)
     assert(result.installation && (!previous || previous===result.installation))
     checkInstallation(await catalog(),pkg.required,result.installation,result.generation)
     return result
@@ -116,7 +118,7 @@ try {
   if(dataset) assert(final.datasets.some((s:any)=>s.id===dataset))
   console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,read:plan?.invocation.operation,retained:!!dataset,uninstalled:true}))
 }finally{
-  if(child.exitCode===null) {
+  if(child.exitCode===null && child.signalCode===null) {
     child.kill('SIGTERM')
     const timer=setTimeout(()=>child.kill('SIGKILL'),5000)
     await stopped

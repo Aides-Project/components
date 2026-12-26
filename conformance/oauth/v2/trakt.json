@@ -1,0 +1,47 @@
+{
+  "kind": "aides.oauth",
+  "schemaVersion": 2,
+  "revision": 1,
+  "issuedAt": "2026-12-23T00:00:00Z",
+  "expiresAt": "2026-12-30T00:00:00Z",
+  "profiles": [
+    {
+      "id": "trakt",
+      "revision": 1,
+      "status": "disabled",
+      "name": "Trakt offline example",
+      "nameZh": "Trakt 离线示例",
+      "minimumCapability": 2,
+      "component": "demo",
+      "repository": "Aides-Project/comp-demo",
+      "repositoryID": 123456,
+      "ownerID": 368857922,
+      "entry": "trakt",
+      "declaration": "trakt",
+      "native": true,
+      "origin": "https://api.trakt.tv",
+      "clientType": "public",
+      "clientID": "public-demo",
+      "issuer": "https://auth.trakt.tv",
+      "authorizationURL": "https://auth.trakt.tv/oauth/authorize",
+      "tokenURL": "https://auth.trakt.tv/oauth/token",
+      "revocationURL": "https://auth.trakt.tv/oauth/revoke",
+      "callbackType": "appLink",
+      "callbackPath": "/oauth/trakt",
+      "identityPath": "/users/settings",
+      "identityField": "uuid",
+      "apiRoot": "/users",
+      "scopes": {"public":"public"},
+      "refreshPolicy": "rotate",
+      "actions": [
+        {
+          "operation": "watchlist",
+          "action": "read",
+          "scopes": ["public"],
+          "callers": ["view"],
+          "uses": ["display"]
+        }
+      ]
+    }
+  ]
+}

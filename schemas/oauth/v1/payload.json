@@ -22,7 +22,7 @@
     },
     "id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,63}$"},
     "name":{"type":"string","minLength":1,"maxLength":160,"pattern":"^\\S(?:.*\\S)?$","not":{"pattern":"[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"}},
-    "reservedOrigin":{"pattern":"^https://(?:[a-z0-9-]+\\.)*(?:(?:fastmail|fastmailusercontent|microsoft|microsoftonline|live|google|gmail|googlemail|googleapis|vercel|cloudflare|github|notion|icloud|me|openai|chatgpt)\\.com|local|localhost|internal|lan|home|invalid|onion)(?:/|$)"},
+    "reservedOrigin":{"pattern":"^https://(?:[a-z0-9-]+\\.)*(?:(?:fastmail|fastmailusercontent|microsoft|microsoftonline|live|google|gmail|googlemail|googleapis|vercel|cloudflare|github|notion|icloud|me|openai|chatgpt|wordpress)\\.com|local|localhost|internal|lan|home|invalid|onion)(?:/|$)"},
     "origin":{"type":"string","maxLength":261,"not":{"$ref":"#/$defs/reservedOrigin"},"pattern":"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"},
     "endpoint":{"type":"string","maxLength":773,"not":{"$ref":"#/$defs/reservedOrigin"},"pattern":"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}(?:/[a-zA-Z0-9_-][a-zA-Z0-9._~-]{0,127})+$"},
     "path":{"type":"string","maxLength":512,"pattern":"^(?:/[a-zA-Z0-9_-][a-zA-Z0-9._~-]{0,127})+$"},

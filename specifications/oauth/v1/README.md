@@ -11,7 +11,8 @@ callback URL or session handle belongs in a component, page, log or model input.
 | Need | Registration and authoring path |
 | --- | --- |
 | One fixed GET for a native View, with a public client and a compatible provider | Use a [standard profile](#component-authors). An already compatible host can accept a new reviewed, signed snapshot without a rebuild. |
-| A reserved service, device flow, dynamic registration, Picker, Agent access, writes or provider-specific identity checks | Use a [dedicated host adapter](#dedicated-services) where available. Adding one or changing its approved client requires host review and a new build. |
+| Several fixed HTTP actions, paginated results, Widget or Agent access, or writes on a compatible public client | Review the [v2 action table](../v2/README.md). Keep existing v1 references single-read and View-only. |
+| A reserved service, device flow, dynamic registration, Picker or provider-specific identity checks | Use a [dedicated host adapter](#dedicated-services) where available. Adding one or changing its approved client requires host review and a new build. |
 | A supported API token, internal connection or application password | Declare the existing connector. Let the user select a restricted credential through native account controls. Keep each binding separate. |
 | An Apple device service | Use the [Apple contract](../../v1/README.md#apple-services). Check the selected Mac, signed application, service eligibility and system permission separately. |
 
@@ -32,6 +33,7 @@ the installed build and its approvals. A component cannot enable a route.
 | Gmail and [Google Drive](../../v1/README.md#google-drive-services) | Four distinct projects and clients per environment. Human REST actions and Agent actions have independent grants for each product. Agent requests use only the reviewed provider MCP tools. Never feed a manual Gmail read to an Agent or use it for background indexing. Drive Picker stays with the corresponding client. Drive Agent access is read-only, local and limited to a private task. |
 | Outlook and OneDrive | Separate delegated clients. Request only the mail actions or file access required. A mail grant cannot authorize a drive root. Recheck each selected root. |
 | Cloudflare | A restricted API token and optional OAuth are independent. Check the selected account and zone. Read DNS records only with the additional grant. |
+| [WordPress.com REST](https://developer.wordpress.com/docs/api/oauth2/) | The authorization code exchange requires a confidential client. Keep WordPress.com and its subdomains outside both public-client tables. Leave this path disabled until a trusted exchange service is reviewed. The local WordPress application-password connection is for self-hosted sites only. |
 | Vercel | Sign-in establishes identity. Read access also requires approved API permissions for the selected team, project and operation. Never substitute a personal token. |
 
 For a dedicated client, host maintainers review the public client identity,
@@ -85,7 +87,8 @@ substitute a typed token, a generic HTTP declaration or a second destination.
   bindings, scopes and projected data. A language change cannot start a read.
 * The [SDK](../../../sdk/typescript/index.d.ts) provides
   `OAuthServiceConnector`, `OAuthServiceOperation`, `OAuthServiceProfile`
-  and `OAuthServiceSnapshot`. These types describe build inputs. There is no
+  and `OAuthServiceSnapshot`. Use `OAuthServiceProfileV1` and
+  `OAuthServiceSnapshotV1` for v1-only code. These types describe build inputs. There is no
   component script method to perform OAuth or obtain the credential.
 
 Validate the directory and final ZIP with the [offline checks](../../../docs/development.md#check-a-standard-oauth-reference).

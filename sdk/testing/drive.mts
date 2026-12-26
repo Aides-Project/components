@@ -141,7 +141,23 @@ export function referencesDrive(op:Obj):boolean {
   return driveProfile(op.connection)||driveProfile(op.execution?.profile?.id)||endpoint(op.execution?.url)
 }
 
+// Google Calendar shares one API hostname, never a Drive grant. The package
+// validator also checks the host ABI, action/effects and 0.8.3 version floor.
+export const calendarOrigin='https://www.googleapis.com'
 export function driveConnectorIssue(c:Obj,entry:string):string|undefined {
+  if(entry==='googlecalendar') {
+    if(!same(c.connections,[{id:entry,origin:calendarOrigin}])) return 'connections'
+    if(!Array.isArray(c.operations) || !c.operations.length) return 'operations'
+    for(const [i,op] of c.operations.entries()) {
+      const e=op.execution
+      if(op.connection!==entry || e?.adapter!=='host' || e.version!==1 || e.profile?.id!==entry ||
+          'url' in e || !Array.isArray(op.availability) || !op.availability.length ||
+          !(e.capability==='service' && op.availability.every((v:string)=>['view','widget'].includes(v)) ||
+            e.capability==='sync' && e.action==='refresh' && same(op.availability,['automation'])))
+        return 'operations/'+i
+    }
+    return
+  }
   if(!driveProfile(entry)) {
     if(c.connections?.some((v:Obj)=>driveProfile(v.id)||endpoint(v.origin))) return 'connections'
     if(c.operations?.some(referencesDrive)) return 'operations'

@@ -213,14 +213,14 @@ function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[
         }
         continue
       }
-      if(e.capability!=='service'||!['googledrive','onedrive'].includes(id)) continue
+      if(e.capability!=='service'||!['googledrive','onedrive','dropbox'].includes(id)) continue
       for(const status of ['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown'])
         labels.add('ui.status.'+status)
       for(const kind of ['external','managed','staged','directory']) labels.add('ui.kind.'+kind)
       for(const value of ['true','false']) labels.add('ui.downloadable.'+value)
       labels.add('ui.type.file')
       labels.add('ui.type.folder')
-      if(id==='onedrive') labels.add('ui.type.version')
+      if(id!=='googledrive') labels.add('ui.type.version')
     }
   }
   return labels
