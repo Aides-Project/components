@@ -33,15 +33,18 @@ export type OAuthNativeActionV2 = Review & {method?:never} & (
   | {action:'refresh',callers:Nonempty<WriteCaller|'automation'>}
 )
 
-export type OAuthServiceProfileV2 = Omit<OAuthServiceProfileV1,'read'|'minimumCapability'|'scopes'|'revocationURL'> & {
+type Loopback = Pick<OAuthServiceProfileV1,'callbackType'|'callbackPath'>
+export type OAuthServiceProfileV2 = Omit<OAuthServiceProfileV1,
+  'read'|'minimumCapability'|'scopes'|'revocationURL'|keyof Loopback> & {
   minimumCapability:2
   scopes:Record<string,string>
   refreshPolicy:'rotate'|'retainIfOmitted'
 } & (
-  | {native?:never,actions:Nonempty<OAuthServiceActionV2>,revocationURL:string}
+  | (Loopback & {native?:never,actions:Nonempty<OAuthServiceActionV2>,revocationURL:string})
   | ({native:true,actions:Nonempty<OAuthNativeActionV2>} & (
-      | {id:'airtable',revocationURL:null}
-      | {id:Exclude<OAuthNativeID,'airtable'>,revocationURL:string}
+      | {id:'trakt',callbackType:'appLink',callbackPath:'/oauth/trakt',revocationURL:string}
+      | (Loopback & {id:'airtable',revocationURL:null})
+      | (Loopback & {id:Exclude<OAuthNativeID,'airtable'|'trakt'>,revocationURL:string})
     ))
 )
 export type OAuthServiceProfile = OAuthServiceProfileV1 | OAuthServiceProfileV2

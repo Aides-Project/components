@@ -70,3 +70,31 @@ export function revocation(profile:OAuthServiceProfileV2, legacy:OAuthServicePro
   const old:OAuthServiceProfileV1={...legacy,revocationURL:null}
   return endpoint
 }
+
+// Narrow a mixed snapshot without assuming that the service ID alone chooses a callback.
+export function callback(profile:OAuthServiceProfile) {
+  if (profile.callbackType==='appLink') {
+    const id:'trakt'=profile.id
+    const native:true=profile.native
+    const path:'/oauth/trakt'=profile.callbackPath
+    const endpoint:string=profile.revocationURL
+    // @ts-expect-error The native driver cannot fall back to a local listener.
+    const listener:OAuthServiceProfile={...profile,callbackType:'loopback'}
+    // @ts-expect-error A signed profile cannot redirect the app link elsewhere.
+    const redirect:OAuthServiceProfile={...profile,callbackPath:'/oauth/other'}
+    // @ts-expect-error Another native provider cannot borrow the Trakt callback.
+    const provider:OAuthServiceProfile={...profile,id:'linear'}
+    // @ts-expect-error The Airtable revocation rule cannot transfer to Trakt.
+    const manual:OAuthServiceProfile={...profile,revocationURL:null}
+    return {id,native,path,endpoint}
+  }
+  const loopback:'loopback'=profile.callbackType
+  if ('read' in profile) {
+    // @ts-expect-error Retained v1 records always use loopback, even with the same ID.
+    const old:OAuthServiceProfile={...profile,id:'trakt',callbackPath:'/oauth/trakt',callbackType:'appLink'}
+  } else if (!profile.native) {
+    // @ts-expect-error A standard v2 profile cannot use the native callback.
+    const standard:OAuthServiceProfile={...profile,id:'trakt',callbackPath:'/oauth/trakt',callbackType:'appLink'}
+  }
+  return loopback
+}
