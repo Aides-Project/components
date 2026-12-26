@@ -37,6 +37,42 @@ The original `OAuthServiceConnector` and `OAuthServiceOperation` keep the
 single `oauth.<service>` View read. Use `mockOAuthRead` only for this form.
 A v2 operation cannot be simulated by falling back to that mock.
 
+## Check a grouped source
+
+Use [ServiceGroupConnector and ServiceGroupOperation](typescript/service-groups.d.ts)
+for one dedicated source. Each signed-in source has its own entry, profile,
+connection and exact host origin. A public read such as Wikipedia omits
+the connection. A bound Nextcloud, Mastodon or Shopify declaration contains
+the reviewed placeholder only. Configure the actual instance or tenant in
+the host. A source and its Agent alias never share authorization.
+
+Use stable `minAidesVersion` 0.8.3 or later. Keep the manifest and host
+execution at version 1. Check `ServiceGroupRequirements` against the
+inspection output for the whole installation. Expect `serviceGroups: 1`
+and `ecosystemServices: 2` alongside the requested capabilities. Neither
+marker is executable. A `ServiceGroupProfile` identifies a wire requirement.
+Only reviewed entries can be used in a connector. Both standard OAuth
+versions reserve all group names and their single Agent suffix.
+
+Run this offline from the tools root with a local JSON declaration.
+
+~~~sh
+node --input-type=module - /path/to/connector/ga4.json ga4 <<'END'
+import {readFileSync} from 'node:fs'
+import {serviceGroupConnectorIssue} from './sdk/testing/index.mts'
+const [path,entry]=process.argv.slice(2)
+const issue=serviceGroupConnectorIssue(JSON.parse(readFileSync(path,'utf8')),entry)
+if (issue) throw new Error('Check '+issue)
+END
+~~~
+
+The helper checks the source binding, resource references, generic host
+ABI and caller restrictions including native-only health and bot results.
+Check each source independently. Validate the complete package and ZIP
+with the CLI. Only the host can verify a compiled operation, accepted
+input, output projection, resource, live account and data-use consent.
+Keep an unavailable source disabled without disturbing other grants.
+
 ## Inspect a snapshot offline
 
 Use the shared parser from the repository root with Node 24.12 or later.
@@ -94,7 +130,7 @@ preserve pending edits when the source revision changes.
 
 ~~~sh
 node --test sdk/test/*.test.mts cli/test/oauth*.test.mts
-tsc --strict --noEmit --module nodenext sdk/test/oauth-types.mts
+tsc --strict --noEmit --module nodenext sdk/test/*-types.mts
 fixture=conformance/oauth/v2
 work=$(mktemp -d)
 mkdir -p "$work/package/connector"
