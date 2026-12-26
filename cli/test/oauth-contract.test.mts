@@ -36,6 +36,7 @@ test('Strict source bytes, revisions, names, endpoints, bounded projection and r
       Buffer.alloc(1_048_577),Buffer.from([0xff,0xfe])])
     assert.throws(()=>parseOAuthSnapshot(malformed),{code:'oauth'})
   const alias=(id:string)=>({...profile,id,entry:id,declaration:id,callbackPath:'/oauth/'+id})
+  assert('read' in profile)
   const {nameZh,...english}=profile
   validateOAuthProfile({...english,minimumCapability:2,status:'disabled'})
   validateOAuthProfile({...english,status:'withdrawn'})
