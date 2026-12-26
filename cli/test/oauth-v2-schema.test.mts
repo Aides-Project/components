@@ -44,3 +44,12 @@ test('Reference constraints apply separately to retained OAuth v1 and new v2 ope
   assert.equal(reference.$defs.connector.then.properties.operations.maxItems,32)
   assert.deepEqual(reference.$defs.host.then.properties.resources.const,['service'])
 })
+
+test('Only the native Airtable schema requires a present, null revocation endpoint',()=>{
+  const {profile}=schema.$defs
+  const rule=profile.allOf.find(branch=>'revocationURL' in branch.then.properties)
+  assert(profile.required.includes('revocationURL'))
+  assert.deepEqual(rule?.if,{required:['native','id'],properties:{native:{const:true},id:{const:'airtable'}}})
+  assert.deepEqual(rule?.then.properties.revocationURL,{type:'null'})
+  assert.deepEqual(rule?.else.properties.revocationURL,profile.properties.tokenURL)
+})
