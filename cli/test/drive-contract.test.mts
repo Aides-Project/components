@@ -65,7 +65,7 @@ test('Renaming a connection cannot expose a Drive origin to legacy HTTP, browser
   }
 })
 
-test('The shared Google REST origin only permits dedicated Calendar View, Widget and automatic refresh routes',()=>{
+test('Google Calendar keeps its dedicated View, Widget and automatic refresh routes',()=>{
   const id='googlecalendar',origin='https://www.googleapis.com'
   const execution={adapter:'host',version:1,capability:'service',action:'read',profile:{id}}
   const view={id:'events',name:'Events',connection:id,input:{type:'object'},output:{type:'object'},
@@ -92,5 +92,43 @@ test('The shared Google REST origin only permits dedicated Calendar View, Widget
     const updated={...c,...patch}
     assert(driveConnectorIssue(updated,id))
     assert.throws(()=>validate(unzip(pack(packageOf(updated)))))
+  }
+})
+
+test('Search Console and Blogger keep distinct clients on the shared Google origin',()=>{
+  const origin='https://www.googleapis.com'
+  for(const id of ['searchconsole','searchconsoleagent','blogger']) {
+    const agent=id==='searchconsoleagent'
+    const execution={adapter:'host',version:1,capability:'service',action:'read',profile:{id}}
+    const operation={id:agent?'compare':id==='blogger'?'posts':'report',name:'Read',connection:id,
+      input:{type:'object'},output:{type:'object'},availability:agent?['agent']:['view','widget'],
+      effects:['read','outbound'],execution}
+    const c={connections:[{id,origin}],operations:[operation]}
+    const packaged=(connector:unknown,entry=id)=>unzip(pack(files(connector,entry,'0.8.3')))
+    validate(packaged(c))
+    assert.throws(()=>validate(files(c,id,'0.8.3-rc.1')),{code:'version'})
+    assert.throws(()=>validate(packaged(c,'other')),{code:'drive'})
+    const write={...operation,availability:[agent?'agent':'view'],effects:['create','outbound'],
+      execution:{...execution,action:'create'}}
+    if(id==='blogger') validate(packaged({...c,operations:[write]}))
+    const other=agent?'searchconsole':'searchconsoleagent'
+    const wrong=[
+      {connections:[{id,origin:'https://analyticsdata.googleapis.com'}]},
+      {connections:[{id,origin:origin+'/drive/v3'}]},
+      {connections:[{id,origin,token:'sample'}]},
+      {connections:[...c.connections,{id:other,origin}]},
+      {operations:[]},
+      ...agent?[{operations:[write]}]:[],
+      ...[{availability:[agent?'view':'agent']},{availability:['agent','view']},{connection:other},
+        {execution:{...execution,profile:{id:other}}},{execution:{...execution,url:origin+'/drive/v3/files'}},
+        {execution:{...execution,capability:'sync',action:'refresh'},availability:['automation']},
+        {execution:{adapter:'http',method:'GET',url:origin+'/drive/v3/files'}}]
+        .map(patch=>({operations:[{...operation,...patch}]}))
+    ]
+    for(const patch of wrong) {
+      const updated={...c,...patch}
+      assert(driveConnectorIssue(updated,id))
+      assert.throws(()=>validate(packaged(updated)))
+    }
   }
 })
