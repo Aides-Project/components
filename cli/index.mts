@@ -23,7 +23,7 @@ function run() {
   if (!command || command==='--help') return {usage:[
     'create <new-directory> <id> --template <template-directory> --description <English sentence>',
     'publication check [repository-root] [--version X.Y.Z]', 'publication about OWNER/comp-ID [--apply]',
-    'init <new-directory> <id>', 'add <directory> <kind> <id>', 'add <directory> view <id> --chat-entry', 'inspect [directory] [new-types.d.ts]',
+    'init <new-directory> <id>', 'add <directory> <kind> <id>', 'add <directory> view <id> --chat-entry', 'inspect [directory-or-zip] [new-types.d.ts]',
     'locales [directory]', 'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture|-] [language]',
     'oauth <payload.json> [<component-or-zip> <source.json>]',
     'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
@@ -43,7 +43,7 @@ function run() {
     const {manifest,locales} = validate(unzip(b))
     return {id:manifest.id,version:manifest.version,sha256:sha256(b),locales}
   }
-  const files = folder(path)
+  const files = command==='inspect' && !lstatSync(path).isDirectory() ? unzip(archive(path)) : folder(path)
   const {manifest,connectors,pages,locales,chatPages} = validate(files)
   const {id,version} = manifest
   if (command==='locales') return {id,locales:locales??null}
