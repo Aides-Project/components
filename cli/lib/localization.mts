@@ -164,6 +164,7 @@ function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[
     const source=connectors.find(c=>c.id===card.connector)
     const op=source?.operations?.find((o:Obj)=>o.id===card.operation)
     if(!op) continue
+    labels.add('op.'+op.id)
     for(const path of card.fields) {
       const leaf=path.split('.').at(-1)
       labels.add('field.'+leaf)

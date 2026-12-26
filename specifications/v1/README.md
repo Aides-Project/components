@@ -260,6 +260,11 @@ column labels, formatting and attribution when applicable. Keep all message
 keys in the existing localization slots. Identifiers and result values stay
 literal.
 
+A result card can name its component and source operation with the optional
+static messages `component.name` and `op.<operation>`. For example,
+`op.list` labels the declared `list` operation. Use plain text without
+parameters or plural forms for both names.
+
 For a selected result field without a matching column label, the host can
 use an optional `field.<leaf>` message. For example, `items.status` uses
 `field.status`. If the source operation's output explicitly declares a

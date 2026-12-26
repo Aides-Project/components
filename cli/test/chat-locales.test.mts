@@ -42,7 +42,7 @@ test('Chat counts selected native field names and literal output enum labels onl
 })
 
 test('Native chat labels cannot consume arguments or plurals in English or translations',()=>{
-  for(const key of ['field.kind','ui.status.ok','ui.kind.large']) {
+  for(const key of ['component.name','op.list','field.kind','ui.status.ok','ui.kind.large']) {
     for(const text of ['{name}',{other:'{count} labels'}]) {
       for(const tag of ['en','zh-Hans']) assert.throws(()=>check(files=>{
         explicit(files)
@@ -109,4 +109,22 @@ test('Widget summaries count only declared nested status choices from their sour
     })
   })
   assert.deepEqual(result.unused,['ui.status.ok'])
+})
+
+test('Chat counts the static component and selected operation names without treating every operation as selected',()=>{
+  for(const mode of ['temporary','summary']) {
+    const result=check(files=>{
+      const {operations}=files['connector/local.json']
+      operations.push({...operations[0],id:'unselected'})
+      files['views/panel.json'].chat[0].mode=mode
+      Object.assign(files['locales/en.json'],{'component.name':'Reading','op.list':'List books','op.unselected':'Other'})
+      files['locales/zh-Hans.json']={'op.list':'列出图书'}
+    })
+    assert.deepEqual(result.unused,['op.unselected'])
+    assert(result.coverage['zh-Hans'].missing.includes('component.name'))
+  }
+  const entry=check(files=>{
+    Object.assign(files['locales/en.json'],{'component.name':'Reading','op.list':'List books'})
+  },'entry-only')
+  assert.deepEqual(entry.unused,['op.list'])
 })
