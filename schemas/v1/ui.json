@@ -9,6 +9,7 @@
     "title":{"$ref":"component.json#/$defs/text"},
     "layout":{"type":"array","minItems":1},
     "dataSources":{"$ref":"#/$defs/actions"},
+    "chat":{"$ref":"#/$defs/chat"},
     "actions":{"$ref":"#/$defs/actions"},
     "configuration":{"$ref":"shape.json"},
     "state":{"type":"object"},
@@ -22,7 +23,41 @@
     "presentationVersion":{"enum":[2,3,4]},
     "translations":{"type":"object","maxProperties":256,"propertyNames":{"pattern":"\\S"},"additionalProperties":{"type":"string","pattern":"\\S"}}
   },
+  "dependentSchemas":{
+    "chat":{"required":["presentationVersion"],"properties":{"presentationVersion":{"enum":[3,4]}}}
+  },
   "$defs":{
+    "chat":{
+      "type":"array","minItems":1,"maxItems":8,"uniqueItems":true,
+      "oneOf":[
+        {
+          "maxItems":1,
+          "items":{
+            "type":"object","additionalProperties":false,"required":["mode"],
+            "properties":{"mode":{"const":"entry"}}
+          }
+        },
+        {"items":{"$ref":"#/$defs/chatResult"}}
+      ]
+    },
+    "chatResult":{
+      "type":"object","additionalProperties":false,
+      "required":["mode","connector","operation","layout","fields"],
+      "properties":{
+        "mode":{"enum":["summary","temporary"]},
+        "connector":{"$ref":"component.json#/$defs/id"},
+        "operation":{"$ref":"component.json#/$defs/id"},
+        "layout":{"enum":["list","table","chart","map","text"]},
+        "fields":{
+          "type":"array","minItems":1,"maxItems":12,"uniqueItems":true,
+          "items":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_-]{0,63}(?:\\.[A-Za-z_][A-Za-z0-9_-]{0,63}){0,2}$"}
+        },
+        "action":{"$ref":"component.json#/$defs/id"}
+      },
+      "if":{"properties":{"mode":{"const":"temporary"}}},
+      "then":{"properties":{"action":false}},
+      "else":{"properties":{"layout":{"not":{"const":"map"}}}}
+    },
     "actions":{
       "type":"array",
       "items":{
