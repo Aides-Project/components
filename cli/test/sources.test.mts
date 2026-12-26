@@ -117,6 +117,33 @@ test('each reviewed immutable workflow resolves to its actual revision',async()=
     }
   }
 })
+test('the 0.8.3 tools pin checks tagged SHA-256 documents and keeps new packages in v2', async()=>{
+  const pin='62a415fbe88026cf3556d43ffaf778fe7aac7020'
+  const demo=JSON.parse(readFileSync('conformance/oauth/v2/component.json','utf8'))
+  const pkg=new Map([
+    ['component.json',Buffer.from(JSON.stringify({...demo,id:source.id,version:'1.0.1'}))],
+    ['connector/demo.json',readFileSync('conformance/oauth/v2/connector.json')]
+  ])
+  const f=fixture('sha256',pkg)
+  f.run.referenced_workflows=[{path:'Aides-Project/components/.github/workflows/check.yml@'+pin,sha:pin}]
+  await assert.rejects(resolveChannels(source,{},f.get,f.read),/publication file README/)
+  const docs=new Map([
+    ['README.md',readFileSync('conformance/publication/README.md')],
+    ['CHANGELOG.md',Buffer.from('## 1.0.1\n\n### Fixed\n\n- Show the last observation.\n')]
+  ])
+  for(const [path,bytes] of docs) f.tree.push({
+    path,mode:'100644',type:'blob',size:bytes.length,
+    sha:createHash('sha256').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
+  })
+  const read=async (repo:string,commit:string,path:string)=>docs.get(path) ?? f.read(repo,commit,path)
+  const result=await resolveChannels(source,{},f.get,read)
+  assert.equal(result[1],undefined)
+  assert.equal(result[2]?.toolsCommit,pin)
+  assert.equal(result[2]?.entry.minAidesVersion,'0.8.3')
+  assert.deepEqual(result[2]?.zip,pack(pkg))
+  docs.get('CHANGELOG.md')![0] ^= 1
+  await assert.rejects(resolveChannels(source,{2:result[2]!.entry},f.get,read),/publication blob identity/)
+})
 test('Apple, migration and Drive pins qualify individually, never as mixed references', async()=>{
   const first='f2e094764acd8a3b23902e90431e4d6588d29020'
   const migrations='07850b93df625466e0aa34ba7fdd6c41aa94cb81'
