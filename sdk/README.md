@@ -74,6 +74,15 @@ report provider revocation based on a local disconnect. Every other
 profile requires an endpoint string, including standard profiles with
 the same ID and retained v1 records.
 
+The [disabled Trakt fixture](../conformance/oauth/v2/trakt.json) shows the
+only v2 profile requiring `callbackType: "appLink"`. It selects
+`native: true`, `id: "trakt"` and the exact `callbackPath: "/oauth/trakt"`.
+The host owns the fixed HTTPS redirect and verifies app association.
+Keep sign-in unavailable without that registration. Never fall back to a
+local listener. All other records use `loopback`, including v1 and standard
+v2 records named `trakt`. Narrow on `profile.callbackType` before using
+the native fields.
+
 For scheduled refresh use a dedicated `EcosystemSyncOperation` with
 `sync: 1`, `ecosystemServices: 2`, caller `automation`, action `refresh`
 and effects `read` and `outbound`. Obtain separate permission for automation,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {parseOAuthSnapshot} from '../testing/index.mts'
 import legacy from '../../conformance/oauth/payload.json' with {type:'json'}
+import trakt from '../../conformance/oauth/v2/trakt.json' with {type:'json'}
 import current from '../../conformance/oauth/v2/payload.json' with {type:'json'}
 
 test('Build-time parser preserves mixed revisions and does not invent a v1 read for a v2 record',()=>{
@@ -31,12 +32,13 @@ test('SDK parser rejects duplicate keys, unsafe literals, invalid UTF-8 and over
   ]) assert.throws(()=>parseOAuthSnapshot(body),{code:'oauth'})
 })
 
+const service=current.profiles[0]
+const manual={...service,id:'airtable',entry:'airtable',declaration:'airtable',callbackPath:'/oauth/airtable',
+  native:true,revocationURL:null,
+  actions:service.actions.map(({operation,action,scopes,callers,uses})=>({operation,action,scopes,callers,uses}))}
+const old={...legacy.profiles[0],id:'old',entry:'old',declaration:'old',callbackPath:'/oauth/old'}
+
 test('Only the native Airtable record narrows to manual revocation in a mixed snapshot',()=>{
-  const service=current.profiles[0]
-  const manual={...service,id:'airtable',entry:'airtable',declaration:'airtable',callbackPath:'/oauth/airtable',
-    native:true,revocationURL:null,
-    actions:service.actions.map(({operation,action,scopes,callers,uses})=>({operation,action,scopes,callers,uses}))}
-  const old={...legacy.profiles[0],id:'old',entry:'old',declaration:'old',callbackPath:'/oauth/old'}
   const parse=(profiles:object[])=>parseOAuthSnapshot(Buffer.from(JSON.stringify({...current,profiles})))
   const result=parse([manual,service,old])
   assert.deepEqual(result.profiles.map(p=>p.revocationURL),[null,service.revocationURL,old.revocationURL])
@@ -45,4 +47,24 @@ test('Only the native Airtable record narrows to manual revocation in a mixed sn
   }
   assert.throws(()=>parse([manual,{...service,revocationURL:null},old]),{code:'oauth'})
   assert.throws(()=>parse([manual,service,{...old,revocationURL:null}]),{code:'oauth'})
+})
+
+test('SDK narrows only native Trakt to the fixed app link alongside loopback and manual revocation',()=>{
+  const driver=trakt.profiles[0]
+  const profiles:Record<string,unknown>[]=[manual,service,old,driver]
+  const parse=(rows:object[])=>parseOAuthSnapshot(JSON.stringify({...current,profiles:rows}))
+  const result=parse(profiles)
+  const linked=result.profiles.filter(p=>p.callbackType==='appLink')
+  assert.deepEqual(linked,[driver])
+  assert.equal(linked[0].callbackPath,'/oauth/trakt')
+  assert.equal(linked[0].status,'disabled')
+  assert.equal(result.profiles[0].revocationURL,null)
+  for(const [i,p] of profiles.entries()) {
+    const callbackType=p===driver?'loopback':'appLink'
+    assert.throws(()=>parse(profiles.with(i,{...p,callbackType})),{code:'oauth'})
+  }
+  for(const edit of [{callbackPath:'/oauth/trakt/'},{callbackPath:'https://aides.dev/oauth/trakt'},
+      {callbackType:undefined},{port:43827},{revocationURL:null}]) {
+    assert.throws(()=>parse(profiles.with(-1,{...driver,...edit})),{code:'oauth'})
+  }
 })
