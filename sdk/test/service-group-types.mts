@@ -1,0 +1,48 @@
+import type {
+  HostExecution, Operation, ServiceGroupRequirements, ServiceGroupProfile, ServiceGroupConnector, ServiceGroupOperation
+} from '../typescript/index.js'
+
+const expected:ServiceGroupRequirements={service:1,ecosystemServices:2,serviceGroups:1}
+const content={type:'object' as const,additionalProperties:false,properties:{},required:[]}
+const search={
+  id:'search',name:'Search',input:content,output:content,availability:['view'],effects:['read','outbound'],
+  execution:{adapter:'host',version:1,capability:'service',action:'read',profile:{id:'wikipedia'}}
+} satisfies ServiceGroupOperation<'wikipedia'>
+const publicEntry={operations:[search]} satisfies ServiceGroupConnector
+const health={
+  ...search,id:'sleep',name:'Sleep',connection:'polar',execution:{...search.execution,profile:{id:'polar'}}
+} satisfies ServiceGroupOperation<'polar','read'>
+const privateEntry={connections:[{id:'polar',origin:'https://www.polaraccesslink.com'}],
+  operations:[health]} satisfies ServiceGroupConnector<'polar'>
+const refresh={
+  ...search,id:'refresh',connection:'caldav',availability:['automation'],
+  execution:{...search.execution,capability:'sync',action:'refresh',profile:{id:'caldav'}}
+} satisfies ServiceGroupOperation<'caldav','refresh'>
+const message={
+  ...search,id:'send',connection:'telegram',effects:['outbound','create'],
+  execution:{...search.execution,profile:{id:'telegram'},action:'send'}
+} satisfies ServiceGroupOperation<'telegram','send'>
+const operations:Operation[]=[...publicEntry.operations,...privateEntry.operations,refresh,message]
+
+// @ts-expect-error An installation cannot claim the group marker alone.
+const partial:ServiceGroupRequirements={service:1,serviceGroups:1}
+// @ts-expect-error The marker does not execute.
+const invalid:HostExecution={...search.execution,capability:'serviceGroups'}
+// @ts-expect-error Only one Agent suffix participates in negotiation.
+const repeated:ServiceGroupProfile='ga4agentagent'
+// @ts-expect-error The connector ID cannot replace an OAuth action table or vice versa.
+const proxy:ServiceGroupProfile='oauth.v2.ga4'
+// @ts-expect-error Public reads have no service credential.
+const publicAuth:ServiceGroupOperation<'wikipedia'>={...search,connection:'wikipedia'}
+// @ts-expect-error An account is bound to its own source.
+const other:ServiceGroupOperation<'polar'>={...health,connection:'googlehealth'}
+// @ts-expect-error Health results stay on native detail views.
+const agent:ServiceGroupOperation<'polar'>={...health,availability:['agent']}
+// @ts-expect-error A signed-in connector requires a connection.
+const missing:ServiceGroupConnector<'polar'>={operations:[health]}
+// @ts-expect-error A Widget cannot send.
+const widget:ServiceGroupOperation<'telegram'>={...message,availability:['widget']}
+// @ts-expect-error A scheduled operation receives a distinct grant.
+const view:ServiceGroupOperation<'caldav','refresh'>={...refresh,availability:['view']}
+// @ts-expect-error Account and Agent aliases cannot be mixed.
+const wrongCaller:ServiceGroupOperation<'ga4agent'>['availability']=['view']
