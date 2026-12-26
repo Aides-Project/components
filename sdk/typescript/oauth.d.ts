@@ -76,7 +76,7 @@ export interface OAuthServiceConnectorV2 extends Omit<OAuthServiceConnector,'ope
 
 // The capability marker is negotiated separately. Sync stays on a dedicated
 // host route and never accepts a standard OAuth operation as a substitute.
-export type EcosystemRequirements = {ecosystemServices:2} & (
+export type EcosystemRequirements = {ecosystemServices:2,serviceGroups?:1} & (
   {service:1,sync?:1} | {sync:1,service?:1}
 )
 export interface EcosystemSyncOperation extends Operation {
