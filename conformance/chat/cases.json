@@ -1,0 +1,9 @@
+[
+  {"connector":"local","operation":"list","caller":"agent","input":{"limit":1},"output":{"items":[{"id":"book-1","title":"A Field Guide","pages":120}]},"expect":"accept"},
+  {"connector":"local","operation":"list","caller":"view","input":{"limit":10},"output":{"items":[]},"expect":"accept"},
+  {"connector":"local","operation":"statistics","caller":"agent","input":{},"output":{"count":1},"expect":"accept"},
+  {"connector":"local","operation":"statistics","caller":"view","input":{},"expect":"deny"},
+  {"connector":"local","operation":"list","caller":"widget","input":{"limit":1},"expect":"deny"},
+  {"connector":"local","operation":"list","caller":"agent","input":{"limit":11},"expect":"deny"},
+  {"connector":"local","operation":"statistics","caller":"agent","input":{},"output":{"count":"one"},"expect":"deny"}
+]

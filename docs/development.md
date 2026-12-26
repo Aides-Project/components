@@ -43,6 +43,57 @@ fields from an existing Agent result. Keep the caller list unchanged.
 A Widget entry requires its own target View. Test both the accepted ZIP
 and a rejected field before requesting a new package version.
 
+### Type and test a result summary
+
+The [reading list demo](../conformance/chat/demo.mts) builds a bilingual
+View and an entry-only Widget. Its View shows book titles and page counts
+from an approved `local.list` receipt. The optional `show` action starts
+a separate View read only when the user requests it. Remove `action` for
+a display-only summary. A second, Agent-only operation returns a temporary
+count. The Widget opens the existing View without receiving either grant.
+
+Use [`NativePage<'view'>` or `NativePage<'widget'>`](../sdk/typescript/index.d.ts)
+to check a complete page. Use [`ChatPresentation`](../sdk/typescript/chat.d.ts)
+to type just the `chat` array. For example, a read-only selection is
+
+~~~ts
+import type {ChatPresentation} from './sdk/typescript/index.d.ts'
+
+const chat = [
+  {mode:'summary',connector:'local',operation:'list',layout:'table',
+   fields:['items.title','items.pages']}
+] as const satisfies ChatPresentation<'view'>
+~~~
+
+The types check mode, layout, array lengths, action placement and Widget
+entry targets. Run the CLI on the final JSON to check unique sources,
+identifiers, dependencies, valid output paths and sensitive formats.
+Only the host checks live grants, record versions and receipt expiry.
+Never place credentials, raw results, scripts or fallback text in `chat`.
+
+Run these commands from the tools root. The first command requires a
+local TypeScript compiler. The demo and package checks use only Node.js.
+
+~~~sh
+tsc --strict --noEmit --module nodenext conformance/chat/types.mts conformance/chat/demo.mts
+work=$(mktemp -d)
+node conformance/chat/write.mts "$work/demo"
+node cli/index.mts inspect "$work/demo"
+node cli/index.mts locales "$work/demo"
+node cli/index.mts test "$work/demo" conformance/chat/cases.json
+node cli/index.mts package "$work/demo" "$work"
+zip="$work/demo-chat-1.0.0.zip"
+node cli/index.mts verify "$zip" "$zip.sha256"
+node --test cli/test/chat-*.test.mts
+~~~
+
+With a matching [isolated debug server](#reproduce-an-isolated-installation),
+run `node cli/isolated.mts "$zip" conformance/chat/read.json`. This checks
+a manual View read against an empty disposable dataset, then removes the
+component and verifies that the dataset remains. Separately test an
+authorized Agent result in Chat and revoke its grant. Reopening the reply
+must hide restricted details without issuing another read.
+
 ## Check behavior
 
 Look at [Observations](../examples/observations), an example combining a local dataset with a synthetic HTTP GET and JavaScript. The static contract tests examine declared callers and fixed inputs and outputs. The mock host exercises handler behavior, revocation, stale revisions and failure cases in trusted tests. None of these checks contact a service.
