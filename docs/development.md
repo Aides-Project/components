@@ -672,7 +672,9 @@ pages, registrations or live service permissions.
   and select the exact project in the owning Area.
 * `polar.sleep` requires both a selected metric and user consent. The
   sample result is empty. The read is View-only. Keep health results and
-  their summaries out of Skills, models, Widgets and stored history.
+  their summaries out of Skills, models, package Widget sources and stored
+  history. The [native report](../specifications/v1/README.md#native-health-reports)
+  handles temporary display on explicit request.
 
 Run in a trusted checkout using Node.js 24.12 or later. Validate each
 connector separately before running the whole package through the CLI.
@@ -717,3 +719,27 @@ Confirm that no request leaves the host, cached content disappears and the
 other source still works. Check approvals, actual recipients and persistence
 against the [data-use limits](../specifications/v1/README.md#grouped-source-limits)
 on the host. Report those observations separately from offline validation.
+
+## Maintain the grouped route table
+
+Update [the reviewed rows](../specifications/v1/service-group-routes.json)
+only after checking the host and actual package. Keep review-only rows
+such as AniList out of ordinary packages. Match each operation ID, origin,
+caller, resource and effect. Never promote a local file or bookmark helper
+to a remote service operation. For a new source also update host and client
+negotiation, OAuth reservations and source-specific consent tests.
+
+Run both generators in the tools root and review the resulting changes.
+
+~~~sh
+node specifications/v1/generate-service-groups.mts
+node sdk/typescript/generate-service-groups.mts > sdk/typescript/service-group-routes.d.ts
+node --test cli/test/service-groups*.test.mts sdk/test/service-groups.test.mts
+~~~
+
+Apply [the authoring schema](../schemas/v1/service-groups.json) with a
+local Draft 2020-12 validator. Register all files from `schemas/v1`,
+`schemas/oauth/v1` and `schemas/oauth/v2` by their declared IDs. Use no
+network loader. Compare real connectors and [negative examples](../conformance/README.md)
+with the SDK. Cross-check the bookmark dataset and actual operation
+schemas together. Only an authorized host can validate a live response.

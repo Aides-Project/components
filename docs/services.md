@@ -81,26 +81,56 @@ unavailable actions disabled when the host lacks registration or approval.
 | Confluence | `confluence` | Bind the Cloud site, space and root page separately from Jira. Preserve drafts on page version conflicts. |
 | Miro | `miro` | Select the team and board. Keep board content native and revalidate the target item before editing. |
 | Lark | `feishu`, `lark` | Keep region, tenant, subject, approved folder and account client together. Do not transfer permissions between regions. |
-| Bot Channels | `discord`, `telegram` | Bind a single host-managed bot and authorized conversation. Check the actual sender, audience and subscription before each delivery. Keep external input separate from workspace approval. |
+| Bot Channels | `discord`, `telegram` | Bind one host-managed bot and authorized conversation. Recheck the sender, audience and subscription before sending. Only [local status](../specifications/v1/README.md#bot-status-widgets) is available to a Widget. |
 | Blogger | `blogger` | Match the blog ID and domain. Check the draft version, audience and time zone before confirming publication. |
 | Mastodon | `mastodon` | Bind the public HTTPS instance and stable local account. Review the audience and posting identity explicitly. |
-| Health | `polar`, `googlehealth` | Require separate metric selection and consent. Show readings only in the authorized View. Preserve dates, time zones, devices, missing values and overlapping coverage. |
+| Health | `polar`, `googlehealth` | Start with no selected metrics. Require explicit consent for [native reports](../specifications/v1/README.md#native-health-reports). Preserve dates, time zones, devices, missing values and overlapping coverage. |
 | Stripe | `stripe` | Use a restricted test credential and verify the sandbox account and mode. Only inspect records. No financial actions. |
 | Shopify | `shopify` | Bind one canonical shop domain and user. Check inventory and order access independently. Protected order data requires additional review. |
 | HubSpot | `hubspot` | Select the approved CRM account and reviewed MCP tool. Keep user and object permissions separate. |
 | Xero | `xero` | Bind the selected organization. Preserve reporting period and currency. Keep accounting reconciliation read-only. |
 | Website Analytics | `ga4`, `searchconsole`, `ga4agent`, `searchconsoleagent` | Use the GA4 account/property pair or exact Search Console site. Each Agent entry needs a distinct approved client and local-model grant. Compare intervals and time zones before displaying separate metrics. |
 | Sentry | `sentry` | Bind the organization and project. Redact private event fields before display. |
-| Movies & TV | `anilist` | Public metadata query only. Keep watch history and private library sync out of this route. |
+| Movies & TV | `anilist` | Isolated review example only. Keep the public metadata route disabled and omit it from the ordinary package pending authorization and a reviewed host update. |
 | WebDAV | `nextcloud` | Sign in to the selected deployment through the host. Bind one folder root. Authorize local file selection and saving separately. Preserve the existing WebDAV binding. |
 | Calendar | `caldav` | Select one Nextcloud calendar and check the event version, recurrence and guest effects before changes. |
 | Contacts | `carddav` | Select one Nextcloud address book. Preserve unrelated fields and refuse writes when the card cannot round-trip safely. |
+
+Use the [operation table](../specifications/v1/service-group-routes.json)
+to select a caller. Read access through a View gives no implicit Widget
+or Agent access. In particular, the following rules apply on both clients.
+
+* For Stripe, Shopify, HubSpot, Xero and Sentry, declare only read operations.
+  Widget access is limited respectively to `overdue`, `low`, `due`, `week`
+  and `trend`. None can read these services through an Agent. Keep amounts
+  and source currencies separate. Never combine partial counts into a
+  complete total.
+* HubSpot `due` reuses only a recent foreground count, for up to 60 seconds
+  on the same device and portal with unchanged authorization. Without it,
+  show the sign-in or refresh prompt. A Widget never issues an MCP request.
+* Xero requires an approved PKCE app link, a connected organization and
+  separate reports access for profit and loss. Local unbinding of one
+  organization differs from revoking the entire user connection.
+* Search Console preserves the exact URL prefix or domain property selected
+  in the native account controls. This selector cannot supply a request
+  endpoint. Analytics and Search Console each have an optional Agent
+  `compare` read with an independent account and local-model approval.
+* For an approved external link, use a manual View action and a result
+  column carrying the original reviewed field. The host verifies the row,
+  target and permission and asks the user to confirm. Keep unsupported
+  links as text. A Widget, Skill, cached snapshot or package-supplied URL
+  cannot trigger the jump.
 
 For the three Nextcloud entries, use separate host login flows and
 selections. The same deployment and verified user ID do not authorize a
 second collection. Confirm any changed path or instance again. Use exact
 opaque versions for conditional writes. Preserve local changes and read
-back remote state after a conflict or an interrupted request.
+back remote state after a conflict or an interrupted request. The only
+scheduled operation is a separately approved `refresh` per DAV source.
+CardDAV `status` is Widget-only. Only the native `emails` action may start
+an approved address handoff. Recheck the exact address and version before
+delivery to a local draft or invitation preview. Saving a draft requires
+storage approval. Neither path sends a message or adds a calendar event.
 
 Use [the connector schema](../schemas/v1/service-groups.json) and
 `serviceGroupConnectorIssue` from the [testing SDK](../sdk/testing/index.mts).
@@ -129,8 +159,9 @@ for either platform. Last.fm has no active route.
    `read` and `outbound` for a remote read even without an account.
 2. Bind a View and, when useful, a read-only Widget. Add the selection
    instructions in English and Simplified Chinese under
-   `connector.ENTRY.resourceHint` for a resource selector. Explain where
-   to obtain a stable ID and show a synthetic example. Translate the
+   `connector.ENTRY.resourceHint` for a resource selector. Use the exact
+   manifest entry ID and keep the label free of interpolation arguments.
+   Explain where to obtain a stable ID and show a synthetic example. Translate the
    instructions while preserving exact identifiers, units and versions.
 3. Give the Skill examples of how to choose a source and clarify ambiguity.
    Check the actual Agent caller and [uses](../specifications/v1/README.md#data-uses).

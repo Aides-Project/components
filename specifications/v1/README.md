@@ -695,8 +695,21 @@ using only grouped service reads has the following `hostRequirements`.
 {"service":1,"ecosystemServices":2,"serviceGroups":1}
 ~~~
 
-Use the [authoring schema](../../schemas/v1/service-groups.json) for an
-individual connector. Its `$defs/requirements` checks the relevant part
+Choose a row in the [grouped route table](service-group-routes.json)
+by `profile` and `operation`. The profile names the **connector entry**.
+The operation names its exact ID. Keep the row's adapter, action, capability,
+effects and resource slot. Use a nonempty subset of callers. A null origin
+omits the operation connection. A null resource omits its selector. Match
+the reviewed input, response projection and user-facing surface separately.
+The table describes implemented and review-only routes. It cannot indicate
+live approval, eligibility, pricing or account access.
+
+Apply [the dedicated schema](../../schemas/v1/service-groups.json) during
+authoring, including the generated route constraints. The general connector
+validator covers a wider host protocol. The dedicated check also verifies
+caller placement and fixed origins. Use the SDK for matching the entry ID
+and the CLI for whole-package validation and canonical ZIP checks.
+The dedicated schema’s `$defs/requirements` checks the relevant part
 of the inspection output. Never declare those fields in the manifest or
 use a protocol marker as an operation. A missing or incompatible marker
 prevents activation. Preserve the previous compatible installation and
@@ -714,8 +727,10 @@ profile. Check the compiled operation and caller for each case.
 Place each independent source in its own connector. Use the profile ID as
 the entry ID. For account-based actions use that ID for the single connection
 and each remote operation's `connection`. Bind the reviewed origin and
-resource selector. For Wikipedia, Wikidata, The Met and AniList omit the
-connection and use host-routed `service/read` with both `read` and `outbound`.
+resource selector. For Wikipedia, Wikidata, The Met and the review-only
+AniList declaration omit the connection and use host-routed `service/read`
+with both `read` and `outbound`. AniList stays disabled in the ordinary
+host and Movies & TV package pending approval.
 Keep the host in control of paths, traffic, credentials and response fields.
 Never accept endpoint substitutions, raw protocol text or an arbitrary
 image URL in place of a reviewed selection.
@@ -726,6 +741,67 @@ another. Do not infer access to another tenant, instance, region, device,
 installation or product. Preserve disabled operations across reauthorization
 and upgrades. Before delivery check the binding generation and each
 recipient's permissions again. Discard stale results.
+
+#### Local operations within a grouped connector
+
+Keep at least one grouped host service or sync operation. Local storage
+and file operations omit the service profile and service connection.
+They cannot inherit authority from a nearby remote operation.
+
+* For Wikipedia, Wikidata or The Met, use a local dataset with the same
+  ID as the entry, version 1 and one `bookmarks` collection. Each record
+  has a UUID `id`, `source` matching that entry, `language`, `title`,
+  `objectID`, `revision`, `fetched`, `permalink` and `citation`. Retain
+  attribution and the rights observed at fetch time. Omit article bodies,
+  images and image URLs. Use `storage/list` for `saved` in a View or Widget.
+  Only a View can use `save` (`storage/commit`) or `remove` (`storage/delete`).
+  Require storage consent and a reviewed detail result before saving.
+  Check revisions before editing, including the row version for removal.
+* Nextcloud uses separate local View operations `filelist`, `digest`,
+  `preview` and `save` on the `dav` selector. The server rechecks the
+  temporary download handle and source on use. Saving requires both
+  display and storage approval plus a separate authorized destination.
+
+#### Bot status Widgets
+
+Declare the [closed status read](../../conformance/service-groups/bot-status.json)
+only on a linked Discord or Telegram Widget. Set `availability` to
+`["widget"]` and `resources` to the single profile ID. The input has just
+`resource`, fixed to that ID. The operation keeps the `service/read` effects
+`read` and `outbound`. The host reads local counters without contacting the
+platform. Require an active Area binding, `bot.receive` and `display`.
+All other bot operations are manual View actions.
+
+| Required field | Meaning |
+| --- | --- |
+| `pending` | Nonnegative count of retained undismissed messages in the current authorized bindings across all pages. Exclude pending binding requests. |
+| `unknown` | Nonnegative count of uncertain deliveries to eligible targets with send permission. Zero can also mean no permission. It never proves delivery. |
+| `gap` | Boolean marking possible missed events. |
+| `updated` | Nonnegative integer Unix seconds for the last stream update. Zero means no update yet. |
+| `status` | `connecting`, `ready`, `offline`, `conflict` or `paused`. |
+
+The linked `bot-channels` Widget may localize these five values with
+argument-free `ui.status.VALUE` labels. Keep the returned values unchanged.
+Never add a message, recipient, bot identity or platform event ID to the
+projection. Bind each View to its own profile and use the same ID for each
+action and its operation. Keep inbox and outbox out of Widget sources.
+
+#### Native health reports
+
+In `health`, match each View ID to its connector, `polar` or `googlehealth`.
+Use manual sources with the same ID as the operation. These declare the
+available reports to the native host. Only an explicit native review can
+request an authorized metric. Ordinary page sources, Skills, automation
+and Widget operations cannot read the values.
+
+Keep each Widget linked to its own connector and matching target View.
+Omit actions, data sources and refresh rules. The native tile normally
+shows status. A foreground user can explicitly select one authorized
+metric to see a seven-day average and observed-day count through the
+single matching View. Require the same Area, installation, account,
+device, current revisions and consent. Clear the summary within 60 seconds
+or earlier on expiry, withdrawal, account change, dismissal, lost focus
+or scrolling away. No raw samples, automatic refresh, export or persistence.
 
 ### Data uses
 
