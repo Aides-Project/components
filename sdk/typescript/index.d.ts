@@ -253,7 +253,7 @@ export interface OAuthSource {
   repositoryID:number
   ownerID:number
 }
-export interface OAuthServiceProfile extends OAuthSource {
+export interface OAuthServiceProfileV1 extends OAuthSource {
   id:string
   revision:number
   status:'active'|'disabled'|'withdrawn'
@@ -285,14 +285,15 @@ export interface OAuthServiceProfile extends OAuthSource {
     callers:['view']
   }
 }
-export interface OAuthServiceSnapshot {
+export interface OAuthServiceSnapshotV1 {
   kind:'aides.oauth'
   schemaVersion:1
   revision:number
   issuedAt:string
   expiresAt:string
-  profiles:OAuthServiceProfile[]
+  profiles:OAuthServiceProfileV1[]
 }
+export type * from './oauth.js'
 export interface OAuthServiceOperation extends Operation {
   execution:{adapter:'host',version:1,capability:'service',action:'read',profile:{id:`oauth.${string}`}}
   connection:string
