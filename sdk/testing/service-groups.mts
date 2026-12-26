@@ -1,5 +1,6 @@
 // Check a dedicated service connector during authoring. This never executes
 // an operation or supplies an account, endpoint override, scope or grant.
+import {isDeepStrictEqual as same} from 'node:util'
 import {serviceGroupProfile} from '../../cli/lib/ecosystem.mts'
 import {idPattern} from '../../registry/verify.mts'
 import type {PublicGroupSource,ServiceGroupEntry} from '../typescript/index.d.ts'
@@ -28,6 +29,32 @@ const entryID=(x:unknown):x is ServiceGroupEntry=>typeof x==='string' && service
 const fields=new Set(('id name description aliases keywords examples input output resources connection effects '+
   'availability execution verification limits').split(' '))
 
+function sameNames(value:unknown,names:string[]):boolean {
+  return Array.isArray(value) && value.length===names.length && names.every(name=>value.includes(name))
+}
+
+function closed(value:unknown,keys:string[]):value is Obj {
+  return record(value) && Object.keys(value).length===4 && value.type==='object' &&
+    value.additionalProperties===false && sameNames(value.required,keys) && record(value.properties) &&
+    sameNames(Object.keys(value.properties),keys)
+}
+
+// The only bot Widget reads the host's local counters. Treat even a renamed
+// inbox field or an optional extension as a different, unreviewed projection.
+function botStatusIssue(op:Obj,entry:string):string|undefined {
+  if(op.execution.action!=='read') return 'execution/action'
+  if(!same(op.availability,['widget'])) return 'availability'
+  if(!same(op.resources,[entry])) return 'resources'
+  if(!closed(op.input,['resource']) ||
+      !same(op.input.properties.resource,{type:'string',format:'resource',enum:[entry]})) return 'input'
+  if(!closed(op.output,['pending','unknown','updated','status','gap'])) return 'output'
+  const fields=op.output.properties, status=fields.status
+  if(!same(fields.gap,{type:'boolean'}) ||
+      !['pending','unknown','updated'].every(k=>same(fields[k],{type:'integer',minimum:0})) ||
+      !record(status) || Object.keys(status).length!==2 || status.type!=='string' ||
+      !sameNames(status.enum,['connecting','ready','offline','conflict','paused'])) return 'output'
+}
+
 function operationIssue(op:Obj,entry:ServiceGroupEntry):string|undefined {
   const extra=Object.keys(op).find(key=>!fields.has(key))
   if(extra!==undefined) return extra || 'field'
@@ -44,6 +71,7 @@ function operationIssue(op:Obj,entry:ServiceGroupEntry):string|undefined {
   if(profile?.id!==entry || !['service','sync'].includes(capability)) return 'execution/profile'
   const anonymous=hosts[entry]===null
   if(anonymous ? 'connection' in op : op.connection!==entry) return 'connection'
+  if((entry==='discord'||entry==='telegram') && op.id==='status') return botStatusIssue(op,entry)
   const analytics=['ga4','ga4agent','searchconsole','searchconsoleagent'].includes(entry)
   const health=entry==='googlehealth'||entry==='polar'
   const viewOnly=health||entry==='discord'||entry==='telegram'||entry==='mastodon'

@@ -94,3 +94,28 @@ test('Bound instances use placeholders. A scheduled refresh cannot borrow local 
     }
   }
 })
+
+test('Bot Widgets read only the closed, local status projection for their own channel',()=>{
+  const closed=(properties:Record<string,unknown>)=>({...shape,properties,required:Object.keys(properties)})
+  const count={type:'integer',minimum:0}
+  const status={type:'string',enum:['connecting','ready','offline','conflict','paused']}
+  for(const [id,origin] of [['telegram','https://api.telegram.org'],['discord','https://discord.com']]) {
+    const c=bound(id,origin,operation('status',id,['widget']))
+    const input=closed({resource:{type:'string',format:'resource',enum:[id]}})
+    const output=closed({pending:count,status,gap:{type:'boolean'},unknown:count,updated:count})
+    const op={...c.operations[0],resources:[id],input,output}
+    const check=(edit:object)=>issue({...c,resources:[{id,type:'resource'}],operations:[{...op,...edit}]},id)
+    assert.equal(check({}),undefined)
+    assert.equal(check({output:{...output,required:output.required.toReversed()}}),undefined)
+    for(const edit of [
+      {id:'inbox'},{id:'outbox'},{availability:['view']},{availability:['view','widget']},
+      {resources:[]},{connection:'other'},{effects:['read']},
+      {input:closed({resource:{type:'string',format:'resource',enum:['other']}})},
+      {input:closed({...input.properties,query:{type:'string'}})},
+      {output:closed({...output.properties,text:{type:'string'}})},
+      {output:closed({...output.properties,status:{...status,enum:['ready','text']}})},
+      {output:closed({...output.properties,pending:{type:'string'}})},
+      {output:{...output,additionalProperties:true}},{output:{...output,required:[]}}
+    ]) assert(check(edit))
+  }
+})

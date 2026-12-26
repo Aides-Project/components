@@ -22,7 +22,8 @@ type Descriptor = Omit<Operation,'connection'|'availability'|'execution'|'verifi
 }
 type ReadOnly = PublicGroupSource|'polar'|'googlehealth'|'ga4'|'searchconsole'|'ga4agent'|'searchconsoleagent'
 type Action = 'read'|'create'|'send'|'update'|'delete'|'refresh'
-type ViewOnly = 'polar'|'googlehealth'|'discord'|'telegram'|'mastodon'
+type Bot = 'discord'|'telegram'
+type ViewOnly = 'polar'|'googlehealth'|Bot|'mastodon'
 type NativeOnly = ViewOnly|'asana'|'trello'|'jira'|'confluence'|'miro'|'lark'|'feishu'|'blogger'|'ga4'|'searchconsole'
 type AllowedAction<P> = P extends ReadOnly ? 'read' : P extends NativeOnly ? Exclude<Action,'refresh'> : Action
 type Caller<P,A> = A extends 'refresh' ? 'automation' :
@@ -31,12 +32,27 @@ type Caller<P,A> = A extends 'refresh' ? 'automation' :
   'view' | (A extends 'read' ? 'widget' : never) | (P extends NativeOnly ? never : 'agent')
 type Effect<A> = A extends 'refresh' ? 'read' : A extends 'send' ? 'create' : A
 
+type Closed<F> = {type:'object',properties:F,required:(keyof F & string)[],additionalProperties:false}
+type Counter = {type:'integer',minimum:0}
+type BotStatus<P> = {
+  id:'status'
+  availability:['widget']
+  resources:[P]
+  input:Closed<{resource:{type:'string',format:'resource',enum:[P]}}>
+  output:Closed<{
+    pending:Counter,unknown:Counter,updated:Counter,gap:{type:'boolean'},
+    status:{type:'string',enum:('connecting'|'ready'|'offline'|'conflict'|'paused')[]}
+  }>
+}
+type Surface<P,A> = P extends Bot ? A extends 'read' ?
+  BotStatus<P> | {id:'inbox'|'outbox',availability:['view']} : {availability:['view']} :
+  {availability:Nonempty<Caller<P,A>>}
+
 export type ServiceGroupOperation<P extends ServiceGroupEntry=ServiceGroupEntry,A extends Action=Action> =
   P extends ServiceGroupEntry ? A extends AllowedAction<P> ? Descriptor & {
     execution:{adapter:'host',version:1,profile:{id:P},capability:A extends 'refresh' ? 'sync' : 'service',action:A}
     effects:[Effect<A>,'outbound']|['outbound',Effect<A>]
-    availability:Nonempty<Caller<P,A>>
-  } & (P extends PublicGroupSource ? {connection?:never} : {connection:P}) : never : never
+  } & Surface<P,A> & (P extends PublicGroupSource ? {connection?:never} : {connection:P}) : never : never
 
 // Nextcloud may accompany remote operations with separately authorized local
 // file access. Local file operations have neither a connection nor a profile.

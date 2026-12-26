@@ -46,3 +46,20 @@ const widget:ServiceGroupOperation<'telegram'>={...message,availability:['widget
 const view:ServiceGroupOperation<'caldav','refresh'>={...refresh,availability:['view']}
 // @ts-expect-error Account and Agent aliases cannot be mixed.
 const wrongCaller:ServiceGroupOperation<'ga4agent'>['availability']=['view']
+
+const counter={type:'integer',minimum:0} as const
+const status={
+  ...search,id:'status',connection:'telegram',availability:['widget'],resources:['telegram'],
+  execution:{...search.execution,profile:{id:'telegram'}},
+  input:{type:'object',additionalProperties:false,required:['resource'],
+    properties:{resource:{type:'string',format:'resource',enum:['telegram']}}},
+  output:{type:'object',additionalProperties:false,required:['pending','unknown','updated','status','gap'],
+    properties:{pending:counter,unknown:counter,updated:counter,gap:{type:'boolean'},
+      status:{type:'string',enum:['ready','offline','conflict','paused','connecting']}}}
+} satisfies ServiceGroupOperation<'telegram','read'>
+// @ts-expect-error Inbox contents may never be a Widget projection.
+const inbox:ServiceGroupOperation<'telegram','read'>={...status,id:'inbox'}
+// @ts-expect-error A status Widget cannot borrow another channel's slot.
+const channel:ServiceGroupOperation<'telegram','read'>={...status,resources:['discord']}
+// @ts-expect-error Local counters have an exact projection.
+const missingCounters:ServiceGroupOperation<'telegram','read'>={...status,output:content}
