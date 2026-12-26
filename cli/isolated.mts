@@ -30,17 +30,18 @@ if(prior) assert.equal(current.manifest.id,prior.manifest.id)
 // operation is both a source and an action, also specify trigger: source or action.
 const plan=casePath && casePath!=='-'?
   planRead(current,json(new Map([['fixture',readFileSync(casePath)]]),'fixture','fixture')):undefined
-const dir=realpathSync(mkdtempSync(join(tmpdir(),'aides-host-')))
-const data=join(dir,'workspace')
 const listener=createServer().listen(0,'127.0.0.1')
 await once(listener,'listening')
 const address=listener.address()
 assert(address&&typeof address!=='string')
 const port=String(address.port)
-const env={PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:dir,TMPDIR:dir,AIDES_DATA_DIR:data,AIDES_TEST_COMPONENT_ROOT:data,
-  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:port}
 listener.close()
 await once(listener,'close')
+// A denied loopback bind must leave no temporary workspace behind.
+const dir=realpathSync(mkdtempSync(join(tmpdir(),'aides-host-')))
+const data=join(dir,'workspace')
+const env={PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:dir,TMPDIR:dir,AIDES_DATA_DIR:data,AIDES_TEST_COMPONENT_ROOT:data,
+  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:port}
 const child=spawn(resolve(executable),['serve'],{env,cwd:dir,stdio:'ignore'})
 const stopped=once(child,'exit').catch(()=>[])
 const interrupt=()=>child.kill('SIGTERM')

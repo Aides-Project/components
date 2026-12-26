@@ -16,7 +16,7 @@ const old=new Map([['component.json',bytes(manifest)],['connector/demo.json',byt
 const profiles=[
   ['ga4','analyticsdata.googleapis.com','properties'],
   ['searchconsole','www.googleapis.com','sites'],
-  ['googlehealth','health.googleapis.com','sleep']
+  ['googlehealth','health.googleapis.com','googlesleep']
 ]
 
 // Structural examples only. A compatible host still checks each route, user
