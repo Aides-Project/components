@@ -13,12 +13,12 @@ const workflow = readFileSync(join(tools, '.github/workflows/check.yml'), 'utf8'
 const loop = workflow.split('node tools/cli/index.mts test project/component\n')[1]
   .split('node tools/cli/index.mts locales')[0]
 
-test('The reusable check includes every Apple, Drive, migration and publication suite before package verification', ()=>{
+test('The reusable check includes every chat, Apple, Drive, migration and publication suite before package verification', ()=>{
   const inspect = workflow.indexOf('node tools/cli/index.mts inspect project/component')
   const command = workflow.match(/^ +node --test (tools\/cli\/test\/.+)$/m)
   assert(command && command.index! < inspect)
   const selected = globSync(command[1].replaceAll('tools/cli/test/', '').split(/\s+/), {cwd:import.meta.dirname})
-  for(const pattern of ['apple-*.test.mts','drive-*.test.mts','migration.test.mts','publication-*.test.mts','eligibility.test.mts','host.test.mts']){
+  for(const pattern of ['chat-*.test.mts','apple-*.test.mts','drive-*.test.mts','migration.test.mts','publication-*.test.mts','eligibility.test.mts','host.test.mts']){
     const suites = globSync(pattern, {cwd:import.meta.dirname})
     assert(suites.length, pattern)
     for(const suite of suites) assert(selected.includes(suite), suite)
