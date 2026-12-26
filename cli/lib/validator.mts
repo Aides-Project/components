@@ -75,6 +75,8 @@ export function validate(files:Files) {
         const driveIssue=driveConnectorIssue(data,e.id)
         if (driveIssue) fail('drive',path+'#/'+driveIssue,
           e.id==='googlecalendar' ? 'Use a dedicated Google Calendar View, Widget or background refresh route.' :
+          e.id==='searchconsoleagent' ? 'Use a separate Search Console host connector for Agent reads only.' :
+          e.id==='searchconsole' || e.id==='blogger' ? 'Match the Google service entry, connection and host profile for View or Widget use.' :
           'Use separate Google Drive View and Agent connectors with the matching dedicated host declarations.')
         connectors.push({id:e.id,...data})
       } else {

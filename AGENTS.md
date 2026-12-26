@@ -62,3 +62,22 @@ Keep registration metadata outside the archive. Record local tool revisions
 in review evidence. Do not change a public workflow pin to an unpublished
 commit or a floating branch. Before switching tools, verify the reviewed
 revision, regenerate the template sample and rerun package and host checks.
+
+For a [grouped source](docs/services.md#grouped-sources), run the
+[offline example](docs/development.md#check-grouped-sources-offline).
+Match the exact profile, origin, operation and caller against the host.
+Check both negotiation markers on the source tree, verified archive,
+server and paired client. Keep legacy packages compatible. A new marker
+is never an executable capability or a grant.
+
+Maintain [the connector schema](schemas/v1/service-groups.json),
+[shared OAuth exclusions](conformance/oauth/reserved.json), the CLI,
+SDK, [positive and negative cases](conformance/service-groups), template
+and host together. Regenerate the shared Google origin constraints with
+`node cli/lib/generate-drive-schema.mts` when needed. Keep the [grouped route table](specifications/v1/service-group-routes.json)
+aligned with host actions, effects, selectors and callers. Regenerate both
+the [Schema and SDK declarations](docs/development.md#maintain-the-grouped-route-table)
+after changing a row. Test exact hosts, subdomains, both issuer and API substitutions, and each reviewed caller.
+For every source, verify the seven uses separately, including restricted
+derivatives, revoked grants and the unaffected sibling source. Record
+actual eligibility and registration gaps outside component archives.

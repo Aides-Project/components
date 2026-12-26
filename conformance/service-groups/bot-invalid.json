@@ -1,0 +1,16 @@
+[
+  {"path":["availability"],"value":["view"]},
+  {"path":["availability"],"value":["widget","view"]},
+  {"path":["availability"],"value":["agent"]},
+  {"path":["id"],"value":"inbox"},
+  {"path":["effects"],"value":["read"]},
+  {"path":["resources"],"value":[]},
+  {"path":["input","properties","resource","enum"],"value":["discord","telegram"]},
+  {"path":["input","additionalProperties"],"value":true},
+  {"path":["output","properties","message"],"value":{"type":"string"}},
+  {"path":["output","properties","unknown","minimum"],"value":-1},
+  {"path":["output","properties","status","enum"],"value":["connecting","ready","offline","conflict","paused","delivered"]},
+  {"path":["output","required"],"value":["pending","status","unknown","updated"]},
+  {"path":["output","properties","gap","type"],"value":"integer"},
+  {"path":["output","additionalProperties"],"value":true}
+]

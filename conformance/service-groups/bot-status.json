@@ -1,0 +1,198 @@
+[
+  {
+    "connections": [
+      {
+        "id": "discord",
+        "origin": "https://discord.com"
+      }
+    ],
+    "resources": [
+      {
+        "id": "discord",
+        "type": "resource"
+      }
+    ],
+    "operations": [
+      {
+        "id": "status",
+        "name": "Read local inbox counts and connection status",
+        "aliases": [
+          "查看本地收件数和连接状态"
+        ],
+        "description": "Read this Area’s Discord counters, connection state, gap warning and last update from the workspace host. No message text or identities.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "resource": {
+              "type": "string",
+              "format": "resource",
+              "enum": [
+                "discord"
+              ]
+            }
+          },
+          "required": [
+            "resource"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "connecting",
+                "ready",
+                "offline",
+                "conflict",
+                "paused"
+              ]
+            },
+            "gap": {
+              "type": "boolean"
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "updated": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "pending",
+            "status",
+            "gap",
+            "unknown",
+            "updated"
+          ],
+          "additionalProperties": false
+        },
+        "effects": [
+          "read",
+          "outbound"
+        ],
+        "availability": [
+          "widget"
+        ],
+        "connection": "discord",
+        "execution": {
+          "adapter": "host",
+          "version": 1,
+          "capability": "service",
+          "action": "read",
+          "profile": {
+            "id": "discord"
+          }
+        },
+        "resources": [
+          "discord"
+        ]
+      }
+    ]
+  },
+  {
+    "connections": [
+      {
+        "id": "telegram",
+        "origin": "https://api.telegram.org"
+      }
+    ],
+    "resources": [
+      {
+        "id": "telegram",
+        "type": "resource"
+      }
+    ],
+    "operations": [
+      {
+        "id": "status",
+        "name": "Read local inbox counts and connection status",
+        "aliases": [
+          "查看本地收件数和连接状态"
+        ],
+        "description": "Read this Area’s Telegram counters, connection state, gap warning and last update from the workspace host. No message text or identities.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "resource": {
+              "type": "string",
+              "format": "resource",
+              "enum": [
+                "telegram"
+              ]
+            }
+          },
+          "required": [
+            "resource"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "connecting",
+                "ready",
+                "offline",
+                "conflict",
+                "paused"
+              ]
+            },
+            "gap": {
+              "type": "boolean"
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "updated": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "pending",
+            "status",
+            "gap",
+            "unknown",
+            "updated"
+          ],
+          "additionalProperties": false
+        },
+        "effects": [
+          "read",
+          "outbound"
+        ],
+        "availability": [
+          "widget"
+        ],
+        "connection": "telegram",
+        "execution": {
+          "adapter": "host",
+          "version": 1,
+          "capability": "service",
+          "action": "read",
+          "profile": {
+            "id": "telegram"
+          }
+        },
+        "resources": [
+          "telegram"
+        ]
+      }
+    ]
+  }
+]

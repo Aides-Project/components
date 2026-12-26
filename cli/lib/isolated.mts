@@ -5,7 +5,7 @@ import type {HostExecution} from '../../sdk/typescript/index.d.ts'
 import {fields,json,type Obj} from './fields.mts'
 import type {Files} from './archive.mts'
 import {matches} from './shapes.mts'
-import {ecosystemProfile} from './ecosystem.mts'
+import {ecosystemProfile,serviceGroupProfile} from './ecosystem.mts'
 import {driveProfile} from '../../sdk/testing/drive.mts'
 import {eligible} from '../../sdk/testing/eligibility.mts'
 
@@ -14,7 +14,7 @@ const supported:Record<HostExecution['capability'],HostExecution['version']>={
 }
 
 // Protocol markers never add executable capabilities.
-const advertised={...supported,driveView:1,plotView:1,chatSummary:1,ecosystemServices:2}
+const advertised={...supported,driveView:1,plotView:1,chatSummary:1,ecosystemServices:2,serviceGroups:1}
 
 export function manageRequest(action:string,fields:Obj={},required:Record<string,number>={}){
   // Keep the old debug request shape for packages compatible with legacy hosts.
@@ -33,9 +33,10 @@ export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages
     assert(Object.hasOwn(supported,capability) && supported[capability as keyof typeof supported]===version,
       'Upgrade the isolated client for this host capability.')
     required[capability]=version
-    if(ecosystemProfile(execution.profile?.id)) required.ecosystemServices=advertised.ecosystemServices
+    const profile=execution.profile?.id
+    if(ecosystemProfile(profile)) required.ecosystemServices=advertised.ecosystemServices
+    if(serviceGroupProfile(profile)) required.serviceGroups=advertised.serviceGroups
     if(capability==='service') {
-      const profile=execution.profile?.id
       const paginated=profile==='onedrive'&&op.id==='browse'&&op.availability?.includes('view')&&
         op.input?.properties?.offset?.type==='integer'&&op.output?.properties?.next?.type==='integer'
       if(driveProfile(profile)||paginated) required.driveView=advertised.driveView
@@ -47,8 +48,13 @@ export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages
 }
 
 export function checkServer(catalog:Obj,required:Record<string,number>){
-  for(const [key,version] of Object.entries(required))
+  if(Object.hasOwn(required,'serviceGroups'))
+    assert.equal(required.ecosystemServices,advertised.ecosystemServices,'serviceGroups requires ecosystemServices:2.')
+  for(const [key,version] of Object.entries(required)) {
+    assert(Object.hasOwn(advertised,key) && advertised[key as keyof typeof advertised]===version,
+      'Unknown or incompatible isolated client capability: '+key)
     assert.equal(catalog.hostCapabilities?.[key],version,'Missing or incompatible debug server capability: '+key)
+  }
 }
 
 export function checkInstallation(catalog:Obj,required:Record<string,number>,installation:string,generation:string){

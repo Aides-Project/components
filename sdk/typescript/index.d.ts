@@ -312,3 +312,7 @@ export interface OAuthServiceConnector {
 
 export type {DriveConnector,DriveOperation,DriveInputs,DriveProfile,DriveExport} from './drive.js'
 export type * from './github.js'
+export type {
+  ServiceGroupSource,ServiceGroupProfile,ServiceGroupEntry,PublicGroupSource,
+  ServiceGroupRequirements,ServiceGroupConnector,ServiceGroupOperation
+} from './service-groups.js'

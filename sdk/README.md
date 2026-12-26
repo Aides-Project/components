@@ -37,6 +37,61 @@ The original `OAuthServiceConnector` and `OAuthServiceOperation` keep the
 single `oauth.<service>` View read. Use `mockOAuthRead` only for this form.
 A v2 operation cannot be simulated by falling back to that mock.
 
+## Check a grouped source
+
+Use [ServiceGroupConnector and ServiceGroupOperation](typescript/service-groups.d.ts)
+for one dedicated source. Each signed-in source has its own entry, profile,
+connection and exact host origin. A public read such as Wikipedia omits
+the connection. A bound Nextcloud, Mastodon or Shopify declaration contains
+the reviewed placeholder only. Configure the actual instance or tenant in
+the host. A source and its Agent alias never share authorization.
+
+Use stable `minAidesVersion` 0.8.3 or later. Keep the manifest and host
+execution at version 1. Check `ServiceGroupRequirements` against the
+inspection output for the whole installation. Expect `serviceGroups: 1`
+and `ecosystemServices: 2` alongside the requested capabilities. Neither
+marker is executable. A `ServiceGroupProfile` identifies a wire requirement.
+Only reviewed entries can be used in a connector. Both standard OAuth
+versions reserve all group names and their single Agent suffix.
+
+Run this offline from the tools root with a local JSON declaration.
+
+~~~sh
+node --input-type=module - conformance/service-groups/component/connector/asana.json asana <<'END'
+import {readFileSync} from 'node:fs'
+import {serviceGroupConnectorIssue} from './sdk/testing/index.mts'
+const [path,entry]=process.argv.slice(2)
+const issue=serviceGroupConnectorIssue(JSON.parse(readFileSync(path,'utf8')),entry)
+if (issue) throw new Error('Check '+issue)
+END
+~~~
+
+The [reviewed route table](../specifications/v1/service-group-routes.json)
+fixes the operation, adapter, action, caller ceiling, effects, resource and
+origin for each entry. A declaration may omit operations or callers. Validate
+each connector separately. Use the CLI to validate the package and ZIP.
+Only the host verifies the active route, user, account, data uses and grants.
+
+* Health records stay in the View. Bot Widgets may request only `status`
+  with the channel's own resource and the closed five-field projection.
+  All other bot operations require the View.
+* Each business Widget has a separate approved read. A count cannot authorize
+  the underlying transactions, contacts or issue details.
+* Wikipedia, Wikidata and The Met may include the dedicated local bookmark
+  dataset and matching storage operations. Keep each source separate. The
+  Widget reads saved citations locally. It cannot request articles or images.
+* The AniList types support review fixtures only. A valid declaration
+  does not enable that service in production.
+
+Maintainers regenerate the standalone declaration bundle after checking
+the route table against the host. Copy all `sdk/typescript/*.d.ts` together
+for type-only use. Run the Node helpers from the complete tools checkout.
+
+~~~sh
+node sdk/typescript/generate-service-groups.mts > sdk/typescript/service-group-routes.d.ts
+node --test sdk/test/service-group*.test.mts cli/test/service-groups-schema.test.mts
+~~~
+
 ## Inspect a snapshot offline
 
 Use the shared parser from the repository root with Node 24.12 or later.
@@ -94,7 +149,7 @@ preserve pending edits when the source revision changes.
 
 ~~~sh
 node --test sdk/test/*.test.mts cli/test/oauth*.test.mts
-tsc --strict --noEmit --module nodenext sdk/test/oauth-types.mts
+tsc --strict --noEmit --module nodenext sdk/test/*-types.mts
 fixture=conformance/oauth/v2
 work=$(mktemp -d)
 mkdir -p "$work/package/connector"

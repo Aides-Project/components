@@ -12,7 +12,7 @@ and [manifest](component.json) in the [SDK exercise](../../../sdk/README.md#repr
 
 ## Dedicated sources
 
-[The v2 reservations](reserved.json) mirror the host's `ComponentServiceSource`.
+[The additional v2 reservations](reserved.json) cover legacy dedicated services.
 Each key reserves an exact service ID. A non-null value also reserves that
 exact origin for both API and issuer checks. A null value marks an
 instance-bound service. Keep the SDK, schema and these cases aligned when

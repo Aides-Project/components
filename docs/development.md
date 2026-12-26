@@ -655,3 +655,91 @@ profile with `'actions' in profile` and then check `profile.native` before
 reading protocol-specific fields. The v1 `mockOAuthRead` helper cannot run
 an action table. Follow the [isolated host walkthrough](#reproduce-an-isolated-installation)
 for the verified ZIP and report host-dependent skips separately.
+
+## Check grouped sources offline
+
+Use [the source list](services.md#grouped-sources) to choose each entry,
+then compare the [minimum host and capabilities](../specifications/v1/README.md#grouped-sources).
+The [sample package](../conformance/service-groups/component) contains
+three independent declarations for a static test. It has no accounts,
+pages, registrations or live service permissions.
+
+* `wikipedia.search` accepts a language and query for a public View read.
+  It requires outbound permission even without sign-in.
+* `asana.sections` uses the authorized connection and selected project.
+  The fixture uses the synthetic resource `asana.12001.12002`. In a
+  workspace, choose the reviewed client, grant the necessary read scopes
+  and select the exact project in the owning Area.
+* `polar.sleep` requires both a selected metric and user consent. The
+  sample result is empty. The read is View-only. Keep health results and
+  their summaries out of Skills, models, package Widget sources and stored
+  history. The [native report](../specifications/v1/README.md#native-health-reports)
+  handles temporary display on explicit request.
+
+Run in a trusted checkout using Node.js 24.12 or later. Validate each
+connector separately before running the whole package through the CLI.
+
+~~~sh
+node --input-type=module <<'JS'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {serviceGroupConnectorIssue} from './sdk/testing/index.mts'
+const read = file => JSON.parse(readFileSync('conformance/service-groups/component/' + file))
+for (const {id,entry} of read('component.json').connectors) {
+  assert.equal(serviceGroupConnectorIssue(read(entry), id), undefined)
+}
+const changed = read('connector/polar.json')
+changed.operations[0].availability = ['agent']
+assert.equal(serviceGroupConnectorIssue(changed, 'polar'), 'operations/0/availability')
+JS
+
+fixture=conformance/service-groups
+work=$(mktemp -d)
+node cli/index.mts validate "$fixture/component"
+node cli/index.mts test "$fixture/component" "$fixture/contracts.json"
+node cli/index.mts inspect "$fixture/component" --json > "$work/source.json"
+node cli/index.mts package "$fixture/component" "$work"
+zip="$work/demo-groups-1.0.0.zip"
+node cli/index.mts verify "$zip" "$zip.sha256"
+node cli/index.mts inspect "$zip" --json > "$work/archive.json"
+diff "$work/source.json" "$work/archive.json"
+node --test cli/test/service-groups*.test.mts cli/test/oauth-group-schema.test.mts sdk/test/service-groups.test.mts
+~~~
+
+Expect ten caller and projection cases, identical inspections, and
+`service: 1`, `ecosystemServices: 2` and `serviceGroups: 1` together.
+Repeat with a [matching isolated host](#reproduce-an-isolated-installation)
+by setting `AIDES_DEBUG_SERVER` and running `node cli/isolated.mts "$zip"`.
+This verifies installation and removal. Never pass an outbound operation
+as a local read fixture.
+
+For an actual package, test each reviewed operation against a controlled
+provider. Revoke one source and try a stale selection from a paired client.
+Confirm that no request leaves the host, cached content disappears and the
+other source still works. Check approvals, actual recipients and persistence
+against the [data-use limits](../specifications/v1/README.md#grouped-source-limits)
+on the host. Report those observations separately from offline validation.
+
+## Maintain the grouped route table
+
+Update [the reviewed rows](../specifications/v1/service-group-routes.json)
+only after checking the host and actual package. Keep review-only rows
+such as AniList out of ordinary packages. Match each operation ID, origin,
+caller, resource and effect. Never promote a local file or bookmark helper
+to a remote service operation. For a new source also update host and client
+negotiation, OAuth reservations and source-specific consent tests.
+
+Run both generators in the tools root and review the resulting changes.
+
+~~~sh
+node specifications/v1/generate-service-groups.mts
+node sdk/typescript/generate-service-groups.mts > sdk/typescript/service-group-routes.d.ts
+node --test cli/test/service-groups*.test.mts sdk/test/service-groups.test.mts
+~~~
+
+Apply [the authoring schema](../schemas/v1/service-groups.json) with a
+local Draft 2020-12 validator. Register all files from `schemas/v1`,
+`schemas/oauth/v1` and `schemas/oauth/v2` by their declared IDs. Use no
+network loader. Compare real connectors and [negative examples](../conformance/README.md)
+with the SDK. Cross-check the bookmark dataset and actual operation
+schemas together. Only an authorized host can validate a live response.
