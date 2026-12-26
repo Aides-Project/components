@@ -27,6 +27,16 @@ against the approved profile. Test each [reserved ID and origin](oauth/reserved.
 in the profile and the connector. Check API and issuer origins independently.
 Run the [offline procedure](../docs/development.md#check-a-standard-oauth-reference).
 
+[Grouped service examples](service-groups/component) use real declaration
+shapes with synthetic data. Run [the offline walkthrough](../docs/development.md#check-grouped-sources-offline)
+and compare the source and verified ZIP requirements. Apply each
+[invalid case](service-groups/invalid.json) to a fresh copy of
+`component/connector/ENTRY.json` using its path and replacement value.
+Require rejection by the [dedicated schema](../schemas/v1/service-groups.json)
+and `serviceGroupConnectorIssue`. The general host v1 validator checks a
+broader range of operations. Use [caller cases](service-groups/contracts.json)
+to check input, output and declared availability independently of consent.
+
 [Apple host v1](apple/vectors.json) follows the host.json format above.
 Replay the same connector at the listed minimum in directory, canonical ZIP
 and host checks. Use [the route table](../specifications/v1/apple-routes.json)

@@ -682,6 +682,51 @@ installation generation, version, caller, account, resource, effects and
 purpose after approval, before dispatch and before delivery. A cross-Area
 change needs the owning conversation. A direct read never grants a write.
 
+### Grouped sources
+
+Each [grouped source](../../docs/services.md#grouped-sources) requires
+`serviceGroups: 1` **and** `ecosystemServices: 2` on both peers. Apply the
+stable 0.8.3 floor even for one public query. Derive the requirements
+from every host operation at installation, update and inspection. Keep
+the exact executable capability and version of each operation. A package
+using only grouped service reads has the following `hostRequirements`.
+
+~~~json
+{"service":1,"ecosystemServices":2,"serviceGroups":1}
+~~~
+
+Use the [authoring schema](../../schemas/v1/service-groups.json) for an
+individual connector. Its `$defs/requirements` checks the relevant part
+of the inspection output. Never declare those fields in the manifest or
+use a protocol marker as an operation. A missing or incompatible marker
+prevents activation. Preserve the previous compatible installation and
+request an upgrade. Old profiles, including Home Assistant, retain their
+original requirements when no grouped source is present.
+
+For negotiation and OAuth reservation, match a listed bare profile ID or
+the same ID with one appended `agent`. Use an exact, case-sensitive match.
+The suffix reserves a name. It cannot create a route, authorize a caller
+or convert a native operation to a model read. Only `ga4agent` and
+`searchconsoleagent` currently have separate grouped connector declarations.
+Some other services authorize a distinct Agent operation under the bare
+profile. Check the compiled operation and caller for each case.
+
+Place each independent source in its own connector. Use the profile ID as
+the entry ID. For account-based actions use that ID for the single connection
+and each remote operation's `connection`. Bind the reviewed origin and
+resource selector. For Wikipedia, Wikidata, The Met and AniList omit the
+connection and use host-routed `service/read` with both `read` and `outbound`.
+Keep the host in control of paths, traffic, credentials and response fields.
+Never accept endpoint substitutions, raw protocol text or an arbitrary
+image URL in place of a reviewed selection.
+
+Use a source-specific dependency for a View, Widget or Skill. Users can
+enable, decline, disconnect and reconnect one source without activating
+another. Do not infer access to another tenant, instance, region, device,
+installation or product. Preserve disabled operations across reauthorization
+and upgrades. Before delivery check the binding generation and each
+recipient's permissions again. Discard stale results.
+
 ### Data uses
 
 A managed operation has up to seven independent uses. The server intersects
@@ -715,6 +760,34 @@ before use. For inseparable results retain every source, intersect allowed
 uses and apply the earliest expiry. Recheck all sources before reuse.
 Revocation, an expired source or a changed policy invalidates dependent
 work. Never include credentials in a projection, log, model or fixture.
+
+#### Grouped source limits
+
+These limits apply before checking an individual route, consent or
+provider approval. An empty intersection denies use. Every native read
+requires `display`. All grouped sources exclude `index` and `vector`.
+A remote account or a public URL grants no use on its own.
+
+| Profiles | Additional uses that can be reviewed |
+| --- | --- |
+| `wikipedia`, `wikidata`, `met` | Explicit Agent operations can request the selected local or cloud model. A separate save of an attributed public reference can request storage. Keep the revision, credit and rights. |
+| `ga4agent`, `searchconsoleagent` | Only the approved minimal comparison can go to a local model. Keep each grant separate from native access. |
+| `nextcloud`, `caldav`, `carddav` | A restricted local model projection, storage or scheduled automation can each require additional consent. Check the exact operation, collection and user selection. |
+| All remaining grouped entries, including native analytics, health and bot results | Display only. No reuse in model calls, general storage, sync jobs or forwarded messages. |
+
+Treat a restricted result, its excerpts, charts, rich cards and summaries
+alike. A combined native report requires every contributing read and the
+earliest expiry. On withdrawal invalidate derived results, queued delivery
+and dependent caches. Preserve independent user originals. When one source
+fails, rebuild from the remaining valid inputs and label partial coverage.
+Never present unread or missing values as measured zeros.
+
+For outbound messages, bind the reviewed sender, bot, recipient, conversation,
+fields and expiry separately. External replies and pairing codes cannot
+approve actions or change the binding. Only a valid workspace client can
+confirm it. Keep subscription scope narrow, recheck before dispatch and
+request approval for changed content or recipients. An interrupted send
+requires reconciliation before a retry.
 
 ### Remote MCP
 

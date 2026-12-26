@@ -32,6 +32,10 @@ published versions for subscribers without uploading installation packages.
 
 Production installation uses the signed official catalog. For local testing, follow the [isolated debug walkthrough](docs/development.md#reproduce-an-isolated-installation).
 
+For a component with [independent service sources](docs/services.md#grouped-sources),
+[check an example package offline](docs/development.md#check-grouped-sources-offline).
+It includes a public query, a selected project and a native-only result.
+
 For an external account, [choose a connection](specifications/oauth/v1/README.md#choose-a-connection).
 A standard OAuth profile supports one fixed read from a View.
 Run the [offline reference checks](docs/development.md#check-a-standard-oauth-reference).

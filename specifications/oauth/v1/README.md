@@ -43,16 +43,21 @@ dedicated test builds. A successful test grants no production access.
 Fastmail registers dynamically under its own host checks. Keep registrations,
 account credentials and review evidence outside component repositories.
 
-The following IDs are reserved even when a service is unavailable.
-The [validator](../../../sdk/testing/oauth.mts) also reserves
-[provider domains](../../../conformance/oauth/reserved.json) and their
-subdomains for both issuer and API origin.
+The [reservation list](../../../conformance/oauth/reserved.json) applies to
+both public-client versions even when a dedicated service is unavailable.
+The [validator](../../../sdk/testing/oauth.mts) checks exact IDs in
+`services`, including reviewed Google and Graph products and each
+[grouped source](../../v1/README.md#grouped-sources) with and without
+the single `agent` suffix. Check the issuer, API origin, endpoint hosts
+and package connection independently.
 
-~~~
-fastmail outlook onedrive gmail gmailagent googledrive googledriveagent
-vercel cloudflare github githubapp notion imap smtp icloud icloudsmtp
-webdav rss chatgpt
-~~~
+* `domains` covers each listed domain and every subdomain. This includes
+  `myshopify.com` and individual shops.
+* `hosts` covers only the exact DNS names. For example, `app.asana.com`
+  is protected. A similar name still needs its own registration and
+  review. The host rejects private suffixes independently.
+* The [additional v2 exclusions](../../../conformance/oauth/v2/reserved.json)
+  apply only to action tables. A retained v1 profile still uses v1 rules.
 
 In particular, `oauth.githubapp` is invalid. A renamed entry cannot authorize
 `https://api.github.com`. Apply the same rule to disabled or withdrawn
