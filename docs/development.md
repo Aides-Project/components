@@ -21,6 +21,28 @@ node cli/index.mts verify dist/my-demo-1.0.0.zip dist/my-demo-1.0.0.zip.sha256
 
 The manifest and publishable files live directly under demo. The default directory is component/. Replace the starter Skill, labels and fixture for your own project. The CLI checks existing files before adding entries. Commit local changes before scaffolding. Version 1 is the first public format, so migrate validates version 1 without changing files. It fails for unsupported targets. Keep any user data migration separate and exercise copy, validation, interruption, revision conflict and rollback in an isolated workspace.
 
+## Add a chat entry
+
+Use a new View to offer an explicit way to open the component from Chat.
+The generated entry has no data source or action. It reuses the localized
+View title. The command raises the minimum host to 0.8.3 when necessary.
+Omit `--chat-entry` to keep the ordinary View template.
+
+~~~sh
+node cli/index.mts add demo view panel --chat-entry
+node cli/index.mts inspect demo
+node cli/index.mts locales demo
+node cli/index.mts test demo
+~~~
+
+Check `chatPages` and `hostRequirements.chatSummary` in the inspection output.
+This display capability grants no operation access. For a result summary,
+review the [page contract](../specifications/v1/README.md#chat-summaries) and
+[offline package cases](../conformance/chat-summary.json). Select scalar
+fields from an existing Agent result. Keep the caller list unchanged.
+A Widget entry requires its own target View. Test both the accepted ZIP
+and a rejected field before requesting a new package version.
+
 ## Check behavior
 
 Look at [Observations](../examples/observations), an example combining a local dataset with a synthetic HTTP GET and JavaScript. The static contract tests examine declared callers and fixed inputs and outputs. The mock host exercises handler behavior, revocation, stale revisions and failure cases in trusted tests. None of these checks contact a service.

@@ -22,7 +22,7 @@ function verified(path:string){
   const zip=archive(path)
   assert.equal(sha256(zip),readFileSync(path+'.sha256','utf8').trim().split(/\s+/)[0])
   const files=unzip(zip), parsed=validate(files)
-  return {...parsed,files,required:requirements(parsed.connectors,controlRefs(parsed.manifest,files)),zip:zip.toString('base64')}
+  return {...parsed,files,required:requirements(parsed.connectors,controlRefs(parsed.manifest,files),parsed.chatPages),zip:zip.toString('base64')}
 }
 const current=verified(path), prior=priorPath?verified(priorPath):undefined
 if(prior) assert.equal(current.manifest.id,prior.manifest.id)

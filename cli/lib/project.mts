@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { fail, folder } from './archive.mts'
-import { json as parseJSON } from './fields.mts'
+import { json as parseJSON, supportsHostPatch } from './fields.mts'
 import { idPattern, prefix, validate, type kinds } from './validator.mts'
 
 function json(value:unknown) {
@@ -32,13 +32,14 @@ export function init(path:string,id:string,description?:string) {
   return {id,path:root}
 }
 
-function sample(kind:string,id:string) {
+function sample(kind:string,id:string,chatEntry:boolean) {
   switch (kind) {
     case 'skill': return Buffer.from('---\nname: '+id+'\ndescription: Summarize a supplied text.\n---\n\nAsk for missing text. Produce a concise summary in the original language.\n')
     case 'view':
     case 'widget': {
       const base='@l10n:'+kind+'.'+id+'.'
-      return json({presentationVersion:4,title:base+'title',layout:[{type:'text',text:base+'welcome'}]})
+      return json({presentationVersion:4,title:base+'title',layout:[{type:'text',text:base+'welcome'}],
+        ...(chatEntry && {chat:[{mode:'entry'}]})})
     }
     case 'connector': return json({
       resources:[{id:'documents',type:'documents'}],
@@ -47,11 +48,12 @@ function sample(kind:string,id:string) {
     default: fail('kind','kind','Choose skill, connector, view or widget.')
   }
 }
-export function add(path:string,kind:string,id:string) {
+export function add(path:string,kind:string,id:string,chatEntry=false) {
   requireID(id)
   const files = folder(path)
   const {manifest} = validate(files)
-  const data = sample(kind,id)
+  if(chatEntry && kind!=='view') fail('kind','kind','Create a View for a chat entry.')
+  const data = sample(kind,id,chatEntry)
   const group = (kind+'s') as typeof kinds[number]
   const name = kind==='skill'?'skills/'+id+'/SKILL.md':prefix[group]+'/'+id+'.json'
   if (files.has(name)) fail('exists',name,'Keep the existing file or choose another ID.')
@@ -63,6 +65,7 @@ export function add(path:string,kind:string,id:string) {
   if (ui) {
     const [major,minor]=manifest.minAidesVersion.split('.').map(Number)
     if(major===0 && (minor<8 || /^0\.8\.0-/.test(manifest.minAidesVersion))) manifest.minAidesVersion='0.8.0'
+    if(chatEntry && !supportsHostPatch(manifest.minAidesVersion,3)) manifest.minAidesVersion='0.8.3'
     const dictionary=source?parseJSON(files,english,english):{}
     const base=kind+'.'+id+'.'
     dictionary[base+'title'] ??= id

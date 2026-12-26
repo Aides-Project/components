@@ -23,7 +23,7 @@ function run() {
   if (!command || command==='--help') return {usage:[
     'create <new-directory> <id> --template <template-directory> --description <English sentence>',
     'publication check [repository-root] [--version X.Y.Z]', 'publication about OWNER/comp-ID [--apply]',
-    'init <new-directory> <id>', 'add <directory> <kind> <id>', 'inspect [directory] [new-types.d.ts]',
+    'init <new-directory> <id>', 'add <directory> <kind> <id>', 'add <directory> view <id> --chat-entry', 'inspect [directory] [new-types.d.ts]',
     'locales [directory]', 'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture|-] [language]',
     'oauth <payload.json> [<component-or-zip> <source.json>]',
     'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
@@ -32,7 +32,11 @@ function run() {
   if (command==='publication') return publication(positional.slice(1))
   if (command==='oauth') return checkOAuth(positional.slice(1))
   if (command==='init') return init(path,target)
-  if (command==='add') return add(path,target,extra)
+  if (command==='add') {
+    if(positional.length>4 && (positional.length!==5 || fixture!=='--chat-entry' || target!=='view'))
+      fail('command','add','Only add <directory> view <id> accepts --chat-entry.')
+    return add(path,target,extra,fixture==='--chat-entry')
+  }
   if (command==='verify') {
     const b = archive(path)
     if (target && sha256(b) !== readFileSync(target,'utf8').trim().split(/\s+/)[0]) fail('digest',path,'Verify the SHA-256 checksum.')
@@ -40,7 +44,7 @@ function run() {
     return {id:manifest.id,version:manifest.version,sha256:sha256(b),locales}
   }
   const files = folder(path)
-  const {manifest,connectors,pages,locales} = validate(files)
+  const {manifest,connectors,pages,locales,chatPages} = validate(files)
   const {id,version} = manifest
   if (command==='locales') return {id,locales:locales??null}
   if (command==='preview') {
@@ -54,8 +58,8 @@ function run() {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
     const hostOperations=connectors.flatMap(c=>(c.operations??[]).filter((op:any)=>op.execution.adapter==='host')
       .map((op:any)=>({connector:c.id,operation:op.id,...op.execution})))
-    const hostRequirements=requirements(connectors,controlRefs(manifest,files))
-    return {manifest,pages,locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations}),
+    const hostRequirements=requirements(connectors,controlRefs(manifest,files),chatPages)
+    return {manifest,pages,...(chatPages.length && {chatPages}),locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations}),
       ...(Object.keys(hostRequirements).length && {hostRequirements})}
   }
   if (command==='validate') return {id,version,locales,files:[...files.keys()]}

@@ -13,7 +13,7 @@ const supported:Record<HostExecution['capability'],HostExecution['version']>={
 }
 
 // Display markers negotiate rendering support only.
-const advertised={...supported,driveView:1,plotView:1}
+const advertised={...supported,driveView:1,plotView:1,chatSummary:1}
 
 export function manageRequest(action:string,fields:Obj={}){
   // Debug ZIP installation has a closed set of fields, unlike registry delivery.
@@ -22,7 +22,7 @@ export function manageRequest(action:string,fields:Obj={}){
   return {...fields,action,...(advertise?{hostCapabilities:advertised}:{})}
 }
 
-export function requirements(connectors:Obj[],controls:ControlRef[]=[]){
+export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages:string[]=[]){
   const required:Record<string,number>={}
   for(const connector of connectors) for(const op of connector.operations??[]){
     const {execution}=op
@@ -39,6 +39,7 @@ export function requirements(connectors:Obj[],controls:ControlRef[]=[]){
     }
   }
   if(controls.some(c=>c.node.type!=='map')) required.plotView=advertised.plotView
+  if(chatPages.length) required.chatSummary=advertised.chatSummary
   return required
 }
 

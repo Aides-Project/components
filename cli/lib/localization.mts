@@ -63,6 +63,9 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
         let next='',args=''
         if(role==='page') {
           if(['title','emptyState','errorState','accessibility'].includes(k)) next='message'
+          // Chat has no display strings. Use the page and column messages
+          // already collected here. Keep source IDs and field paths literal.
+          if(k==='chat') next='identifier'
           if(k==='layout') next='control'
           if(['actions','dataSources'].includes(k)) next='operation'
           if(k==='configuration') next='schema'
@@ -234,7 +237,7 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
     }
   }
   const en=locales.get('en')
-  requireText(en,'locales/en.json','Every v3 UI needs the English source dictionary.')
+  requireText(en,'locales/en.json','Every v3 or v4 UI needs the English source dictionary.')
   const optional=['component.name','component.description','ui.previous_week','ui.next_week','ui.today','ui.start_date','ui.new_event','ui.move_event','ui.event_title','ui.all_day_date','ui.cancel','ui.create_event','ui.filter','ui.no_results','ui.no_visible_entries','ui.copy','ui.bool.true','ui.bool.false']
   // Valid map pages are single-control Views linked to apple.maps. The
   // host owns location consent, opening Maps and the approval wording.
