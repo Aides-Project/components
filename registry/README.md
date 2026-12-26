@@ -150,7 +150,8 @@ A failed source stops the scan before storage writes. Inspect the reported ID an
 ## OAuth service profiles
 
 The independent `oauth/v1/index.json` channel uses the same pinned Ed25519
-envelope. Its signed payload has kind `aides.oauth` and schemaVersion 1.
+envelope. Its signed payload has kind `aides.oauth` and schemaVersion 1 or 2.
+Both schemas share the same OAuth pointer, revision history and rollback floor.
 A v1 or v2 catalog cannot substitute for this document. The endpoint is
 reserved at https://registry.aides.dev/oauth/v1/index.json. This repository
 does not enable OAuth publication or register a live service by default.
@@ -176,6 +177,25 @@ revision for any profile change, including display text. A label change can
 preserve an existing grant. Changing the authority, source, scope, status or
 operation requires reevaluation by the host. Recover a withdrawal with a
 higher revision after review. Never replace an old snapshot.
+
+A schema 2 snapshot must include at least one action table. Keep existing
+v1 reads alongside new tables as needed. To upgrade a service in place,
+preserve its ID, raise its profile revision and review the replacement ZIP
+and grants. Once promoted, neither the snapshot nor an individual table
+can revert to v1, even under a higher revision. To turn off a table, retain
+the table with a higher revision and a disabled or withdrawn status.
+A v1-only reader must reject an unsupported snapshot. Confirm host support
+before migration and plan for old clients' verified caches to expire.
+
+For an action table, review every operation, its callers, allowed uses and
+minimal scopes against the registered provider. Match each active profile
+against the exact official package. The ZIP must require Aides 0.8.3 or
+later for these services. Generic operations use `oauth.v2.ID` and the
+signed table fixes request and response shapes. For `native: true`,
+only an approved adapter ID is valid. The signed actions carry no HTTP
+routes. Package matching cannot prove a particular host implements those
+operations. Verify the host's compiled routes, client approval, provider
+origin and grants separately in the target environment.
 
 For a separately authorized protected build, use `signedOAuth` in
 [oauth.mts](oauth.mts). Supply reviewed payload bytes, the protected signer
@@ -213,6 +233,20 @@ node cli/index.mts verify "$demo/dist/demo-1.0.0.zip" "$demo/dist/demo-1.0.0.zip
 node registry/oauth-mirror.mts conformance/oauth/payload.json conformance/oauth/source.json "$demo/dist/demo-1.0.0.zip" "$demo/mirror" --series
 ~~~
 
+Repeat with the v2 [action fixture](../conformance/oauth/v2/payload.json)
+using a new directory and the same separate source record.
+
+~~~sh
+demo=$(mktemp -d)
+mkdir -p "$demo/component/connector"
+cp conformance/oauth/v2/component.json "$demo/component/"
+cp conformance/oauth/v2/connector.json "$demo/component/connector/demo.json"
+node cli/index.mts package "$demo/component" "$demo/dist"
+node cli/index.mts verify "$demo/dist/demo-1.0.0.zip" "$demo/dist/demo-1.0.0.zip.sha256"
+node cli/index.mts oauth conformance/oauth/v2/payload.json "$demo/dist/demo-1.0.0.zip" conformance/oauth/source.json
+node registry/oauth-mirror.mts conformance/oauth/v2/payload.json conformance/oauth/source.json "$demo/dist/demo-1.0.0.zip" "$demo/mirror" --series
+~~~
+
 The input must have one active service and both revisions set to 1. The
 source contains id, category and repositoryID. Optional repository and
 ownerID must agree. The mirror sets a fresh seven-day validity period and
@@ -224,9 +258,12 @@ key or copy these files to a production workspace.
 
 With `--series`, deliver oauth/v1/snapshots/1.json through 5.json as the
 OAuth pointer one at a time. Verify initial access, a display-only update,
-a simulated provider scope reduction to `items.summary` (or `items.preview`
-when already using the former), withdrawal and a reviewed restoration.
-The synthetic provider must enforce the changed scope. Restoration still
+a simulated change to one provider scope, withdrawal and a reviewed
+restoration. Revision 3 remaps `read` for v1 or the first action’s first
+scope for v2. It picks the first unused value among `items.summary`,
+`items.preview`, `items.preview1` and so on. Other mappings and action
+rules stay intact. The synthetic provider must enforce the changed scope.
+A native adapter can reject the new mapping. Restoration still
 requires a valid new authorization. Run
 `node --test cli/test/oauth-*.test.mts` for offline contract, signature
 and mirror checks. The production verifier rejects all mirror credentials.
