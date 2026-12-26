@@ -33,7 +33,7 @@ export function mockOAuthRead(connector:unknown,fixture:Fixture) {
       connector.connections[0].origin!==origin || typeof active!=='function' ||
       typeof operation!=='string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(operation)) throw new Error('fixture')
   const op=connector.operations[0]
-  if (op.id!==operation || hostIssue(op)) throw new Error('fixture')
+  if (op.id!==operation || op.execution.profile.id!=='oauth.'+entry || hostIssue(op)) throw new Error('fixture')
   const projection=structuredClone(fixture.projection)
   if (!object(projection) || Object.keys(projection).length!==op.output.required.length ||
       !op.output.required.every((key:string)=>Object.hasOwn(projection,key) &&
