@@ -23,9 +23,9 @@ export function serviceOrigin(value:unknown): value is string {
 
 // Keep these exact assignments aligned with the host's ComponentServiceSource.
 // The v2-specific list is separate from provider domains reserved across both versions.
-const dedicatedIDs = new Set(('homeassistant homehistory paperless immich wordpress zotero readwise reader openalex '+
+const dedicatedIDs = new Set(('homeassistant homehistory paperless immich wordpress zotero readwise reader raindrop openalex '+
   'pubmed usda aeroapi tmdb toggl googlebooks youtubepublic').split(' '))
-const dedicatedHosts = new Set(('api.zotero.org readwise.io api.openalex.org eutils.ncbi.nlm.nih.gov '+
+const dedicatedHosts = new Set(('api.zotero.org readwise.io api.raindrop.io api.openalex.org eutils.ncbi.nlm.nih.gov '+
   'api.nal.usda.gov aeroapi.flightaware.com api.themoviedb.org api.track.toggl.com '+
   'books.googleapis.com youtube.googleapis.com').split(' '))
 const reservedParameters = new Set(('resource url uri host endpoint origin path method headers clientid '+
