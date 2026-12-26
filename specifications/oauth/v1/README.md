@@ -32,6 +32,7 @@ the installed build and its approvals. A component cannot enable a route.
 | Gmail and [Google Drive](../../v1/README.md#google-drive-services) | Four distinct projects and clients per environment. Human REST actions and Agent actions have independent grants for each product. Agent requests use only the reviewed provider MCP tools. Never feed a manual Gmail read to an Agent or use it for background indexing. Drive Picker stays with the corresponding client. Drive Agent access is read-only, local and limited to a private task. |
 | Outlook and OneDrive | Separate delegated clients. Request only the mail actions or file access required. A mail grant cannot authorize a drive root. Recheck each selected root. |
 | Cloudflare | A restricted API token and optional OAuth are independent. Check the selected account and zone. Read DNS records only with the additional grant. |
+| [WordPress.com REST](https://developer.wordpress.com/docs/api/oauth2/) | The authorization code exchange requires a confidential client. Keep WordPress.com and its subdomains outside both public-client tables. Leave this path disabled until a trusted exchange service is reviewed. The local WordPress application-password connection is for self-hosted sites only. |
 | Vercel | Sign-in establishes identity. Read access also requires approved API permissions for the selected team, project and operation. Never substitute a personal token. |
 
 For a dedicated client, host maintainers review the public client identity,
