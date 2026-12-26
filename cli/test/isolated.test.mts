@@ -10,11 +10,14 @@ import {manageRequest,requirements,checkServer,checkInstallation,planRead} from 
 import vectors from '../../conformance/host.json' with {type:'json'}
 
 test('Isolated client advertises all reviewed protocols only on negotiated routes',()=>{
-  const expected={...requirements(vectors.filter(v=>v.valid).map(v=>v.connector)),apple:1,driveView:1,plotView:1,chatSummary:1}
+  const expected={...requirements(vectors.filter(v=>v.valid).map(v=>v.connector)),apple:1,driveView:1,plotView:1,chatSummary:1,ecosystemServices:2}
   for(const action of ['catalog','index','bind','page','invoke','approve','automate','connect','rotateAccount','oauthBegin'])
     assert.deepEqual(manageRequest(action,{hostCapabilities:{untrusted:1}}),{action,hostCapabilities:expected})
   assert.deepEqual(manageRequest('install',{delivery:'registry'}),{action:'install',delivery:'registry',hostCapabilities:expected})
   assert.deepEqual(manageRequest('install',{zip:'a'}),{action:'install',zip:'a'})
+  for(const fields of [{zip:'a'},{token:'b'}])
+    assert.deepEqual(manageRequest('install',fields,{service:1,ecosystemServices:2}),
+      {action:'install',...fields,hostCapabilities:expected})
   for(const action of ['createDataset','join','leave','remove','uninstall'])
     assert.deepEqual(manageRequest(action),{action})
 })
