@@ -138,6 +138,14 @@ without relying on globally installed Node types.
 and snapshot freshness in Views and Widgets.
 Existing releases keep their original workflow revisions.
 
+The Aides 0.8.3 tools revision
+(`62a415fbe88026cf3556d43ffaf778fe7aac7020`) validates service groups and
+OAuth action tables. Compared with `828107a216a45b46ed651277db66817246dd186d`,
+the reusable check adds chat tests. Its read-only permissions, pinned
+checkouts without persisted credentials and companion release workflow
+are unchanged. The registry checks tagged publication documents on every
+scan with this pin, including for SHA-256 component repositories.
+
 Run `node --test cli/test/sources.test.mts cli/test/workflow.test.mts` to
 check the workflow evidence and project test discovery offline. A successful
 template run confirms which workflow was used. Each registered package

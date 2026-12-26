@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -66,12 +66,61 @@ test('Create starts fresh, verifies pins, never replaces files and keeps publica
   assert(!existsSync(unused))
 })
 
+test('Create copies only the artwork checklist and keeps it outside the ZIP', t=>{
+  const {args,project,template,put}=setup(t)
+  const folder=join(template,'artwork')
+  mkdirSync(folder)
+  const text='# Artwork\n\nReview the icons.\n'
+  writeFileSync(join(template,'AGENTS.md'),'Review the [checklist](artwork/README.md).')
+  writeFileSync(join(folder,'README.md'),text)
+  for(const name of ['icon-color.svg','icon-mono.svg','illustration.png','banner.png','draft.md'])
+    writeFileSync(join(folder,name),'Do not copy')
+  symlinkSync('missing',join(folder,'other'))
+  create(args)
+  assert.deepEqual(readdirSync(join(project,'artwork')),['README.md'])
+  assert.equal(readFileSync(join(project,'artwork/README.md'),'utf8'),text)
+  const zip=run(project,'package')
+  assert.equal(zip.ok,true)
+  put('artwork/README.md','Updated checklist')
+  assert.equal(run(project,'package').sha256,zip.sha256)
+})
+
+test('Create rejects missing linked guidance and unsafe artwork paths before creating the project', t=>{
+  const {args,project,template,temp}=setup(t)
+  const folder=join(template,'artwork')
+  const guide=join(folder,'README.md')
+  function reject(code='path') {
+    assert.throws(()=>create(args),{code})
+    assert(!existsSync(project))
+  }
+  symlinkSync(temp,folder)
+  reject()
+  rmSync(folder)
+  writeFileSync(join(template,'AGENTS.md'),'See [artwork](artwork/README.md).')
+  reject()
+  mkdirSync(folder)
+  reject()
+  for(const target of ['../LICENSE','missing']) {
+    symlinkSync(target,guide)
+    reject()
+    rmSync(guide)
+  }
+  linkSync(join(template,'README.fr.md'),guide)
+  reject()
+  rmSync(guide)
+  writeFileSync(guide,Buffer.from([0xff]))
+  reject('text')
+  writeFileSync(guide,Buffer.alloc(262145))
+  reject('size')
+})
+
 test('Create preserves legacy templates and staggers protected official callers by component ID', t=>{
   const {args,temp,project,template,pin}=setup(t)
   const folder='.github/workflows'
   const {check,release,showcase}=workflowTemplates(pin)
   writeFileSync(join(template,folder,'check.yml'),check.replace(', workflow_dispatch',''))
   create(args)
+  assert(!existsSync(join(project,'artwork')))
   assert(!existsSync(join(project,folder,'showcase.yml')))
   assert.equal(readFileSync(join(project,folder,'release.yml'),'utf8'),release)
   writeFileSync(join(template,folder,'check.yml'),check)

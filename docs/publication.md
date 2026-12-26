@@ -30,6 +30,14 @@ in `component/component.json`. Check the license and notices. Only files in
 `component/` enter the ZIP. Keep documents and project tests in the
 repository outside that directory.
 
+When the reviewed template includes `artwork/README.md`, `create` copies
+only that checklist from `artwork/`. Keep it as a regular UTF-8 file of
+at most 256 KiB and avoid links in its path. Older templates can omit the
+checklist. If `AGENTS.md` links to the missing checklist, restore it in
+the template before creating a project. For each official component,
+prepare original color and monochrome icons, an illustration and a banner
+beside the checklist. These files stay outside the runtime ZIP.
+
 Alternatively, use **Use this template** on GitHub and follow the template's
 [creator checklist](https://github.com/Aides-Project/template-comp-repo/blob/HEAD/CONTRIBUTING.md#creator-checklist).
 Remove the sample history, tests and unused examples from a new copy. Keep

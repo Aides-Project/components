@@ -25,6 +25,17 @@ export function create(args:string[]) {
   const files=new Map<string,string>()
   for(const file of ['LICENSE','CONTRIBUTING.md','AGENTS.md','.gitignore','.github/dependabot.yml',
     '.github/workflows/check.yml','.github/workflows/release.yml']) files.set(file,projectText(template,file))
+
+  // Older templates have no checklist. Check the directory before probing
+  // its child and never enumerate or copy artwork from the template.
+  const guide='artwork/README.md'
+  const artwork=lstatSync(join(template,'artwork'),{throwIfNoEntry:false})
+  if(artwork && !artwork.isDirectory()) fail('path','artwork','Use a regular artwork directory without links.')
+  if(artwork && lstatSync(join(template,guide),{throwIfNoEntry:false}))
+    files.set(guide,projectText(template,guide))
+  else if(files.get('AGENTS.md')!.includes('('+guide+')'))
+    fail('path',guide,'Restore the artwork checklist linked from AGENTS.md.')
+
   const check=files.get('.github/workflows/check.yml')!.replaceAll('\r\n','\n')
   const release=files.get('.github/workflows/release.yml')!.replaceAll('\r\n','\n')
   const pin=/@([a-f\d]{40})$/m.exec(check)?.[1]
