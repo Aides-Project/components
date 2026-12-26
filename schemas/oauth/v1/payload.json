@@ -18,11 +18,28 @@
     "utc":{"type":"string","pattern":"^[2-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
     "service":{
       "type":"string","pattern":"^[a-z][a-z0-9-]{0,57}$",
-      "not":{"enum":["fastmail","outlook","onedrive","googledrive","googledriveagent","gmail","gmailagent","vercel","cloudflare","github","githubapp","notion","imap","smtp","icloud","icloudsmtp","webdav","rss","chatgpt"]}
+      "not":{"enum":[
+        "fastmail", "outlook", "onedrive", "gmail", "gmailagent", "googledrive",
+        "googledriveagent", "vercel", "cloudflare", "github", "githubapp", "notion", "imap",
+        "smtp", "icloud", "icloudsmtp", "webdav", "rss", "chatgpt", "youtube",
+        "googlebookslibrary", "outlookcalendar", "mstodo", "onenote", "googlecalendar",
+        "googlecalendaragent", "googletasks", "googletasksagent", "googledocs",
+        "googledocsagent", "googlesheets", "googlesheetsagent", "googleslides",
+        "googleslidesagent", "wikipedia", "wikipediaagent", "wikidata", "wikidataagent",
+        "met", "metagent", "asana", "asanaagent", "trello", "trelloagent", "jira",
+        "jiraagent", "confluence", "confluenceagent", "miro", "miroagent", "feishu",
+        "feishuagent", "lark", "larkagent", "discord", "discordagent", "telegram",
+        "telegramagent", "blogger", "bloggeragent", "mastodon", "mastodonagent", "polar",
+        "polaragent", "googlehealth", "googlehealthagent", "stripe", "stripeagent", "shopify",
+        "shopifyagent", "hubspot", "hubspotagent", "xero", "xeroagent", "ga4", "ga4agent",
+        "searchconsole", "searchconsoleagent", "sentry", "sentryagent", "anilist",
+        "anilistagent", "nextcloud", "nextcloudagent", "caldav", "caldavagent", "carddav",
+        "carddavagent"
+      ]}
     },
     "id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,63}$"},
     "name":{"type":"string","minLength":1,"maxLength":160,"pattern":"^\\S(?:.*\\S)?$","not":{"pattern":"[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"}},
-    "reservedOrigin":{"pattern":"^https://(?:[a-z0-9-]+\\.)*(?:(?:fastmail|fastmailusercontent|microsoft|microsoftonline|live|google|gmail|googlemail|googleapis|vercel|cloudflare|github|notion|icloud|me|openai|chatgpt|wordpress)\\.com|local|localhost|internal|lan|home|invalid|onion)(?:/|$)"},
+    "reservedOrigin":{"pattern":"^https://(?:app\\.asana\\.com|api\\.atlassian\\.com|api\\.miro\\.com|open\\.feishu\\.cn|open\\.larksuite\\.com|www\\.polaraccesslink\\.com|api\\.trello\\.com|api\\.stripe\\.com|sentry\\.io|discord\\.com|api\\.telegram\\.org|api\\.xero\\.com|identity\\.xero\\.com|login\\.xero\\.com|mcp\\.hubspot\\.com|(?:[a-z0-9-]+\\.)*(?:(?:fastmail|fastmailusercontent|microsoft|microsoftonline|live|google|gmail|googlemail|googleapis|vercel|cloudflare|github|notion|icloud|me|openai|chatgpt|wordpress|myshopify)\\.com|local|localhost|internal|lan|home|invalid|onion))(?:/|$)"},
     "origin":{"type":"string","maxLength":261,"not":{"$ref":"#/$defs/reservedOrigin"},"pattern":"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"},
     "endpoint":{"type":"string","maxLength":773,"not":{"$ref":"#/$defs/reservedOrigin"},"pattern":"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}(?:/[a-zA-Z0-9_-][a-zA-Z0-9._~-]{0,127})+$"},
     "path":{"type":"string","maxLength":512,"pattern":"^(?:/[a-zA-Z0-9_-][a-zA-Z0-9._~-]{0,127})+$"},
