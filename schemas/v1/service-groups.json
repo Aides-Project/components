@@ -51,11 +51,11 @@
           "else":{"required":["connection"]}
         },
         {
-          "if":{"properties":{"execution":{"properties":{"profile":{"properties":{"id":{"enum":["ga4","searchconsole","ga4agent","searchconsoleagent","polar","googlehealth"]}}}}}}},
+          "if":{"properties":{"execution":{"properties":{"profile":{"properties":{"id":{"enum":["ga4","searchconsole","ga4agent","searchconsoleagent","polar","googlehealth","stripe","shopify"]}}}}}}},
           "then":{"properties":{"execution":{"properties":{"action":{"const":"read"}}}}}
         },
         {
-          "if":{"properties":{"execution":{"properties":{"profile":{"properties":{"id":{"enum":["ga4","searchconsole","blogger","asana","trello","jira","confluence","miro","feishu","lark"]}}}}}}},
+          "if":{"properties":{"execution":{"properties":{"profile":{"properties":{"id":{"enum":["ga4","searchconsole","blogger","asana","trello","jira","confluence","miro","feishu","lark","stripe","shopify"]}}}}}}},
           "then":{"properties":{"availability":{"items":{"enum":["view","widget"]}}}}
         },
         {

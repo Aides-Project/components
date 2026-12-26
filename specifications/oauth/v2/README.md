@@ -22,6 +22,14 @@ table require stable `minAidesVersion` 0.8.3 or later and
 server. Unsupported peers must request an upgrade. Never retry with a
 legacy read, a different connector, an API key or a generic network step.
 
+Keep [grouped sources](../../v1/README.md#grouped-sources) outside these
+tables. Both public-client versions enforce the
+[common exclusions](../v1/README.md#dedicated-services). For example, a
+table named `ga4` or `ga4agent` fails with any issuer. A different name
+with `https://api.atlassian.com` as issuer or API origin also fails.
+A dedicated adapter can use its own reviewed account flow without
+authorizing either `oauth.ID` or `oauth.v2.ID`.
+
 ## Standard connector
 
 Apply the [reference schema](../../../schemas/oauth/v2/reference.json)
