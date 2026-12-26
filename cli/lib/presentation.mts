@@ -1,3 +1,4 @@
+import {chatPresentation} from './chat.mts'
 import {nativeControl} from './controls.mts'
 import {fail} from './archive.mts'
 import {fields,object,str,strings,type Obj} from './fields.mts'
@@ -9,6 +10,7 @@ function requireLayout(test:unknown, path:string) {
 }
 
 export function presentation(data:Obj, minimum:string, path:string, actions:Obj[]) {
+  chatPresentation(data,minimum,path)
   const interactive = data.presentationVersion===4
   const modern = 'presentationVersion' in data
   if (modern) {

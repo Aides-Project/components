@@ -1,3 +1,4 @@
+import {chatContract} from './chat.mts'
 import {appleWeatherPageAllowed} from '../../sdk/testing/apple.mts'
 import {fail} from './archive.mts'
 import {matches} from './shapes.mts'
@@ -109,4 +110,5 @@ export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connec
     const automatic=sources.includes(ref)
     check(ref.input??{},op.input,(automatic?'dataSources/':'actions/')+ref.id+'/input',automatic)
   }
+  chatContract(page,path,caller,required,connectors)
 }

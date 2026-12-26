@@ -26,7 +26,7 @@ export function validate(files:Files) {
   if ('configuration' in m) schema(m.configuration,root+'/configuration')
 
   const allow = new Set(['component.json']), refs = new Set<string>()
-  const connectors:Obj[] = [], pages:string[] = []
+  const connectors:Obj[] = [], pages:string[] = [], chatPages:string[] = []
   for (const kind of kinds)
     for (const entry of entries(m[kind],root+'/'+kind)) refs.add(kind.slice(0,-1)+':'+entry.id)
   if (!refs.size) fail('empty',root,'Register at least one entry.')
@@ -77,16 +77,17 @@ export function validate(files:Files) {
           'Use separate Google Drive View and Agent connectors with the matching dedicated host declarations.')
         connectors.push({id:e.id,...data})
       } else {
-        fields(data,'presentationVersion translations title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target',path+'#')
+        fields(data,'presentationVersion translations title layout dataSources state actions navigation configuration emptyState errorState accessibility size refresh target chat',path+'#')
         str(data.title,path+'#/title')
         if (!Array.isArray(data.layout)||!data.layout.length) fail('layout',path+'#/layout','Supply an array of native controls.')
         page(data,path+"#",files,m.minAidesVersion,e,kind.slice(0,-1),connectors,m)
         pages.push(path)
+        if(data.chat) chatPages.push(path)
       }
     }
   }
   const locales = localization(files,m,pages,allow,connectors)
   for (const path of files.keys()) if (!allow.has(path) && !/^licenses\/[\w.-]+\.txt$/.test(path) && !/^assets\/[\w.-]+\.png$/.test(path))
     fail('undeclared',path,'Remove this file or declare it as an entry.')
-  return {manifest:m,connectors,pages,locales}
+  return {manifest:m,connectors,pages,locales,chatPages}
 }
