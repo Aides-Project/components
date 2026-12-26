@@ -333,7 +333,7 @@ references. Only the host can check the actual grant and receipt.
 
 ## Host 0.8 component capabilities
 
-This is a development contract. Production installations require a signed official catalog recommendation. Keep schemaVersion 1 and require minAidesVersion 0.8.0 for new descriptors. A dataset version tracks its record structure independently. Review changes in callers, scripts, data definitions, UI, destinations and permissions before renewing a grant. Previously signed packages keep their original bytes.
+This is a development contract. Production installations require a signed official catalog recommendation. Keep schemaVersion 1 and require minAidesVersion 0.8.0 or the higher minimum specified for a descriptor. A dataset version tracks its record structure independently. Review changes in callers, scripts, data definitions, UI, destinations and permissions before renewing a grant. Previously signed packages keep their original bytes.
 
 ### Caller eligibility
 
@@ -641,7 +641,7 @@ actions cannot run on page load, in a script or in the background.
 
 ### Standard OAuth references
 
-The reserved `oauth.` prefix selects a separately signed
+The `oauth.ID` form selects a separately signed
 [OAuth v1 profile](../oauth/v1/README.md). This narrows the service/read
 row to a single dedicated View operation with an explicit connection,
 a service resource, empty input and a fixed scalar projection. Run the
@@ -649,6 +649,117 @@ a service resource, empty input and a fixed scalar projection. Run the
 on the final ZIP. A profile reference alone grants no access. Consult the
 [dedicated service rules](../oauth/v1/README.md#dedicated-services) before
 choosing a provider. Never use the prefix to request a built-in adapter.
+
+For `oauth.v2.ID`, follow the [action table](../oauth/v2/README.md) and
+[offline checks](../../docs/development.md#check-an-action-table-offline).
+A native action table references a bare host ID. Do not mix these forms in
+one connector.
+
+### Managed services
+
+Use stable Aides 0.8.3 or later for any [managed profile](../../cli/lib/ecosystem.mts),
+including an Agent variant or a standard action table. Both peers must
+advertise `ecosystemServices: 2`. This marker applies to the entire
+installation even if the selected page uses only local storage. Keep
+host execution at version 1. Include `service: 1`, `sync: 1` and other
+capabilities as used. Never put the marker in `execution.capability`.
+The marker alone cannot establish that an adapter or account is available.
+
+Use only the [reviewed source bindings](../../docs/services.md#source-bindings).
+Match the compiled operation ID, profile, action, input fields and selected
+resources. The host matrix above is an upper bound. An adapter may forbid
+a caller or require additional scopes. Separate each service connection,
+installation, Area binding and resource selection even when the user
+recognizes the same account. Use the provider's stable ID and exact case.
+Keep the provider and account visible when choosing between similar objects.
+Shared account names, matching email addresses and identical file names
+cannot authorize a transfer or imply a mirror.
+
+The initiating client owns its pending browser callback. An authorized
+paired client can manage a completed workspace connection. Device file
+access and OS permissions remain on the selected resource device. Recheck
+installation generation, version, caller, account, resource, effects and
+purpose after approval, before dispatch and before delivery. A cross-Area
+change needs the owning conversation. A direct read never grants a write.
+
+### Data uses
+
+A managed operation has up to seven independent uses. The server intersects
+the provider and route limits, user consent, resource restrictions,
+selection for this invocation and sensitivity. Each recipient needs its
+own permission. The connector may restrict callers but cannot supply
+consent, sensitivity, retention time or a trusted source.
+
+| Use | Required for |
+| --- | --- |
+| `display` | Native View, Widget and presentation of Agent results |
+| `localModel` | Each on-device model recipient, including a local reviewer |
+| `cloudModel` | An independently eligible and approved cloud recipient |
+| `storage` | Retaining a managed copy, scheduled checkpoint or approved Office export |
+| `index` | Search indexing |
+| `vector` | Embeddings |
+| `automation` | Scheduled refresh, together with `storage` |
+
+In the host binding editor, omitted initial `dataPurposes` defaults to
+display only. An explicit empty list grants no use. If `resourcePurposes`
+is present, an unlisted resource has no uses. Intersect all selected roots
+for a combined read. Preserve existing denials on edit. Changing accounts
+or adding operations or roots requires renewed consent for broader uses.
+These settings belong to the workspace. They are never package defaults.
+
+An Agent needs explicit connector selection, current approval, display and
+each applicable model use. A local model grant cannot authorize an external
+endpoint. Keep per-source restrictions with excerpts, previews, summaries,
+search results, messages, exports and retries. Drop disallowed fragments
+before use. For inseparable results retain every source, intersect allowed
+uses and apply the earliest expiry. Recheck all sources before reuse.
+Revocation, an expired source or a changed policy invalidates dependent
+work. Never include credentials in a projection, log, model or fixture.
+
+### Remote MCP
+
+The MCP row in [caller eligibility](#caller-eligibility) covers the package
+adapter. A host-managed remote tool instead uses an ordinary `service`
+operation on a reviewed route. The host fixes the resource, issuer, client,
+scopes, tool name and descriptor digest. No package, model or discovery
+result can choose a server, add a tool, change the digest or supply a session.
+For private instances bind the HTTPS origin, port, tenant prefix and network
+scope through native setup. Reject redirects and cross-origin credential use.
+
+The host negotiates one session for the reviewed call, checks paginated
+tool discovery against its pin, validates arguments and projects the
+bounded JSON or event-stream response. Treat descriptions and returned
+text as untrusted data. Reject changed descriptors, duplicate replies,
+unexpected requests and truncated streams. A missing review or tool means
+unavailable. A lost session can be retried once on eligible reads. After
+dispatch an interrupted mutation has an unknown outcome. Verify delivery
+before considering another write. Never switch to an interactive account
+when an Agent route fails. Workspace products have separate MCP review.
+
+### Scheduled service refresh
+
+The managed sync route narrows the generic `sync` row to a network-enabled
+schedule with caller `automation`, action `refresh` and effects `read` and
+`outbound`. Use a dedicated operation with a matching adapter. Standard
+OAuth action tables have no refresh action. Token renewal is independent.
+A View or Widget reads a committed projection through its own `service/read`
+grant. An ordinary page load cannot start the scheduled operation.
+
+The host serializes refresh per connection, applies provider backoff and
+checks rule ownership. Match the binding, connection generation, selected
+resource, operation, input, mode and query version before resuming. Commit
+each validated page and continuation to a draft together. Publish only a
+complete, validated round. Preserve prior committed rows on incomplete
+scans. Track stable IDs, versions and deletions. Reject cursor loops and
+inconsistent duplicates. An expired continuation may restart one full scan.
+Keep cursors opaque and on the host.
+
+Show the last refresh and stale state, including after an unsuccessful
+refresh. No cached match is different from a successful empty read. Pause
+work on disablement and discard late replies. On disconnect, invalidate
+dependent caches while preserving independent user imports and unrelated
+accounts. Keep unsaved edits for comparison with the remote version.
+Reconcile conflicts and unknown writes before retrying.
 
 ### Cloudflare services
 
@@ -743,10 +854,10 @@ information and derived state on disconnect or revocation. Fail closed on
 cleanup errors. Keep actual accounts, responses and service internals out
 of fixtures, logs and package assets.
 
-For a native View using Google Drive or OneDrive, the optional, argument-free
+For a native View using Google Drive, OneDrive or Dropbox, the optional, argument-free
 labels are `ui.status.{ok,empty,partial,restricted,rateLimited,unavailable,verified,pending,unknown}`,
 `ui.type.{file,folder}`, `ui.kind.{external,managed,staged,directory}` and
-`ui.downloadable.{true,false}`. OneDrive also supports `ui.type.version`.
+`ui.downloadable.{true,false}`. OneDrive and Dropbox also support `ui.type.version`.
 Use one literal suffix per key and provide English before translations.
 For a native View or Widget linked to a WebDAV service with the corresponding
 caller, the optional labels are `ui.kind.{file,folder,error}` and

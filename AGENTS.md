@@ -33,3 +33,32 @@ Follow [first registration review](registry/discovery.md) and
 propose a candidate only. Verify public catalog evidence and the original
 tag before creating any display record. Keep official tag checks read-only,
 preserve human releases and never upload official ZIPs to GitHub.
+
+## Managed service changes
+
+Read [service development](docs/services.md), the
+[host contract](specifications/v1/README.md#managed-services) and, when
+applicable, [OAuth action tables](specifications/oauth/v2/README.md).
+Maintain the following together when a reviewed route changes.
+
+1. Compare the host profile list, minimum host and capability advertisement
+   with the CLI, isolated client and SDK. Preserve schema v1 and the legacy
+   single-read OAuth contract. Keep signed profile versions separate.
+2. Cross-check dedicated IDs and fixed origins against host account setup,
+   both issuer and API validation, schema exclusions and positive and
+   negative fixtures. Exercise a near match, an old ZIP and the final ZIP.
+   Cover native registration exceptions separately.
+3. Check the compiled route against the package, caller matrix, exact
+   operations, input keys, effects, scopes, selected resources, seven data
+   uses, localized hints, template instructions and public examples.
+   Never derive an approved MCP digest from discovery during execution.
+4. Run the [offline exercise](docs/development.md#check-an-action-table-offline)
+   and [integration tests](docs/services.md#review-the-integration). Record
+   any skipped debug host checks and rerun with the matching binaries.
+   Test denied uses, stale approvals, interrupted writes, revoked sessions,
+   partial scans and mixed-version peers with synthetic data.
+
+Keep registration metadata outside the archive. Record local tool revisions
+in review evidence. Do not change a public workflow pin to an unpublished
+commit or a floating branch. Before switching tools, verify the reviewed
+revision, regenerate the template sample and rerun package and host checks.

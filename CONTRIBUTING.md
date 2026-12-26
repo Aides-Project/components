@@ -14,3 +14,13 @@ For a first listing, include the numeric repository identity and
 [registration evidence](docs/publication.md#request-the-first-official-listing).
 Treat registry publication and [GitHub history](docs/publication.md#verify-public-history)
 as separate operations. Never include credentials or private test data.
+
+## Managed services
+
+Include the [source binding](docs/services.md#source-bindings), caller and
+effect matrix, resource selection, allowed data uses and any provider
+review still required. Describe how to cancel, disconnect, preserve user
+data and reconcile an interrupted change. Supply a synthetic read and
+denial, a write with readback if supported and a recovery case for sync.
+Run the [offline and host checks](docs/services.md#review-the-integration).
+Report simulated, isolated-host and approved live results separately.
