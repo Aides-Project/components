@@ -21,14 +21,72 @@ export function serviceOrigin(value:unknown): value is string {
     !reservedDomains.some(domain=>host===domain||host.endsWith('.'+domain))
 }
 
+// Keep these exact assignments aligned with the host's ComponentServiceSource.
+// V1's reservation rules remain unchanged, including for retained profiles.
+const dedicatedIDs = new Set(('homeassistant paperless immich wordpress zotero readwise reader openalex '+
+  'pubmed usda aeroapi tmdb toggl googlebooks youtubepublic').split(' '))
+const dedicatedHosts = new Set(('api.zotero.org readwise.io api.openalex.org eutils.ncbi.nlm.nih.gov '+
+  'api.nal.usda.gov aeroapi.flightaware.com api.themoviedb.org api.track.toggl.com '+
+  'books.googleapis.com youtube.googleapis.com').split(' '))
+const reservedParameters = new Set(('resource url uri host endpoint origin path method headers clientid '+
+  'redirecturi scope scopes callback granttype bearer').split(' '))
+export const nativeOAuthIDs:ReadonlySet<string> = new Set(['todoist','linear','airtable','dropbox','zoom','trakt'])
+
+export function serviceIDV2(value:unknown):value is string {
+  return serviceID(value) && value.length<=55 && !dedicatedIDs.has(value)
+}
+export function serviceOriginV2(value:unknown):value is string {
+  return serviceOrigin(value) && !dedicatedHosts.has(value.slice(8))
+}
+export function validParameter(value:unknown):value is string {
+  return projectedField(value) && !reservedParameters.has(value.toLowerCase().replaceAll('_',''))
+}
+
 type Obj = Record<string,any>
 const record=(value:unknown):value is Obj=>!!value && typeof value==='object' && !Array.isArray(value)
-const closed=(s:Obj)=>Object.keys(s).length===4 && s.type==='object' && s.additionalProperties===false &&
+const closed=(s:Obj)=>record(s) && Object.keys(s).length===4 && s.type==='object' && s.additionalProperties===false &&
   record(s.properties) && Array.isArray(s.required)
+
+const operationID=(id:unknown):id is string=>typeof id==='string' && /^[a-z][a-z0-9_-]{0,63}$/.test(id)
+
+// The general schema validator checks scalar constraints. Only one array
+// of flat rows may occur, and only at the top level of a result.
+function tableShape(schema:Obj,role:'input'|'output'|'row'):boolean {
+  if (!closed(schema)) return false
+  const fields=Object.keys(schema.properties)
+  if (fields.length>32 || (!fields.length && role!=='input') ||
+      schema.required.length!==new Set(schema.required).size ||
+      !schema.required.every((key:unknown)=>typeof key==='string' && fields.includes(key))) return false
+  let collection=false
+  for (const name of fields) {
+    if (!(role==='input' ? validParameter(name) : projectedField(name))) return false
+    const spec=schema.properties[name]
+    if (!record(spec)) return false
+    if (spec.type==='array' && role==='output' && !collection) {
+      if (!tableShape(spec.items,'row')) return false
+      collection=true
+    } else if (!['string','number','integer','boolean'].includes(spec.type)) return false
+  }
+  return true
+}
+
+function tableIssue(op:Obj):string|undefined {
+  const e=op.execution, id=e.profile.id.slice('oauth.v2.'.length)
+  if (!serviceIDV2(id) || e.capability!=='service' ||
+      !['read','create','update','delete'].includes(e.action)) return 'execution/profile'
+  if (!operationID(op.id)) return 'id'
+  if (op.connection!==id) return 'connection'
+  if (op.resources?.length!==1 || op.resources[0]!=='service') return 'resources'
+  if (!op.availability.every((caller:string)=>caller==='view' || caller==='agent' ||
+      (caller==='widget' && e.action==='read'))) return 'availability'
+  if (!tableShape(op.input,'input')) return 'input'
+  if (!tableShape(op.output,'output')) return 'output'
+}
 
 // Called after the generic host checks have established the adapter, effect
 // set, caller list, shape types and connection/resource syntax.
 export function oauthIssue(op:Obj):string | undefined {
+  if (op.execution.profile.id.startsWith('oauth.v2.')) return tableIssue(op)
   const e=op.execution, id=e.profile.id.slice(6)
   if (!serviceID(id) || e.capability!=='service' || e.action!=='read') return 'execution/profile'
   if (op.connection!==id) return 'connection'
@@ -46,13 +104,22 @@ export function oauthIssue(op:Obj):string | undefined {
 // Both the CLI and the offline fixture require one dedicated connector.
 // Validate the operation separately with hostIssue before accepting it.
 export function oauthConnectorIssue(c:Obj,entry:string):string|undefined {
-  if (!record(c) || Object.keys(c).length!==3 || !serviceID(entry) ||
-      !Array.isArray(c.operations) || c.operations.length!==1 ||
-      c.operations[0]?.execution?.profile?.id!=='oauth.'+entry) return 'operations'
+  if (!record(c) || Object.keys(c).length!==3 || !Array.isArray(c.operations) ||
+      !c.operations.length || c.operations.length>32) return 'operations'
+  const profile=c.operations[0]?.execution?.profile?.id
+  const table=profile==='oauth.v2.'+entry
+  if (table ? !serviceIDV2(entry) : !serviceID(entry) || c.operations.length!==1 || profile!=='oauth.'+entry)
+    return 'operations'
+  const ids=new Set<string>()
+  for (const op of c.operations) {
+    if (!operationID(op?.id) || ids.has(op.id) || op.connection!==entry ||
+        op.execution?.profile?.id!==profile) return 'operations'
+    ids.add(op.id)
+  }
   if (!Array.isArray(c.connections) || c.connections.length!==1) return 'connections'
   const connection=c.connections[0]
   if (!record(connection) || Object.keys(connection).length!==2 || connection.id!==entry ||
-      !serviceOrigin(connection.origin)) return 'connections/0/origin'
+      !(table ? serviceOriginV2(connection.origin) : serviceOrigin(connection.origin))) return 'connections/0/origin'
   const resource=c.resources?.[0]
   if (!Array.isArray(c.resources) || c.resources.length!==1 || !record(resource) ||
       Object.keys(resource).length!==2 || resource.id!=='service' || resource.type!=='resource') return 'resources'
