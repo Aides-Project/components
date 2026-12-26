@@ -23,7 +23,7 @@ export function serviceOrigin(value:unknown): value is string {
 
 // Keep these exact assignments aligned with the host's ComponentServiceSource.
 // V1's reservation rules remain unchanged, including for retained profiles.
-const dedicatedIDs = new Set(('homeassistant paperless immich wordpress zotero readwise reader openalex '+
+const dedicatedIDs = new Set(('homeassistant homehistory paperless immich wordpress zotero readwise reader openalex '+
   'pubmed usda aeroapi tmdb toggl googlebooks youtubepublic').split(' '))
 const dedicatedHosts = new Set(('api.zotero.org readwise.io api.openalex.org eutils.ncbi.nlm.nih.gov '+
   'api.nal.usda.gov aeroapi.flightaware.com api.themoviedb.org api.track.toggl.com '+
