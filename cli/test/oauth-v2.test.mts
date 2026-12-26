@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {copyFileSync,mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {pack,unzip} from '../lib/archive.mts'
+import {pack,unzip,sha256} from '../lib/archive.mts'
 import {validate} from '../lib/validator.mts'
 import {matchOAuthProfile,oauthReference,parseOAuthSnapshot,validateOAuthProfile} from '../lib/oauth.mts'
 import payload from '../../conformance/oauth/v2/payload.json' with {type:'json'}
@@ -142,3 +142,19 @@ test('Dropbox local folder reads stay separate from at least one signed operatio
   for(const operations of [local,[op,{...local[0],availability:['agent']}],[op,{...local[1],resources:['service']}]])
     assert.throws(()=>matchOAuthProfile(native,pkg(operations),source),{code:'oauth'})
 })
+
+test('Debug host negotiates ecosystemServices before upgrading a retained v1 installation to a table ZIP',
+  {skip:!process.env.AIDES_DEBUG_SERVER},t=>{
+    const cwd=mkdtempSync(join(tmpdir(),'oauth-actions-host-'))
+    t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+    const prior={...manifest,minAidesVersion:'0.8.0'}
+    const current={...manifest,version:'1.1.0'}
+    for(const [name,zip] of [['v1',pack(files(legacyConnector,prior))],['v2',pack(files(connector,current))]] as const){
+      writeFileSync(join(cwd,name+'.zip'),zip)
+      writeFileSync(join(cwd,name+'.zip.sha256'),sha256(zip))
+    }
+    const result=execFileSync(process.execPath,[join(import.meta.dirname,'../isolated.mts'),'v2.zip','-','v1.zip'],
+      {cwd,encoding:'utf8'})
+    assert.deepEqual(JSON.parse(result),{id:'demo',verified:true,hostRequirements:{service:1,ecosystemServices:2},
+      updated:true,retained:false,uninstalled:true})
+  })

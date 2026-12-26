@@ -57,6 +57,7 @@ async function call(route:string,body?:unknown){
 }
 try {
   for(let attempt=0;;attempt++){
+    assert(child.signalCode===null,'Debug server terminated by '+child.signalCode+'. Check the debug executable and its local signature.')
     assert(child.exitCode===null&&child.pid&&attempt<100,'Debug server unavailable')
     if(await call('health').then(v=>v.status==='ok',()=>false)) break
     await delay(100)
@@ -117,7 +118,7 @@ try {
   if(dataset) assert(final.datasets.some((s:any)=>s.id===dataset))
   console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,read:plan?.invocation.operation,retained:!!dataset,uninstalled:true}))
 }finally{
-  if(child.exitCode===null) {
+  if(child.exitCode===null && child.signalCode===null) {
     child.kill('SIGTERM')
     const timer=setTimeout(()=>child.kill('SIGKILL'),5000)
     await stopped
