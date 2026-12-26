@@ -260,6 +260,16 @@ column labels, formatting and attribution when applicable. Keep all message
 keys in the existing localization slots. Identifiers and result values stay
 literal.
 
+For a selected result field without a matching column label, the host can
+use an optional `field.<leaf>` message. For example, `items.status` uses
+`field.status`. If the source operation's output explicitly declares a
+string enum, an optional `ui.<leaf>.<value>` message can label a choice
+such as `ui.status.open`. The value must consist of ASCII letters, digits,
+underscores or hyphens. Editor option labels take precedence. No argument
+or plural forms are allowed in either optional label. Without a matching
+label, keep the original value. Never derive a message key from free text,
+an inferred collection enum or a response supplied by a service.
+
 | Mode | Allowed use |
 | --- | --- |
 | `entry` | Use only `{"chat":[{"mode":"entry"}]}`. A user can open the declaring View or the Widget's required target View. No result fields, Agent grant, action or automatic read accompany this entry. |

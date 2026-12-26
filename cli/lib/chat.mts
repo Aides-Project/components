@@ -50,19 +50,21 @@ function listRows(connector:Obj,execution:Obj) {
   if(collection) return {type:'array',items:collection.schema}
 }
 
-function displayable(connector:Obj,operation:Obj,field:string) {
+// Pass a connector only for package validation. The native chat label
+// resolver reads enum values from the literal operation output alone.
+export function chatFieldShape(operation:Obj,field:string,connector?:Obj):Obj|undefined {
   let shape:Obj=operation.output
   for(const [i,name] of field.split('.').entries()) {
     if(shape.type==='array') shape=shape.items
-    if(shape.type!=='object') return false
+    if(shape.type!=='object') return
     if(Object.hasOwn(shape.properties??{},name)) shape=shape.properties[name]
-    else if(i===0&&name==='items'&&operation.output.type==='object'&&shape.additionalProperties!==false) {
+    else if(connector&&i===0&&name==='items'&&operation.output.type==='object'&&shape.additionalProperties!==false) {
       const rows=listRows(connector,operation.execution)
-      if(!rows) return false
+      if(!rows) return
       shape=rows
-    } else return false
+    } else return
   }
-  return ['string','integer','number','boolean'].includes(shape.type)&&!privateFormats.includes(shape.format)
+  if(['string','integer','number','boolean'].includes(shape.type)&&!privateFormats.includes(shape.format)) return shape
 }
 
 // Call after ordinary page dependencies and action inputs have been checked.
@@ -86,7 +88,7 @@ export function chatContract(page:Obj,path:string,caller:string,required:string[
       fail('chat',key+'/layout','Use a temporary map only for Apple Maps search, geocode and route results.')
     if(card.mode==='summary'&&(required.length!==1||required[0]!=='connector:'+connector.id))
       fail('dependency',key+'/connector','Summaries require the same single connector as the page.')
-    for(const [j,field] of card.fields.entries()) if(!displayable(connector,op,field))
+    for(const [j,field] of card.fields.entries()) if(!chatFieldShape(op,field,connector))
       fail('chat',key+'/fields/'+j,'Select a declared scalar output field without a private reference format.')
     if(card.action) {
       const action=page.actions?.find((a:Obj)=>a.id===card.action)

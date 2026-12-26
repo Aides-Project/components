@@ -1,3 +1,4 @@
+import {chatFieldShape} from './chat.mts'
 import {githubInspection,githubLabels} from './github.mts'
 import {applePanelLabels} from '../../sdk/testing/apple-labels.mts'
 import {fail,type Files} from './archive.mts'
@@ -155,6 +156,22 @@ function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[
   const links=panelLinks(manifest.views??[],pages)
   const widgets=panelLinks(manifest.widgets??[],pages)
   const labels=new Set<string>()
+  // Resolve the declared Agent operation independently from the View binding.
+  // Detached temporary cards can use a separate connector. Only fixed schema
+  // strings may select an option label, never a service response.
+  for(const page of localized.values()) for(const card of page.chat??[]) {
+    if(card.mode==='entry'||card.layout==='map') continue
+    const source=connectors.find(c=>c.id===card.connector)
+    const op=source?.operations?.find((o:Obj)=>o.id===card.operation)
+    if(!op) continue
+    for(const path of card.fields) {
+      const leaf=path.split('.').at(-1)
+      labels.add('field.'+leaf)
+      for(const value of chatFieldShape(op,path)?.enum??[])
+        if(typeof value==='string'&&value.length+leaf.length+4<=128&&/^[A-Za-z0-9_-]+$/.test(value))
+          labels.add('ui.'+leaf+'.'+value)
+    }
+  }
   for(const c of connectors) {
     const view=links.has('connector:'+c.id), widget=widgets.has('connector:'+c.id)
     if(!view&&!widget) continue
@@ -248,7 +265,7 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   }
   if(modern.some(({page})=>githubInspection(page)))
     for(const k of githubLabels) reference(marker+k,k,uses)
-  optional.push(...nativeViewLabels(manifest,new Map(modern.map(({path,page})=>[path,page])),connectors))
+  for(const label of nativeViewLabels(manifest,new Map(modern.map(({path,page})=>[path,page])),connectors)) optional.push(label)
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
   for(const k of optional) if(Object.hasOwn(en,k)) {
