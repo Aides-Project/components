@@ -11,11 +11,11 @@ function run(id:string,messages=en,linked=true) {
   const connector=driveConnector('googledrive')
   const [browse]=connector.operations
   const entry={id:'files',name:'Files',entry:'views/files.json',...linked?{requires:['connector:'+id]}:{}}
-  const manifest={schemaVersion:1,name:'Demo',id:'demo',version:'1.0.0',minAidesVersion:'0.8.1',
+  const manifest={schemaVersion:1,name:'Demo',id:'demo',version:'1.0.0',minAidesVersion:id==='dropbox'?'0.8.3':'0.8.1',
     connectors:[{id,name:'Demo',entry:'connector/files.json'}],views:[entry]}
   const data={connections:[{id,origin:connector.connections[0].origin}],resources:connector.resources,
     operations:[{...browse,connection:id,execution:{...browse.execution,profile:{id}}}]}
-  if(id!=='googledrive') data.connections[0].origin='https://graph.microsoft.com'
+  if(id!=='googledrive') data.connections[0].origin=id==='dropbox'?'https://api.dropboxapi.com':'https://graph.microsoft.com'
   const page={presentationVersion:4,title:'Demo',layout:[{type:'text',text:'Demo'}]}
   const files=new Map([['component.json',bytes(manifest)],['connector/files.json',bytes(data)],
     ['views/files.json',bytes(page)],['locales/en.json',bytes(messages)]])
@@ -30,6 +30,21 @@ test('Only supported storage labels in a dependent View are native parameterless
   for(const label of labels)
     assert.throws(()=>run('googledrive',{...en,[label]:'{value}'}),{code:'localization'})
   assert.throws(()=>run('onedrive',{...en,'ui.type.version':'{value}'}),{code:'localization'})
+})
+
+test('Dropbox Views accept all 18 native labels, including version and download eligibility, without parameters',()=>{
+  const keys=['ok','empty','partial','restricted','rateLimited','unavailable','verified','pending','unknown']
+    .map(v=>'ui.status.'+v).concat(['ui.type.file','ui.type.folder','ui.type.version',
+      'ui.kind.external','ui.kind.managed','ui.kind.staged','ui.kind.directory',
+      'ui.downloadable.true','ui.downloadable.false'])
+  const unknown=['ui.status.private','ui.kind.other','ui.status.offline','ui.type.document','ui.downloadable.unknown']
+  const messages=Object.fromEntries([...keys,...unknown].map(k=>[k,'Translated']))
+  for(const id of ['dropbox','onedrive']) {
+    assert.deepEqual(run(id,messages),unknown.toSorted())
+    assert.deepEqual(run(id,messages,false),Object.keys(messages).sort())
+  }
+  for(const key of keys)
+    assert.throws(()=>run('dropbox',{...messages,[key]:'{value}'}),{code:'localization',field:key})
 })
 
 test('WebDAV labels are scoped to the linked caller and fixed host enums',()=>{
