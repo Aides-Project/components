@@ -57,7 +57,7 @@
         "authorizationURL":{"$ref":"../v1/payload.json#/$defs/endpoint"},
         "tokenURL":{"$ref":"../v1/payload.json#/$defs/endpoint"},
         "revocationURL":{"description":"Only native Airtable requires explicit null for manual revocation. All other profiles require a fixed endpoint."},
-        "callbackType":{"const":"loopback"},
+        "callbackType":{"enum":["loopback","appLink"]},
         "callbackPath":{"type":"string","pattern":"^/oauth/[a-z][a-z0-9-]{0,54}$"},
         "identityPath":{"$ref":"../v1/payload.json#/$defs/path"},
         "identityField":{"$ref":"#/$defs/field"},
@@ -74,6 +74,10 @@
         "if":{"required":["native","id"],"properties":{"native":{"const":true},"id":{"const":"airtable"}}},
         "then":{"properties":{"revocationURL":{"type":"null"}}},
         "else":{"properties":{"revocationURL":{"$ref":"../v1/payload.json#/$defs/endpoint"}}}
+      },{
+        "if":{"required":["native","id"],"properties":{"native":{"const":true},"id":{"const":"trakt"}}},
+        "then":{"properties":{"callbackType":{"const":"appLink"},"callbackPath":{"const":"/oauth/trakt"}}},
+        "else":{"properties":{"callbackType":{"const":"loopback"}}}
       }],
       "if":{"required":["native"]},
       "then":{"properties":{

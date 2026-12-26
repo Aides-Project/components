@@ -30,7 +30,7 @@ test('Airtable native v2 must explicitly signal manual revocation, including on 
 test('Manual revocation does not extend to v1, ordinary v2, other native providers or an alias',()=>{
   for(const id of nativeOAuthIDs) {
     if(id==='airtable') continue
-    const other={...airtable,...identity(id)}
+    const other={...airtable,...identity(id),callbackType:id==='trakt'?'appLink':'loopback'}
     assert.throws(()=>parse(other),{code:'oauth'})
     parse({...other,revocationURL:service.revocationURL})
   }

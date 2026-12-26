@@ -53,3 +53,12 @@ test('Only the native Airtable schema requires a present, null revocation endpoi
   assert.deepEqual(rule?.then.properties.revocationURL,{type:'null'})
   assert.deepEqual(rule?.else.properties.revocationURL,profile.properties.tokenURL)
 })
+
+test('The native Trakt schema fixes callback type and path without relaxing any other provider',()=>{
+  const {profile}=schema.$defs
+  const rule=profile.allOf.find(branch=>'callbackType' in branch.then.properties)
+  assert(profile.required.includes('callbackType') && profile.required.includes('callbackPath'))
+  assert.deepEqual(rule?.if,{required:['native','id'],properties:{native:{const:true},id:{const:'trakt'}}})
+  assert.deepEqual(rule?.then.properties,{callbackType:{const:'appLink'},callbackPath:{const:'/oauth/trakt'}})
+  assert.deepEqual(rule?.else.properties,{callbackType:{const:'loopback'}})
+})
