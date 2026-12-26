@@ -17,7 +17,7 @@
       "execution":{"properties":{
         "capability":{"const":"service"},"action":{"const":"read"},
         "profile":{"properties":{"id":{"pattern":"^oauth\\.[a-z][a-z0-9-]{0,57}$",
-          "not":{"pattern":"^oauth\\.(?:fastmail|outlook|onedrive|googledrive|googledriveagent|gmail|gmailagent|vercel|cloudflare|github|githubapp|notion|imap|smtp|icloud|icloudsmtp|webdav|rss|chatgpt)$"}}}}
+          "not":{"pattern":"^oauth\\.(?:fastmail|outlook|onedrive|gmail|gmailagent|googledrive|googledriveagent|vercel|cloudflare|github|githubapp|notion|imap|smtp|icloud|icloudsmtp|webdav|rss|chatgpt|youtube|googlebookslibrary|outlookcalendar|mstodo|onenote|(?:googlecalendar|googletasks|googledocs|googlesheets|googleslides|wikipedia|wikidata|met|asana|trello|jira|confluence|miro|feishu|lark|discord|telegram|blogger|mastodon|polar|googlehealth|stripe|shopify|hubspot|xero|ga4|searchconsole|sentry|anilist|nextcloud|caldav|carddav)(?:agent)?)$"}}}}
       }},
       "connection":{"$ref":"../oauth/v1/payload.json#/$defs/service"},
       "resources":{"const":["service"]},

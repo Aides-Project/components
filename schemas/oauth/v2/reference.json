@@ -34,7 +34,8 @@
         "properties":{
           "execution":{"properties":{
             "capability":{"const":"service"},"action":{"enum":["read","create","update","delete"]},
-            "profile":{"properties":{"id":{"pattern":"^oauth\\.v2\\.[a-z][a-z0-9-]{0,54}$"}}}
+            "profile":{"properties":{"id":{"pattern":"^oauth\\.v2\\.[a-z][a-z0-9-]{0,54}$",
+              "not":{"pattern":"^oauth\\.v2\\.(?:fastmail|outlook|onedrive|gmail|gmailagent|googledrive|googledriveagent|vercel|cloudflare|github|githubapp|notion|imap|smtp|icloud|icloudsmtp|webdav|rss|chatgpt|youtube|googlebookslibrary|outlookcalendar|mstodo|onenote|(?:googlecalendar|googletasks|googledocs|googlesheets|googleslides|wikipedia|wikidata|met|asana|trello|jira|confluence|miro|feishu|lark|discord|telegram|blogger|mastodon|polar|googlehealth|stripe|shopify|hubspot|xero|ga4|searchconsole|sentry|anilist|nextcloud|caldav|carddav)(?:agent)?|homeassistant|homehistory|paperless|immich|wordpress|zotero|readwise|reader|raindrop|openalex|pubmed|usda|aeroapi|tmdb|toggl|googlebooks|youtubepublic)$"}}}}
           }},
           "connection":{"$ref":"payload.json#/$defs/service"},
           "resources":{"const":["service"]},
