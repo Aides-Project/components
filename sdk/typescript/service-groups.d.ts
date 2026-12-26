@@ -22,12 +22,13 @@ type Descriptor = Omit<Operation,'connection'|'availability'|'execution'|'verifi
 }
 type ReadOnly = PublicGroupSource|'polar'|'googlehealth'|'ga4'|'searchconsole'|'ga4agent'|'searchconsoleagent'
 type Action = 'read'|'create'|'send'|'update'|'delete'|'refresh'
-type AllowedAction<P> = P extends ReadOnly ? 'read' :
-  P extends 'discord'|'telegram'|'blogger' ? Exclude<Action,'refresh'> : Action
+type ViewOnly = 'polar'|'googlehealth'|'discord'|'telegram'|'mastodon'
+type NativeOnly = ViewOnly|'asana'|'trello'|'jira'|'confluence'|'miro'|'lark'|'feishu'|'blogger'|'ga4'|'searchconsole'
+type AllowedAction<P> = P extends ReadOnly ? 'read' : P extends NativeOnly ? Exclude<Action,'refresh'> : Action
 type Caller<P,A> = A extends 'refresh' ? 'automation' :
   P extends 'ga4agent'|'searchconsoleagent' ? 'agent' :
-  P extends 'polar'|'googlehealth'|'discord'|'telegram' ? 'view' :
-  'view' | (A extends 'read' ? 'widget' : never) | (P extends 'ga4'|'searchconsole'|'blogger' ? never : 'agent')
+  P extends ViewOnly ? 'view' :
+  'view' | (A extends 'read' ? 'widget' : never) | (P extends NativeOnly ? never : 'agent')
 type Effect<A> = A extends 'refresh' ? 'read' : A extends 'send' ? 'create' : A
 
 export type ServiceGroupOperation<P extends ServiceGroupEntry=ServiceGroupEntry,A extends Action=Action> =
