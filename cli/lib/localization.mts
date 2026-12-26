@@ -269,6 +269,9 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   for(const label of nativeViewLabels(manifest,new Map(modern.map(({path,page})=>[path,page])),connectors)) optional.push(label)
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
+  // The native resource editor looks up hints by connector entry ID even
+  // before a page is bound. A resource ID or a file name cannot supply one.
+  for(const entry of manifest.connectors??[]) optional.push('connector.'+entry.id+'.resourceHint')
   for(const k of optional) if(Object.hasOwn(en,k)) {
     requireText(!uses.has(k)||uses.get(k)==='',k,'Native labels cannot take arguments.')
     uses.set(k,'')
