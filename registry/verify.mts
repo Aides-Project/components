@@ -62,12 +62,13 @@ function decode(data: unknown, length?: number) {
 
 // JSON.parse validates syntax. Tokenize the original text so duplicate keys
 // (including escaped keys) and unsafe numeric literals cannot be normalized away.
+// Start numbers on a digit (or minus and digit), never the e of true/false.
 export function parseRegistryJSON(bytes: Uint8Array): unknown {
   check(bytes.byteLength <= limit, 'too large')
   const input = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
   const parsed = JSON.parse(input)
   const stack: Set<string>[] = []
-  for (const [token] of input.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]|-?[0-9.eE+-]+/g)) {
+  for (const [token] of input.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]|-?\d[0-9.eE+-]*/g)) {
     if (token === '{' || token === '[') {
       stack.push(new Set())
       check(stack.length <= 16,'excessive nesting')
