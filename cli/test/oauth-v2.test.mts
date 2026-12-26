@@ -10,6 +10,8 @@ import {matchOAuthProfile,oauthReference,parseOAuthSnapshot,validateOAuthProfile
 import payload from '../../conformance/oauth/v2/payload.json' with {type:'json'}
 import manifest from '../../conformance/oauth/v2/component.json' with {type:'json'}
 import connector from '../../conformance/oauth/v2/connector.json' with {type:'json'}
+import reserved from '../../conformance/oauth/v2/reserved.json' with {type:'json'}
+import schema from '../../schemas/oauth/v2/payload.json' with {type:'json'}
 import invalid from '../../conformance/oauth/v2/invalid.json' with {type:'json'}
 import source from '../../conformance/oauth/source.json' with {type:'json'}
 import legacy from '../../conformance/oauth/payload.json' with {type:'json'}
@@ -41,17 +43,45 @@ test('A v2 table may retain v1 records. Neither version can substitute for the o
 })
 
 test('V2 keeps dedicated names and origins reserved even on withdrawal, while preserving legacy records',()=>{
-  for(const state of ['active','disabled','withdrawn']) {
-    for(const id of ['homeassistant','reader','paperless','githubapp','googledriveagent','a'.repeat(56)])
-      assert.throws(()=>validateOAuthProfile({...profile,...rename(id),status:state}),{code:'oauth'})
-    for(const origin of ['https://readwise.io','https://api.openalex.org','https://api.github.com']){
-      assert.throws(()=>validateOAuthProfile({...profile,origin,status:state,tokenURL:origin+'/token'}),{code:'oauth'})
-      assert.throws(()=>validateOAuthProfile({...profile,issuer:origin,status:state,
-        authorizationURL:origin+'/authorize',revocationURL:origin+'/revoke'}),{code:'oauth'})
-      assert.throws(()=>validate(files({...connector,connections:[{id:'demo',origin}]})),{code:'oauth'})
+  const ids=Object.keys(reserved)
+  const origins=new Set(Object.values(reserved).filter(origin=>origin!==null))
+  assert.deepEqual(new Set(schema.$defs.service.not.enum),new Set(ids))
+  assert.deepEqual(new Set(schema.$defs.origin.not.enum),origins)
+  for(const status of ['active','disabled','withdrawn']) {
+    for(const id of [...ids,'githubapp','googledriveagent','a'.repeat(56)])
+      assert.throws(()=>validateOAuthProfile({...profile,...rename(id),status}),{code:'oauth',field:'profile/id'})
+    for(const origin of [...origins,'https://api.github.com']){
+      assert.throws(()=>validateOAuthProfile({...profile,origin,status,tokenURL:origin+'/token'}),
+        {code:'oauth',field:'profile/origin'})
+      assert.throws(()=>validateOAuthProfile({...profile,issuer:origin,status,
+        authorizationURL:origin+'/authorize',revocationURL:origin+'/revoke'}),{code:'oauth',field:'profile/issuer'})
     }
   }
-  validateOAuthProfile({...legacy.profiles[0],...rename('reader'),origin:'https://readwise.io'})
+  for(const id of ['reader','raindrop'] as const)
+    validateOAuthProfile({...legacy.profiles[0],...rename(id),origin:reserved[id]})
+})
+
+test('V2 directory and ZIP checks reserve each dedicated ID and API origin independently and exactly',()=>{
+  function reference(id:string,origin:string) {
+    const m=structuredClone(manifest), c=structuredClone(connector)
+    m.connectors[0].id=id
+    c.connections[0]={id,origin}
+    for(const op of c.operations) {
+      op.connection=id
+      op.execution.profile.id='oauth.v2.'+id
+    }
+    const tree=files(c,m)
+    return [tree,unzip(pack(tree))]
+  }
+  for(const [id,origin] of Object.entries(reserved)) {
+    for(const tree of reference(id,profile.origin))
+      assert.throws(()=>validate(tree),{code:'oauth'})
+    if(origin) for(const tree of reference(profile.id,origin))
+      assert.throws(()=>validate(tree),{code:'oauth'})
+  }
+  const id='raindrop-example', origin='https://api.raindrop.io.example.org'
+  const allowed=validateOAuthProfile({...profile,...rename(id),origin,tokenURL:origin+'/token'})
+  for(const tree of reference(id,origin)) matchOAuthProfile(allowed,validate(tree),source)
 })
 
 test('A native action has no HTTP fields, cannot claim another profile and needs an explicit caller and purpose',()=>{
