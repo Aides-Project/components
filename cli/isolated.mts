@@ -36,8 +36,9 @@ const listener=createServer().listen(0,'127.0.0.1')
 await once(listener,'listening')
 const address=listener.address()
 assert(address&&typeof address!=='string')
+const port=String(address.port)
 const env={PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:dir,TMPDIR:dir,AIDES_DATA_DIR:data,AIDES_TEST_COMPONENT_ROOT:data,
-  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:String(address.port)}
+  AIDES_MODEL_CACHE_DIR:join(dir,'weights'),AIDES_HOST:'127.0.0.1',AIDES_PORT:port}
 listener.close()
 await once(listener,'close')
 const child=spawn(resolve(executable),['serve'],{env,cwd:dir,stdio:'ignore'})
@@ -47,7 +48,7 @@ process.once('SIGINT',interrupt)
 process.once('SIGTERM',interrupt)
 let token=''
 async function call(route:string,body?:unknown){
-  const res=await fetch('http://127.0.0.1:'+address.port+'/api/v1/'+route,{
+  const res=await fetch('http://127.0.0.1:'+port+'/api/v1/'+route,{
     redirect:'error',signal:AbortSignal.timeout(10000),method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
     headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}
   })

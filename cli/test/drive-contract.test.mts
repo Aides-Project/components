@@ -22,7 +22,7 @@ test('Only a dedicated host operation can reference either Drive profile',()=>{
     assert.equal(driveConnectorIssue(c,id),undefined)
     for(const op of c.operations) {
       for(const caller of ['view','agent','widget','automation','script']) {
-        const granted=(id===view?'view':'agent')===caller
+        const granted:boolean=(id===view?'view':'agent')===caller
         assert.equal(eligible(op,caller),granted)
         if(op.execution.capability==='service') assert.equal(eligible({...op,availability:[caller]},caller),granted)
       }
