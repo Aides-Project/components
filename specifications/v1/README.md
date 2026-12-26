@@ -232,6 +232,88 @@ host checks device, workspace, Area, installation, binding and revision again
 before use. An external reference is a timestamped snapshot, never permission
 to repeat the external call. Expired selections must be made again.
 
+### Chat summaries
+
+The optional `chat` array belongs at the top level of a localized View or
+Widget. Keep `schemaVersion: 1`, presentation version 3 or 4 and the existing
+package directories. Require `minAidesVersion` of at least **0.8.3** and
+`chatSummary:1` in host capability negotiation. This marker never appears
+in operation execution. Older pages omit `chat` and need no change. Use a
+new version for changed package bytes. A peer missing a required capability
+must keep the compatible package and use safe text for unsupported messages.
+
+For example, a View that already requires `connector:records` can show a
+small selection from the result of an authorized Agent call to `list`.
+Here `edit` names an existing action on that View. Omit `action` for
+read-only results. This fragment adds no initial read or write.
+
+~~~json
+{"chat":[{"mode":"summary","connector":"records","operation":"list",
+          "layout":"list","fields":["items.title","items.due","items.status"],
+          "action":"edit"}]}
+~~~
+
+Choose one entry or one to eight result declarations. Each source pair
+(`connector`, `operation`) can occur only once per page. Every object is
+closed. Omit absent properties. The host reuses page titles, empty states,
+column labels, formatting and attribution when applicable. Keep all message
+keys in the existing localization slots. Identifiers and result values stay
+literal.
+
+| Mode | Allowed use |
+| --- | --- |
+| `entry` | Use only `{"chat":[{"mode":"entry"}]}`. A user can open the declaring View or the Widget's required target View. No result fields, Agent grant, action or automatic read accompany this entry. |
+| `summary` | Use the page's single required connector. The host may retain a revocable reference subject to source policy. Open only the same installation and authorized View binding. A Widget without a target offers no navigation. |
+| `temporary` | Display an approved result for the originating device and task only. No navigation or actions. An independent Agent connector within the same installation can supply the receipt without gaining access to the page binding. |
+
+Both result modes require `connector` and `operation` IDs from this
+installation, an operation eligible for the Agent caller, `layout` and
+`fields`. A View-only operation cannot supply a result. Use `entry` to
+offer access to that View. A temporary declaration might select just the
+name and kind of an item from a separately authorized private search.
+
+~~~json
+{"chat":[{"mode":"temporary","connector":"private-agent","operation":"find",
+          "layout":"table","fields":["items.title","items.kind"]}]}
+~~~
+
+- Choose `list`, `table`, `chart`, `text` or `map`. Maps require
+  `temporary` and the original trusted map receipt with attribution.
+  A layout grants no permission to fetch locations, run code or load URLs.
+- Select 1–12 distinct scalar paths. Use one to three dot-separated names.
+  Each name starts with an ASCII letter or underscore and contains up to
+  64 ASCII letters, digits, underscores or hyphens. Follow declared object
+  properties through array elements, as in `items.point.latitude`. Do not
+  use indexes, wildcards or template variables.
+- End on a string, number, integer or boolean in the operation output.
+  Exclude formats `credential`, `resource`, `account`, `dataset`,
+  `reference` and `attachment`. An open output alone declares no fields.
+  Only a storage list with open output and no declared `items` may derive
+  `items` rows from its selected collection schema. Explicit output
+  properties always control the selection.
+- Only a View summary can name an `action`. It must identify a declared
+  action eligible for that View on the same connector. A user gesture
+  starts the normal review path under the independent View binding.
+  Preserve the selected record and collection versions, validate inputs,
+  confirm effects and verify the receipt. Resolve stale state before any
+  change. An unknown delivery must be reconciled before retry. Use the full
+  View when inline controls cannot reproduce those checks.
+
+The server matches a real receipt to its task, workspace, Area, project,
+installation version, binding generation, account, device, operation,
+authorized fields and validity period. Each access repeats the current
+checks. Sources may require shorter retention or withhold fields entirely.
+Showing, expanding or reopening a result never invokes the original
+operation. Keep private values out of stored messages, fallback text,
+model history, caches, search and export. Expiry, revocation or a binding
+change must hide restricted data and controls. Attaching a record to a
+new turn or using data in another surface requires separate review.
+
+Check the [portable pages](../../conformance/chat.json) against the
+[page schema](../../schemas/v1/ui.json), then run the
+[package cases](../../conformance/chat-summary.json) to test cross-file
+references. Only the host can check the actual grant and receipt.
+
 ## Host 0.8 component capabilities
 
 This is a development contract. Production installations require a signed official catalog recommendation. Keep schemaVersion 1 and require minAidesVersion 0.8.0 for new descriptors. A dataset version tracks its record structure independently. Review changes in callers, scripts, data definitions, UI, destinations and permissions before renewing a grant. Previously signed packages keep their original bytes.

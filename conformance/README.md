@@ -41,3 +41,25 @@ and verify its archive. For maintenance, regenerate TypeScript with
 `node sdk/typescript/generate-apple.mts > sdk/typescript/apple-routes.d.ts`
 after reviewing the table. Keep the vectors and host implementation in sync.
 The SDK test compares the generated declarations and cases with the table.
+
+## Native chat summaries
+
+[Chat pages](chat.json) are portable structural tests for the
+[chat contract](../specifications/v1/README.md#chat-summaries). For each
+`id`, validate the raw `page` and compare with `valid`. Do this before
+resolving messages, operations or bindings. Use a compatible minimum host
+version of 0.8.3. A missing declaration is allowed. A null declaration is
+invalid. The actual page schema uses JSON Schema 2020-12. Resolve `ui.json`,
+`component.json` and `shape.json` by their IDs from the local
+[schemas](../schemas/v1) directory without a network loader.
+
+The [package cases](chat-summary.json) add semantic checks. Treat each
+`files` object as a complete synthetic package. Encode each value as UTF-8
+JSON at the matching key path. Compare `valid` with directory validation
+and with validation after packing and reopening a canonical ZIP. Repeat
+on the host. The test harness must keep fixtures separate from real
+credentials, files and component installations.
+
+~~~sh
+node --test cli/test/chat-*.test.mts
+~~~
