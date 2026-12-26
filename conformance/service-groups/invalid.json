@@ -1,0 +1,14 @@
+[
+  {"entry":"wikipedia","path":["connections"],"value":[{"id":"wikipedia","origin":"https://example.org"}]},
+  {"entry":"wikipedia","path":["operations",0,"execution","capability"],"value":"serviceGroups"},
+  {"entry":"wikipedia","path":["operations",0,"execution","profile","id"],"value":"oauth.v2.wikipedia"},
+  {"entry":"asana","path":["connections",0,"origin"],"value":"https://api.atlassian.com"},
+  {"entry":"asana","path":["operations",0,"availability"],"value":["agent"]},
+  {"entry":"asana","path":["operations",0,"connection"],"value":"jira"},
+  {"entry":"asana","path":["operations",0,"execution","profile","id"],"value":"trello"},
+  {"entry":"polar","path":["operations",0,"availability"],"value":["view","agent"]},
+  {"entry":"polar","path":["operations",0,"availability"],"value":["widget"]},
+  {"entry":"polar","path":["operations",0,"execution","profile","id"],"value":"polaragent"},
+  {"entry":"polar","path":["operations",0,"uses"],"value":["cloudModel"]},
+  {"entry":"polar","path":["operations",0,"effects"],"value":["read"]}
+]
