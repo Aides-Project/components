@@ -8,6 +8,11 @@ import {requirements} from '../lib/isolated.mts'
 import {validate} from '../lib/validator.mts'
 import {serviceGroupConnectorIssue} from '../../sdk/testing/index.mts'
 import schema from '../../schemas/v1/service-groups.json' with {type:'json'}
+import routes from '../../specifications/v1/service-group-routes.json' with {type:'json'}
+import {serviceGroupRoutes} from '../../specifications/v1/generate-service-groups.mts'
+import generated from '../../schemas/v1/service-group-routes.json' with {type:'json'}
+import statuses from '../../conformance/service-groups/bot-status.json' with {type:'json'}
+import botInvalid from '../../conformance/service-groups/bot-invalid.json' with {type:'json'}
 import invalid from '../../conformance/service-groups/invalid.json' with {type:'json'}
 import reserved from '../../conformance/oauth/reserved.json' with {type:'json'}
 
@@ -20,27 +25,41 @@ test('Grouped capability and connection cases agree with the SDK, CLI and OAuth 
   for(const id of [...reserved.services,'googlehealthagentagent','ga4-extra','oauth.v2.searchconsole'])
     assert.equal(pattern.test(id),serviceGroupProfile(id),id)
   const expectedEntries=reserved.services.filter(id=>serviceGroupProfile(id)&&!id.endsWith('agent'))
-  const entries=[]
-  for(const rule of schema.oneOf) {
-    const {connections,operations}=rule.properties
-    const item=operations.items
-    const {properties}='anyOf' in item ? item.anyOf[0] : item
-    assert(properties)
-    const id=properties.execution.properties.profile.const.id
-    entries.push(id)
+  assert.deepEqual(serviceGroupRoutes(),generated,'Regenerate with node specifications/v1/generate-service-groups.mts')
+  assert(schema.allOf.some(row=>row.$ref==='service-group-routes.json'))
+  const entries=Object.groupBy(routes,r=>r.profile)
+  for(const [id,rows] of Object.entries(entries)) {
+    const route=rows!.find(r=>r.capability==='service'&&r.action==='read'&&r.operation!=='status')
+    assert(route,id)
+    const {operation,origin,resource,effects,callers}=route
     const execution={adapter:'host',version:1,capability:'service',action:'read',profile:{id}}
     const shape={type:'object',properties:{},required:[],additionalProperties:false}
-    const read={id:'example',name:'Example',availability:[id.endsWith('agent')?'agent':'view'],
-      effects:['read','outbound'],input:shape,output:shape,execution}
-    const row=connections&&typeof connections==='object' ?
-      {connections:connections.const,operations:[{...read,connection:id}]} : {operations:[read]}
+    const read={id:operation,name:'Example',availability:callers,effects,input:shape,output:shape,execution,
+      ...(origin?{connection:id}:{}),...(resource?{resources:[resource]}:{})}
+    const row={operations:[read],...(origin?{connections:[{id,origin}]}:{}),
+      ...(resource?{resources:[{id:resource,type:'resource'}]}:{})}
     assert.equal(serviceGroupConnectorIssue(row,id),undefined,id)
     assert.deepEqual(requirements([row]),expected)
   }
-  assert.deepEqual(entries.sort(),[...expectedEntries,'ga4agent','searchconsoleagent'].sort())
+  assert.deepEqual(Object.keys(entries).sort(),[...expectedEntries,'ga4agent','searchconsoleagent'].sort())
+  assert.equal(generated.oneOf.length,Object.keys(entries).length)
   for(const [key,rule] of Object.entries(schema.$defs.requirements.properties))
     assert.equal(rule.const,requirements([{operations:[{execution:{adapter:'host',capability:'service',version:1,profile:{id:'ga4'}}},
       {execution:{adapter:'host',capability:'sync',version:1,profile:{id:'caldav'}}}]}])[key])
+})
+
+test('Each bot entry permits only its own local status projection on a Widget',()=>{
+  for(const c of statuses) {
+    const entry=c.connections[0].id
+    assert.equal(serviceGroupConnectorIssue(c,entry),undefined)
+    assert.deepEqual(requirements([c]),expected)
+    for(const {path,value} of botInvalid) {
+      const changed=structuredClone(c)
+      const parent=path.slice(0,-1).reduce((obj:any,key)=>obj[key],changed.operations[0])
+      parent[path.at(-1)!]=value
+      assert(serviceGroupConnectorIssue(changed,entry),entry+'/'+path.join('/'))
+    }
+  }
 })
 
 test('Public, selected project and native results retain separate source and caller checks after packing',()=>{
