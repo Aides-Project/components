@@ -6,7 +6,8 @@ import {pageContract} from './page-contract.mts'
 import {presentation} from './presentation.mts'
 import {fail,type Files} from './archive.mts'
 import {schema} from './shapes.mts'
-import {object,entries,fields,str,strings,supportsAppleVersion as supportsVersion081} from './fields.mts'
+import {ecosystemProfile} from './ecosystem.mts'
+import {object,entries,fields,str,strings,supportsHostPatch,supportsAppleVersion as supportsVersion081} from './fields.mts'
 
 type Obj = Record<string,any>
 const adapters:Record<string,string> = {
@@ -69,6 +70,8 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
       claim(/^https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\/[A-Za-z0-9_.~/{}-]*$/.test(e.url) && effect('outbound'),at+'/url')
     }
     if (e.adapter==='host') {
+      if (ecosystemProfile(e.profile?.id) && !supportsHostPatch(minimum,3))
+        fail('version',at,'Require minAidesVersion 0.8.3 for ecosystem services.')
       if (e.capability==='apple' && !supportsVersion081(minimum))
         fail('version',at,'Require minAidesVersion 0.8.1 for Apple host operations.')
       if (!modern)

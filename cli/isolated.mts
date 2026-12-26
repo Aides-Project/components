@@ -65,7 +65,7 @@ try {
   assert(token)
   const area=randomUUID().toUpperCase()
   await call('areas',{name:'Disposable area',icon:'book',id:area})
-  const api=(action:string,fields={})=>call('components/manage',manageRequest(action,fields))
+  const api=(action:string,fields={},required={})=>call('components/manage',manageRequest(action,fields,required))
   const catalog=()=>api('catalog',{area})
   const edit=async(action:string,fields:object)=>api(action,{revision:(await catalog()).revision,...fields})
   const initial=await catalog(), {workspaceID,installations}=initial
@@ -74,7 +74,7 @@ try {
   async function install(pkg:typeof current,previous?:string){
     const before=await catalog()
     checkServer(before,pkg.required)
-    const result=await api('install',{revision:before.revision,zip:pkg.zip,installation:previous})
+    const result=await api('install',{revision:before.revision,zip:pkg.zip,installation:previous},pkg.required)
     assert(result.installation && (!previous || previous===result.installation))
     checkInstallation(await catalog(),pkg.required,result.installation,result.generation)
     return result
