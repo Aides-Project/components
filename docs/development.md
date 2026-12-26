@@ -306,6 +306,9 @@ switching targets or revoking the directory blocks future reads.
 
 ## Review an account connection
 
+For a managed service, use the [source bindings](services.md#source-bindings)
+and [integration checks](services.md#review-the-integration) alongside this guide.
+
 Start with [the connection types](../specifications/oauth/v1/README.md#choose-a-connection).
 Record which component, connector, operation, caller and destination need
 access. Specify the selected account and resource, the fields leaving the
