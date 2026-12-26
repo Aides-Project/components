@@ -78,7 +78,7 @@ export function connector(c:Obj,path:string,minimum='0.5.0') {
         fail('version',at,'Require minAidesVersion 0.8.0 for host operations.')
       const issue=hostIssue(op)
       if (issue && typeof e.profile?.id==='string' && e.profile.id.startsWith('oauth.')) fail('oauth',f+'/'+issue,
-        'Use a dedicated View read with a valid standard OAuth service ID. Built-in services require their host adapters.')
+        'Check the dedicated OAuth connector, action, callers and projection. Built-in services require their host adapters.')
       if (issue && e.capability==='apple') fail('host',f+'/'+issue,
         'Use a reviewed Apple profile, operation ID, action, effects and callers. Close all input objects and bind the apple resource.')
       if (issue) fail('host',f+'/'+issue,issue==='execution/profile' && e.capability==='command' && e.action!=='read'
