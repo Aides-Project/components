@@ -40,24 +40,36 @@ export function driveSchema() {
       }
     })
   }
-  connectors.push({
-    required:['connections','operations'],
-    properties:{
-      connections:{const:[{id:'googlecalendar',origin:calendarOrigin}]},
-      operations:{minItems:1,items:{
-        required:['connection','execution','availability'],
-        properties:{
-          connection:{const:'googlecalendar'},
-          execution:{required:['profile'],properties:{adapter:{const:'host'},version:{const:1},url:false,
-            profile:{const:{id:'googlecalendar'}}}}
-        },
-        oneOf:[
-          {properties:{execution:field('capability',{const:'service'}),availability:{items:{enum:['view','widget']}}}},
-          {properties:{execution:field('capability',{const:'sync'}),availability:{const:['automation']}}}
-        ]
-      }}
+  // These reviewed host profiles share a hostname only. Do not permit a
+  // second connection, mixed roles or a Drive operation in these branches.
+  for(const id of ['googlecalendar','blogger','searchconsole','searchconsoleagent']) {
+    const agent=id==='searchconsoleagent'
+    const service={
+      execution:{required:['capability'],properties:{
+        capability:{const:'service'},...(agent?{action:{const:'read'}}:{})
+      }},
+      availability:agent?{const:['agent']}:{minItems:1,items:{enum:['view','widget']}}
     }
-  })
+    const sync={
+      execution:{required:['capability'],properties:{capability:{const:'sync'},action:{const:'refresh'}}},
+      availability:{const:['automation']}
+    }
+    connectors.push({
+      required:['connections','operations'],
+      properties:{
+        connections:{const:[{id,origin:calendarOrigin}]},
+        operations:{minItems:1,items:{
+          required:['connection','execution','availability'],
+          properties:{
+            connection:{const:id},
+            execution:{required:['profile'],properties:{adapter:{const:'host'},version:{const:1},url:false,
+              profile:{const:{id}}}}
+          },
+          oneOf:(id==='googlecalendar'?[service,sync]:[service]).map(properties=>({properties}))
+        }}
+      }
+    })
+  }
   return {
     $schema:'https://json-schema.org/draft/2020-12/schema',
     $id:'https://raw.githubusercontent.com/Aides-Project/components/main/schemas/v1/drive.json',
