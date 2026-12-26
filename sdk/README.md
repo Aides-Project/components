@@ -57,7 +57,7 @@ versions reserve all group names and their single Agent suffix.
 Run this offline from the tools root with a local JSON declaration.
 
 ~~~sh
-node --input-type=module - /path/to/connector/ga4.json ga4 <<'END'
+node --input-type=module - conformance/service-groups/component/connector/asana.json asana <<'END'
 import {readFileSync} from 'node:fs'
 import {serviceGroupConnectorIssue} from './sdk/testing/index.mts'
 const [path,entry]=process.argv.slice(2)
@@ -66,12 +66,31 @@ if (issue) throw new Error('Check '+issue)
 END
 ~~~
 
-The helper checks the source binding, resource references, generic host
-ABI and caller restrictions including native-only health and bot results.
-Check each source independently. Validate the complete package and ZIP
-with the CLI. Only the host can verify a compiled operation, accepted
-input, output projection, resource, live account and data-use consent.
-Keep an unavailable source disabled without disturbing other grants.
+The [reviewed route table](../specifications/v1/service-group-routes.json)
+fixes the operation, adapter, action, caller ceiling, effects, resource and
+origin for each entry. A declaration may omit operations or callers. Validate
+each connector separately. Use the CLI to validate the package and ZIP.
+Only the host verifies the active route, user, account, data uses and grants.
+
+* Health records stay in the View. Bot Widgets may request only `status`
+  with the channel's own resource and the closed five-field projection.
+  All other bot operations require the View.
+* Each business Widget has a separate approved read. A count cannot authorize
+  the underlying transactions, contacts or issue details.
+* Wikipedia, Wikidata and The Met may include the dedicated local bookmark
+  dataset and matching storage operations. Keep each source separate. The
+  Widget reads saved citations locally. It cannot request articles or images.
+* The AniList types support review fixtures only. A valid declaration
+  does not enable that service in production.
+
+Maintainers regenerate the standalone declaration bundle after checking
+the route table against the host. Copy all `sdk/typescript/*.d.ts` together
+for type-only use. Run the Node helpers from the complete tools checkout.
+
+~~~sh
+node sdk/typescript/generate-service-groups.mts > sdk/typescript/service-group-routes.d.ts
+node --test sdk/test/service-group*.test.mts cli/test/service-groups-schema.test.mts
+~~~
 
 ## Inspect a snapshot offline
 
