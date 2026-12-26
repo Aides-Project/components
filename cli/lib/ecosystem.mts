@@ -3,7 +3,7 @@
 const profiles=new Set([
   'homeassistant','homehistory','zotero','openalex','crossref','pubmed','readwise','reader','raindrop',
   'todoist','linear','airtable','dropbox','canva','wordpress','youtube','youtubepublic',
-  'trakt','tmdb','usda','aeroapi','worldbank','sec','paperless','zoom','googlebooks',
+  'trakt','tmdb','usda','aeroapi','worldbank','sec','paperless','zoom','googlebooks','googlebookslibrary',
   'openlibrary','googlecalendar','outlookcalendar','googletasks','mstodo','onenote',
   'googledocs','googlesheets','googleslides','immich','toggl'
 ])

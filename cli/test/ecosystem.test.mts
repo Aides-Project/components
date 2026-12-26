@@ -16,7 +16,7 @@ function files(id:string,minAidesVersion:string,capability='service') {
 }
 
 test('Service profiles and their agent and sync variants require a compatible release and wire protocol',()=>{
-  for(const id of ['todoist','homeassistant','homehistory','googlecalendaragent','openlibrary','immich','sec','toggl']) {
+  for(const id of ['todoist','homeassistant','homehistory','googlecalendaragent','openlibrary','googlebookslibrary','immich','sec','toggl']) {
     for(const v of ['0.8.2','0.8.3-rc.1','9223372036854775808.0.0'])
       assert.throws(()=>validate(files(id,v)),{code:'version'})
     for(const capability of ['service','sync']) {
