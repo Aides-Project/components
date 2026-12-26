@@ -178,9 +178,17 @@ function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[
     if(!view&&!widget) continue
     const cfViews=c.id==='cloudflare'&&view?cloudflareSources(manifest.views,localized):undefined
     const cfWidgets=c.id==='cloudflare'&&widget?cloudflareSources(manifest.widgets,localized):undefined
-    for(const {id:operation,connection,execution:e,availability} of c.operations??[]) {
+    for(const {id:operation,connection,execution:e,availability,effects} of c.operations??[]) {
       const id=e.profile?.id
       if(e.adapter!=='host') continue
+      // Mirror ComponentMessages.isBotWidgetStatus. Only these local status
+      // values are translatable, never incoming messages or delivery details.
+      if(widget && manifest.id==='bot-channels' && (id==='discord'||id==='telegram') &&
+          c.id===id && connection===id && operation==='status' && e.version===1 &&
+          e.capability==='service' && e.action==='read' && availability.length===1 && availability[0]==='widget' &&
+          effects.length===2 && effects.includes('read') && effects.includes('outbound')) {
+        for(const status of ['ready','connecting','offline','paused','conflict']) labels.add('ui.status.'+status)
+      }
       if(e.capability==='apple' && widget && availability.includes('widget'))
         for(const key of applePanelLabels(id,'widget')) labels.add(key)
       const visible=(widget&&availability.includes('widget')) || (view&&availability.includes('view'))
