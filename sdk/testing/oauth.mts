@@ -1,11 +1,22 @@
 // Shared by the package validator and the mock host. These are upper bounds,
 // independent of registration, signature verification and live authorization.
-const reservedIDs = new Set('fastmail outlook onedrive googledrive googledriveagent gmail gmailagent vercel cloudflare github githubapp notion imap smtp icloud icloudsmtp webdav rss chatgpt'.split(' '))
-const reservedDomains = 'fastmail.com fastmailusercontent.com microsoft.com microsoftonline.com live.com google.com gmail.com googlemail.com googleapis.com vercel.com cloudflare.com github.com notion.com icloud.com me.com openai.com chatgpt.com wordpress.com'.split(' ')
+import {serviceGroupProfile} from '../../cli/lib/ecosystem.mts'
+
+// A dedicated OAuth product keeps its identity even in a build without its
+// registration. Group profiles and their Agent aliases share the CLI list.
+const reservedIDs = new Set(('fastmail outlook onedrive googledrive googledriveagent gmail gmailagent vercel '+
+  'cloudflare github githubapp notion imap smtp icloud icloudsmtp webdav rss chatgpt '+
+  'googlecalendar googlecalendaragent googletasks googletasksagent googledocs googledocsagent '+
+  'googlesheets googlesheetsagent googleslides googleslidesagent youtube googlebookslibrary '+
+  'outlookcalendar mstodo onenote').split(' '))
+const reservedHosts = new Set(('app.asana.com api.atlassian.com api.miro.com open.feishu.cn open.larksuite.com '+
+  'www.polaraccesslink.com api.xero.com identity.xero.com login.xero.com mcp.hubspot.com '+
+  'api.trello.com api.stripe.com sentry.io discord.com api.telegram.org').split(' '))
+const reservedDomains = 'fastmail.com fastmailusercontent.com microsoft.com microsoftonline.com live.com google.com gmail.com googlemail.com googleapis.com vercel.com cloudflare.com github.com notion.com icloud.com me.com openai.com chatgpt.com wordpress.com myshopify.com'.split(' ')
 const reservedFields = new Set('accesstoken refreshtoken idtoken token clientsecret password secret authorization apikey cookie constructor prototype'.split(' '))
 
 export function serviceID(value:unknown): value is string {
-  return typeof value==='string' && /^[a-z][a-z0-9-]{0,57}$/.test(value) && !reservedIDs.has(value)
+  return typeof value==='string' && /^[a-z][a-z0-9-]{0,57}$/.test(value) && !reservedIDs.has(value) && !serviceGroupProfile(value)
 }
 export function projectedField(value:unknown): value is string {
   return typeof value==='string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value) &&
@@ -18,7 +29,7 @@ export function serviceOrigin(value:unknown): value is string {
   return labels.length>0 && /^[a-z]{2,63}$/.test(tld) &&
     !['local','localhost','internal','lan','home','invalid','onion'].includes(tld) &&
     labels.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
-    !reservedDomains.some(domain=>host===domain||host.endsWith('.'+domain))
+    !reservedHosts.has(host) && !reservedDomains.some(domain=>host===domain||host.endsWith('.'+domain))
 }
 
 // Keep these exact assignments aligned with the host's ComponentServiceSource.
