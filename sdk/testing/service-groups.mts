@@ -3,28 +3,20 @@
 import {isDeepStrictEqual as same} from 'node:util'
 import {serviceGroupProfile} from '../../cli/lib/ecosystem.mts'
 import {idPattern} from '../../registry/verify.mts'
-import type {PublicGroupSource,ServiceGroupEntry} from '../typescript/index.d.ts'
+import routes from '../../specifications/v1/service-group-routes.json' with {type:'json'}
 import {hostIssue} from './host.mts'
 
-// Null means the host owns a public request without any connection. Bound
-// sources declare a placeholder, never the user's actual instance or shop.
-const hosts = {
-  wikipedia:null,wikidata:null,met:null,anilist:null,
-  asana:'app.asana.com',trello:'api.trello.com',jira:'api.atlassian.com',confluence:'api.atlassian.com',
-  miro:'api.miro.com',feishu:'open.feishu.cn',lark:'open.larksuite.com',
-  discord:'discord.com',telegram:'api.telegram.org',
-  blogger:'www.googleapis.com',mastodon:'mastodon.invalid',
-  polar:'www.polaraccesslink.com',googlehealth:'health.googleapis.com',
-  stripe:'api.stripe.com',shopify:'shopify.invalid',hubspot:'mcp.hubspot.com',xero:'api.xero.com',
-  ga4:'analyticsdata.googleapis.com',ga4agent:'analyticsdata.googleapis.com',
-  searchconsole:'www.googleapis.com',searchconsoleagent:'www.googleapis.com',sentry:'sentry.io',
-  nextcloud:'nextcloud.invalid',caldav:'caldav.invalid',carddav:'carddav.invalid'
-} satisfies {[K in ServiceGroupEntry]:K extends PublicGroupSource ? null : string}
+type Route=typeof routes[number]
+const bySource=new Map<string,Map<string,Route>>()
+for(const route of routes) {
+  const source=bySource.get(route.profile)??new Map<string,Route>()
+  source.set(route.operation,route)
+  bySource.set(route.profile,source)
+}
 
 type Obj = Record<string,any>
 const record=(x:unknown):x is Obj=>!!x && typeof x==='object' && !Array.isArray(x)
 const validID=(x:unknown):x is string=>typeof x==='string' && idPattern.test(x)
-const entryID=(x:unknown):x is ServiceGroupEntry=>typeof x==='string' && serviceGroupProfile(x) && Object.hasOwn(hosts,x)
 
 const fields=new Set(('id name description aliases keywords examples input output resources connection effects '+
   'availability execution verification limits').split(' '))
@@ -55,71 +47,105 @@ function botStatusIssue(op:Obj,entry:string):string|undefined {
       !sameNames(status.enum,['connecting','ready','offline','conflict','paused'])) return 'output'
 }
 
-function operationIssue(op:Obj,entry:ServiceGroupEntry):string|undefined {
+function bookmarkSchema(datasets:unknown,entry:string):Obj|undefined {
+  if(!Array.isArray(datasets) || datasets.length!==1) return
+  const [d]=datasets
+  if(!record(d) || d.id!==entry || d.version!==1 || !Array.isArray(d.collections) || d.collections.length!==1 ||
+      Object.keys(d).some(k=>!['id','name','version','collections'].includes(k))) return
+  const [c]=d.collections
+  if(!record(c) || c.id!=='bookmarks' || Object.keys(c).length!==3 || !same(c.unique,['id'])) return
+  const row=c.schema
+  if(closed(row,['id','source','language','title','objectID','revision','fetched','permalink','citation']) &&
+      Object.values(row.properties).every(v=>record(v) && v.type==='string') &&
+      same(row.properties.source.enum,[entry]) && row.properties.id.format==='uuid' &&
+      row.properties.fetched.format==='date-time') return row
+}
+
+function storageIssue(op:Obj,route:Route,row:Obj|undefined):string|undefined {
+  if(!row || !same(op.execution,{adapter:'storage',slot:route.profile,collection:'bookmarks',action:route.action}))
+    return 'execution'
+  if('connection' in op || 'resources' in op || 'verification' in op) return 'connection'
+  if(!same(op.effects,route.effects)) return 'effects'
+  if(!Array.isArray(op.availability) || !op.availability.length ||
+     op.availability.length!==new Set(op.availability).size) return 'availability'
+  if(op.input?.type!=='object') return 'input'
+  if(op.output?.type!=='object') return 'output'
+  if(route.action==='commit') {
+    const records=op.input.properties?.records
+    if(!closed(op.input,['records','revision']) || records?.type!=='array' ||
+       records.minItems!==1 || records.maxItems!==1 || !same(records.items,row)) return 'input'
+  }
+  if(route.action==='list') {
+    const items=op.output.properties?.items
+    if(!closed(op.output,['items','total','partial','revision']) || items?.type!=='array' ||
+       !closed(items.items,[...row.required,'version']) || items.items.properties.version?.type!=='integer')
+      return 'output'
+    const {version,...columns}=items.items.properties
+    if(!same(columns,row.properties)) return 'output'
+  }
+}
+
+function operationIssue(op:Obj,route:Route,row:Obj|undefined):string|undefined {
   const extra=Object.keys(op).find(key=>!fields.has(key))
   if(extra!==undefined) return extra || 'field'
   if(typeof op.name!=='string' || !op.name.trim()) return 'name'
-  const issue=hostIssue(op)
+  const issue=route.adapter==='storage' ? storageIssue(op,route,row) : hostIssue(op)
   if(issue) return issue
-  const {capability,profile,action}=op.execution
-  const callers:string[]=op.availability
-  if(entry==='nextcloud' && capability==='file') {
-    if(profile || !['list','read','preview','create'].includes(action)) return 'execution'
-    if(callers.length!==1 || callers[0]!=='view') return 'availability'
-    return
+  const e=op.execution
+  if(route.adapter==='host') {
+    if(e.capability!==route.capability) return 'execution/capability'
+    if(e.action!==route.action) return 'execution/action'
+    if(route.capability==='file' ? 'profile' in e : e.profile?.id!==route.profile) return 'execution/profile'
+    if(route.origin===null ? 'connection' in op : op.connection!==route.profile) return 'connection'
+    if(route.resource===null ? 'resources' in op : !same(op.resources,[route.resource])) return 'resources'
   }
-  if(profile?.id!==entry || !['service','sync'].includes(capability)) return 'execution/profile'
-  const anonymous=hosts[entry]===null
-  if(anonymous ? 'connection' in op : op.connection!==entry) return 'connection'
-  if((entry==='discord'||entry==='telegram') && op.id==='status') return botStatusIssue(op,entry)
-  const analytics=['ga4','ga4agent','searchconsole','searchconsoleagent'].includes(entry)
-  const health=entry==='googlehealth'||entry==='polar'
-  const viewOnly=health||entry==='discord'||entry==='telegram'||entry==='mastodon'
-  const nativeOnly=['asana','trello','jira','confluence','miro','lark','feishu','blogger','ga4','searchconsole'].includes(entry)
-  if((anonymous||analytics||health) && action!=='read') return 'execution/action'
-  if(capability==='sync') {
-    if(viewOnly || nativeOnly) return 'execution/capability'
-    if(callers.length!==1 || callers[0]!=='automation') return 'availability'
-  } else if(viewOnly) {
-    if(callers.length!==1 || callers[0]!=='view') return 'availability'
-  } else if(entry.endsWith('agent')) {
-    if(callers.length!==1 || callers[0]!=='agent') return 'availability'
-  } else if(nativeOnly && callers.includes('agent')) return 'availability'
+  if(!op.availability.every((caller:string)=>route.callers.includes(caller))) return 'availability'
+  if((route.profile==='discord'||route.profile==='telegram') && op.id==='status')
+    return botStatusIssue(op,route.profile)
 }
 
-// Validate source separation in addition to the generic operation ABI.
-// Validate the complete package with the CLI for shapes, assets and links.
+// Check dedicated sources against the reviewed table. A declaration can omit
+// routes and callers. It cannot transfer a grant from another source or role.
 export function serviceGroupConnectorIssue(c:unknown,entry:unknown):string|undefined {
-  if(!entryID(entry)) return 'entry'
-  if(!record(c) || Object.keys(c).some(k=>!['connections','resources','operations'].includes(k))) return 'connector'
-  const host=hosts[entry]
-  if(host===null) {
+  if(typeof entry!=='string' || !serviceGroupProfile(entry)) return 'entry'
+  const source=bySource.get(entry)
+  if(!source) return 'entry'
+  if(!record(c) || Object.keys(c).some(k=>!['connections','resources','operations','datasets'].includes(k))) return 'connector'
+  const rows=[...source.values()]
+  const origin=rows.find(r=>r.origin)?.origin
+  if(!origin) {
     if('connections' in c) return 'connections'
   } else {
     const one=c.connections?.[0]
     if(!Array.isArray(c.connections) || c.connections.length!==1 || !record(one) ||
       Object.keys(one).length!==2 || one.id!==entry) return 'connections'
-    if(one.origin!=='https://'+host) return 'connections/0/origin'
+    if(one.origin!==origin) return 'connections/0/origin'
   }
   const resources=new Set<string>(), operations=new Set<string>()
   if('resources' in c) {
-    if(!Array.isArray(c.resources)) return 'resources'
+    if(!Array.isArray(c.resources) || c.resources.length!==1) return 'resources'
     for(const r of c.resources) {
       if(!record(r) || Object.keys(r).length!==2 || !validID(r.id) || r.type!=='resource' ||
-        resources.has(r.id)) return 'resources'
+          !rows.some(route=>route.resource===r.id) || resources.has(r.id)) return 'resources'
       resources.add(r.id)
     }
   }
+  const bookmark=rows.some(route=>route.adapter==='storage') ? bookmarkSchema(c.datasets,entry) : undefined
+  if('datasets' in c && !bookmark) return 'datasets'
   if(!Array.isArray(c.operations) || !c.operations.length) return 'operations'
-  let remote=false
+  let remote=false, storage=false
   for(const [i,op] of c.operations.entries()) {
     const at='operations/'+i+'/'
     if(!record(op) || !validID(op.id) || operations.has(op.id)) return at+'id'
+    const route=source.get(op.id)
+    if(!route) return at+'id'
     operations.add(op.id)
-    const issue=operationIssue(op,entry)
+    const issue=operationIssue(op,route,bookmark)
     if(issue) return at+issue
-    if(op.resources?.some((id:string)=>!resources.has(id))) return at+'resources'
-    if(op.execution.capability!=='file') remote=true
+    if(route.resource && !resources.has(route.resource)) return at+'resources'
+    if(route.adapter==='host' && route.capability!=='file') remote=true
+    if(route.adapter==='storage') storage=true
   }
   if(!remote) return 'operations'
+  if(bookmark && !storage) return 'datasets'
 }
