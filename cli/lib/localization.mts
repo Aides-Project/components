@@ -178,9 +178,17 @@ function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[
     if(!view&&!widget) continue
     const cfViews=c.id==='cloudflare'&&view?cloudflareSources(manifest.views,localized):undefined
     const cfWidgets=c.id==='cloudflare'&&widget?cloudflareSources(manifest.widgets,localized):undefined
-    for(const {id:operation,connection,execution:e,availability} of c.operations??[]) {
+    for(const {id:operation,connection,execution:e,availability,effects} of c.operations??[]) {
       const id=e.profile?.id
       if(e.adapter!=='host') continue
+      // Mirror ComponentMessages.isBotWidgetStatus. Only these local status
+      // values are translatable, never incoming messages or delivery details.
+      if(widget && manifest.id==='bot-channels' && (id==='discord'||id==='telegram') &&
+          c.id===id && connection===id && operation==='status' && e.version===1 &&
+          e.capability==='service' && e.action==='read' && availability.length===1 && availability[0]==='widget' &&
+          effects.length===2 && effects.includes('read') && effects.includes('outbound')) {
+        for(const status of ['ready','connecting','offline','paused','conflict']) labels.add('ui.status.'+status)
+      }
       if(e.capability==='apple' && widget && availability.includes('widget'))
         for(const key of applePanelLabels(id,'widget')) labels.add(key)
       const visible=(widget&&availability.includes('widget')) || (view&&availability.includes('view'))
@@ -269,6 +277,9 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   for(const label of nativeViewLabels(manifest,new Map(modern.map(({path,page})=>[path,page])),connectors)) optional.push(label)
   for(const group of ['views','widgets','connectors','skills']) for(const entry of manifest[group]??[])
     for(const field of ['name','description']) optional.push(group.slice(0,-1)+'.'+entry.id+'.'+field)
+  // The native resource editor looks up hints by connector entry ID even
+  // before a page is bound. A resource ID or a file name cannot supply one.
+  for(const entry of manifest.connectors??[]) optional.push('connector.'+entry.id+'.resourceHint')
   for(const k of optional) if(Object.hasOwn(en,k)) {
     requireText(!uses.has(k)||uses.get(k)==='',k,'Native labels cannot take arguments.')
     uses.set(k,'')

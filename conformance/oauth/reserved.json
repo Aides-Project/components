@@ -1,13 +1,32 @@
 {
   "services": [
-    "fastmail", "outlook", "onedrive", "gmail", "gmailagent", "googledrive", "googledriveagent",
-    "vercel", "cloudflare", "github", "githubapp", "notion", "imap", "smtp", "icloud", "icloudsmtp",
-    "webdav", "rss", "chatgpt"
+    "fastmail", "outlook", "onedrive", "gmail", "gmailagent", "googledrive",
+    "googledriveagent", "vercel", "cloudflare", "github", "githubapp", "notion", "imap",
+    "smtp", "icloud", "icloudsmtp", "webdav", "rss", "chatgpt", "youtube",
+    "googlebookslibrary", "outlookcalendar", "mstodo", "onenote", "googlecalendar",
+    "googlecalendaragent", "googletasks", "googletasksagent", "googledocs", "googledocsagent",
+    "googlesheets", "googlesheetsagent", "googleslides", "googleslidesagent", "wikipedia",
+    "wikipediaagent", "wikidata", "wikidataagent", "met", "metagent", "asana", "asanaagent",
+    "trello", "trelloagent", "jira", "jiraagent", "confluence", "confluenceagent", "miro",
+    "miroagent", "feishu", "feishuagent", "lark", "larkagent", "discord", "discordagent",
+    "telegram", "telegramagent", "blogger", "bloggeragent", "mastodon", "mastodonagent",
+    "polar", "polaragent", "googlehealth", "googlehealthagent", "stripe", "stripeagent",
+    "shopify", "shopifyagent", "hubspot", "hubspotagent", "xero", "xeroagent", "ga4",
+    "ga4agent", "searchconsole", "searchconsoleagent", "sentry", "sentryagent", "anilist",
+    "anilistagent", "nextcloud", "nextcloudagent", "caldav", "caldavagent", "carddav",
+    "carddavagent"
   ],
   "domains": [
-    "fastmail.com", "fastmailusercontent.com", "microsoft.com", "microsoftonline.com", "live.com",
-    "google.com", "gmail.com", "googlemail.com", "googleapis.com", "vercel.com", "cloudflare.com",
-    "github.com", "notion.com", "icloud.com", "me.com", "openai.com", "chatgpt.com", "wordpress.com"
+    "fastmail.com", "fastmailusercontent.com", "microsoft.com", "microsoftonline.com",
+    "live.com", "google.com", "gmail.com", "googlemail.com", "googleapis.com", "vercel.com",
+    "cloudflare.com", "github.com", "notion.com", "icloud.com", "me.com", "openai.com",
+    "chatgpt.com", "wordpress.com", "myshopify.com"
+  ],
+  "hosts": [
+    "app.asana.com", "api.atlassian.com", "api.miro.com", "open.feishu.cn",
+    "open.larksuite.com", "www.polaraccesslink.com", "api.trello.com", "api.stripe.com",
+    "sentry.io", "discord.com", "api.telegram.org", "api.xero.com", "identity.xero.com",
+    "login.xero.com", "mcp.hubspot.com"
   ],
   "privateSuffixes": ["local", "localhost", "internal", "lan", "home", "invalid", "onion"]
 }
