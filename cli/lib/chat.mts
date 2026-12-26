@@ -78,6 +78,12 @@ export function chatContract(page:Obj,path:string,caller:string,required:string[
     const op=connector?.operations?.find((o:Obj)=>o.id===card.operation)
     if(!connector||!op||!eligible(op,'agent'))
       fail('dependency',key+'/operation','Select an Agent operation in this installation.')
+    // Only the dedicated, expiring host receipt can display Apple Maps.
+    // Ordinary projections cannot borrow attribution or retain location data.
+    const e=op.execution
+    const maps=e.adapter==='host'&&e.capability==='apple'&&e.profile?.id==='apple.maps'
+    if(maps!==(card.layout==='map')||maps&&!['search','geocode','route'].includes(op.id))
+      fail('chat',key+'/layout','Use a temporary map only for Apple Maps search, geocode and route results.')
     if(card.mode==='summary'&&(required.length!==1||required[0]!=='connector:'+connector.id))
       fail('dependency',key+'/connector','Summaries require the same single connector as the page.')
     for(const [j,field] of card.fields.entries()) if(!displayable(connector,op,field))

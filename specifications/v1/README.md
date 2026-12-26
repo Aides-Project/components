@@ -277,8 +277,10 @@ name and kind of an item from a separately authorized private search.
           "layout":"table","fields":["items.title","items.kind"]}]}
 ~~~
 
-- Choose `list`, `table`, `chart`, `text` or `map`. Maps require
-  `temporary` and the original trusted map receipt with attribution.
+- Choose `list`, `table`, `chart`, `text` or `map`. An `apple.maps` result
+  requires `temporary` mode and the `map` layout. Only that Apple host profile's
+  `search`, `geocode` and `route` operations can supply this layout. The host
+  renders the original map receipt with attribution until it expires.
   A layout grants no permission to fetch locations, run code or load URLs.
 - Select 1–12 distinct scalar paths. Use one to three dot-separated names.
   Each name starts with an ASCII letter or underscore and contains up to
