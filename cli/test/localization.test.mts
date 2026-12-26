@@ -54,3 +54,46 @@ test('modern connector setup labels require English without interpreting option 
   files.set('views/demo.json',bytes({...page,presentationVersion:2}))
   assert.equal(validate(files).locales,undefined)
 })
+
+test('Resource selection hints are optional, argument-free display labels for declared connectors only',()=>{
+  const bytes=(value:unknown)=>Buffer.from(JSON.stringify(value))
+  const hint='connector.ga4.resourceHint'
+  const manifest={schemaVersion:1,id:'demo',name:'Demo',version:'1.0.0',minAidesVersion:'0.8.3',
+    connectors:[{id:'ga4',entry:'connector/metrics.json',name:'Analytics'}],
+    views:[{id:'ga4',entry:'views/report.json',name:'Report'}]}
+  const page={presentationVersion:4,title:'Report',layout:[{type:'text',text:'Report'}]}
+  const shape={type:'object',properties:{},required:[],additionalProperties:false}
+  const operation={id:'properties',name:'List properties',availability:['view'],effects:['read','outbound'],
+    execution:{adapter:'host',capability:'service',version:1,action:'read',profile:{id:'ga4'}},
+    input:shape,output:shape,connection:'ga4'}
+  const connector={connections:[{id:'ga4',origin:'https://analyticsdata.googleapis.com'}],
+    resources:[{id:'property',type:'resource'}],operations:[operation]}
+  const files=new Map([['component.json',bytes(manifest)],['views/report.json',bytes(page)],
+    ['connector/metrics.json',bytes(connector)]])
+  function check(en:object,zh:object={}) {
+    files.set('locales/en.json',bytes(en))
+    files.set('locales/zh-Hans.json',bytes(zh))
+    return validate(unzip(pack(files)))
+  }
+  const base=check({})
+  const en={[hint]:'Use account/property, e.g. 123/456.'}
+  const zh={[hint]:'填写账号和属性编号，例如 123/456。'}
+  const localized=check(en,zh)
+  assert.deepEqual(localized.locales!.unused,[])
+  assert.deepEqual(localized.locales!.coverage['zh-Hans'].missing,[])
+  assert.deepEqual(localized.connectors,base.connectors)
+  assert.deepEqual(check(en).locales!.coverage['zh-Hans'].missing,[hint])
+  const unknown=['connector.metrics.resourceHint','connector.ga4.resourceHints','view.ga4.resourceHint',
+    'connector.property.resourceHint','connector.unknown.resourceHint','connector.ga4.scope']
+  assert.deepEqual(check({...en,...Object.fromEntries(unknown.map(k=>[k,'Unused']))}).locales!.unused,unknown.sort())
+  for(const value of ['Select {resource}',{other:'Select {count}'}]) {
+    assert.throws(()=>check({[hint]:value}),{code:'localization',field:hint})
+    assert.throws(()=>check(en,{[hint]:value}),{code:'localization',field:'zh-Hans/'+hint})
+  }
+  assert.throws(()=>check({},zh),{code:'localization',field:'zh-Hans/'+hint})
+  // A label never becomes a resource declaration or a connection grant.
+  for(const patch of [{resources:[hint]},{connection:hint}]) {
+    files.set('connector/metrics.json',bytes({...connector,operations:[{...operation,...patch}]}))
+    assert.throws(()=>check(en,zh),{code:'operation'})
+  }
+})
