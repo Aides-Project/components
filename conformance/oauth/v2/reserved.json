@@ -1,0 +1,19 @@
+{
+  "homeassistant": null,
+  "homehistory": null,
+  "paperless": null,
+  "immich": null,
+  "wordpress": null,
+  "zotero": "https://api.zotero.org",
+  "readwise": "https://readwise.io",
+  "reader": "https://readwise.io",
+  "raindrop": "https://api.raindrop.io",
+  "openalex": "https://api.openalex.org",
+  "pubmed": "https://eutils.ncbi.nlm.nih.gov",
+  "usda": "https://api.nal.usda.gov",
+  "aeroapi": "https://aeroapi.flightaware.com",
+  "tmdb": "https://api.themoviedb.org",
+  "toggl": "https://api.track.toggl.com",
+  "googlebooks": "https://books.googleapis.com",
+  "youtubepublic": "https://youtube.googleapis.com"
+}

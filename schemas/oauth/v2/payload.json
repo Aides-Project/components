@@ -20,11 +20,11 @@
   "$defs":{
     "service":{
       "$ref":"../v1/payload.json#/$defs/service","maxLength":55,
-      "not":{"enum":["homeassistant","homehistory","paperless","immich","wordpress","zotero","readwise","reader","openalex","pubmed","usda","aeroapi","tmdb","toggl","googlebooks","youtubepublic"]}
+      "not":{"enum":["homeassistant","homehistory","paperless","immich","wordpress","zotero","readwise","reader","raindrop","openalex","pubmed","usda","aeroapi","tmdb","toggl","googlebooks","youtubepublic"]}
     },
     "origin":{
       "$ref":"../v1/payload.json#/$defs/origin",
-      "not":{"enum":["https://api.zotero.org","https://readwise.io","https://api.openalex.org","https://eutils.ncbi.nlm.nih.gov","https://api.nal.usda.gov","https://aeroapi.flightaware.com","https://api.themoviedb.org","https://api.track.toggl.com","https://books.googleapis.com","https://youtube.googleapis.com"]}
+      "not":{"enum":["https://api.zotero.org","https://readwise.io","https://api.raindrop.io","https://api.openalex.org","https://eutils.ncbi.nlm.nih.gov","https://api.nal.usda.gov","https://aeroapi.flightaware.com","https://api.themoviedb.org","https://api.track.toggl.com","https://books.googleapis.com","https://youtube.googleapis.com"]}
     },
     "scope":{"type":"string","pattern":"^[a-z][a-z0-9._-]{0,63}$"},
     "field":{"$ref":"../v1/payload.json#/$defs/field"},

@@ -10,6 +10,19 @@ Keep the snapshots and registration outside the component archive.
 update in its example table. Use the matching [connector](connector.json)
 and [manifest](component.json) in the [SDK exercise](../../../sdk/README.md#reproduce-the-offline-checks).
 
+## Dedicated sources
+
+[The v2 reservations](reserved.json) mirror the host's `ComponentServiceSource`.
+Each key reserves an exact service ID. A non-null value also reserves that
+exact origin for both API and issuer checks. A null value marks an
+instance-bound service. Keep the SDK, schema and these cases aligned when
+adding a source. The [v1 exclusions](../reserved.json) still apply to both
+versions. Existing v1 records retain their own checks.
+
+For example, Bookmarks uses the dedicated host profile `raindrop`.
+Reject `oauth.v2.raindrop` even with a different API origin, and reject
+`https://api.raindrop.io` even with a different service ID.
+
 ## Native Trakt callback
 
 [The disabled Trakt fixture](trakt.json) illustrates the reviewed native
