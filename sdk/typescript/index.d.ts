@@ -195,11 +195,32 @@ export type * from './chat.js'
 type PageChat<K extends ChatPageKind> = K extends 'widget'
   ? {chat:readonly [ChatEntry],target:string} | {chat?:ChatResults<'widget'>}
   : {chat?:ChatPresentation<'view'>}
-export type NativePage<K extends ChatPageKind = ChatPageKind> = PageBody & (
-  | {presentationVersion?:never,translations?:never,chat?:never}
-  | {presentationVersion:2,translations?:Record<string,string>,chat?:never}
-  | ({presentationVersion:3|4,translations?:never} & PageChat<K>)
-)
+export type WidgetSize = 'small'|'medium'|'large'
+export interface WidgetSampleRow {
+  title:MessageReference
+  value:MessageReference
+  detail?:MessageReference
+}
+export interface WidgetPresentation {
+  version:1
+  variants:{
+    small:{maxRows:1}
+    medium:{maxRows:1|2|3}
+    large:{maxRows:1|2|3|4|5|6}
+  }
+  sample:{rows:readonly WidgetSampleRow[] & {readonly length:1|2|3|4|5|6}}
+}
+type LocalizedPage<K extends ChatPageKind> = {presentationVersion:3|4,translations?:never} & PageChat<K>
+/** New Widget sources require a default size and localized static preview (Aides 0.8.6+). */
+export type NewWidgetPage = PageBody & LocalizedPage<'widget'> & {size:WidgetSize,widgetPresentation:WidgetPresentation}
+/** Also accepts legacy pages when reading previously published packages. */
+export type NativePage<K extends ChatPageKind = ChatPageKind> =
+  | (PageBody & {widgetPresentation?:never} & (
+      | {presentationVersion?:never,translations?:never,chat?:never}
+      | {presentationVersion:2,translations?:Record<string,string>,chat?:never}
+      | LocalizedPage<K>
+    ))
+  | (K extends 'widget' ? NewWidgetPage : never)
 export interface PageBody {
   title:string
   layout:PageControl[]
@@ -211,7 +232,7 @@ export interface PageBody {
   emptyState?:string
   errorState?:string
   accessibility?:string
-  size?:string
+  size?:WidgetSize
   refresh?:number
   target?:string
 }
