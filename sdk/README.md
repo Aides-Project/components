@@ -5,10 +5,18 @@ script environment. Keep the Node testing helpers, authorization metadata
 and fixtures outside the package. Use only reviewed synthetic inputs.
 The helpers run offline and never dispatch a provider operation.
 
+Place new declarations in `component/connectors/` and reference them
+from the manifest with paths such as `connectors/demo.json`. Use
+`connectors/scripts/` for referenced JavaScript. The
+[package layout](../specifications/v1/README.md#connector-paths) requires
+`minAidesVersion` of at least 0.8.6 even when the operation protocol
+supports earlier hosts. Follow the [migration steps](../docs/development.md#add-or-migrate-connectors)
+when updating an existing project.
+
 ## Check a service declaration
 
 Keep manifest schema and host execution at version 1. A standard action
-table uses `oauth.v2.<service>`, a minimum host of 0.8.3 and an independent
+table uses `oauth.v2.<service>`, a protocol minimum of 0.8.3 and an independent
 `ecosystemServices: 2` marker alongside `service: 1`. The host advertises the
 marker. A package cannot add it as an executable capability. Use
 [`OAuthServiceConnectorV2` and `OAuthServiceOperationV2`](typescript/oauth.d.ts)
@@ -46,7 +54,7 @@ the connection. A bound Nextcloud, Mastodon or Shopify declaration contains
 the reviewed placeholder only. Configure the actual instance or tenant in
 the host. A source and its Agent alias never share authorization.
 
-Use stable `minAidesVersion` 0.8.3 or later. Keep the manifest and host
+Grouped sources require protocol support from 0.8.3. Keep the manifest and host
 execution at version 1. Check `ServiceGroupRequirements` against the
 inspection output for the whole installation. Expect `serviceGroups: 1`
 and `ecosystemServices: 2` alongside the requested capabilities. Neither
@@ -57,7 +65,7 @@ versions reserve all group names and their single Agent suffix.
 Run this offline from the tools root with a local JSON declaration.
 
 ~~~sh
-node --input-type=module - conformance/service-groups/component/connector/asana.json asana <<'END'
+node --input-type=module - conformance/service-groups/component/connectors/asana.json asana <<'END'
 import {readFileSync} from 'node:fs'
 import {serviceGroupConnectorIssue} from './sdk/testing/index.mts'
 const [path,entry]=process.argv.slice(2)
@@ -152,9 +160,9 @@ node --test sdk/test/*.test.mts cli/test/oauth*.test.mts
 tsc --strict --noEmit --module nodenext sdk/test/*-types.mts
 fixture=conformance/oauth/v2
 work=$(mktemp -d)
-mkdir -p "$work/package/connector"
-cp "$fixture/component.json" "$work/package/"
-cp "$fixture/connector.json" "$work/package/connector/demo.json"
+mkdir -p "$work/package/connectors"
+cp "$fixture/current/component.json" "$work/package/"
+cp "$fixture/connector.json" "$work/package/connectors/demo.json"
 node cli/index.mts inspect "$work/package"
 node cli/index.mts package "$work/package" "$work"
 zip="$work/demo-1.0.0.zip"

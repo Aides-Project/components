@@ -66,9 +66,12 @@ profiles whose IDs and origins remain protected by the host.
 ## Component authors
 
 Use the [dedicated connector](../../../conformance/oauth/connector.json) with
-the [v1 manifest](../../../conformance/oauth/component.json). Keep
-`schemaVersion: 1` and require a stable `minAidesVersion` of 0.8.0 or later
-for host v1. A host must also support OAuth configuration v1. Older clients
+the [current manifest](../../../conformance/oauth/current/component.json).
+Keep `schemaVersion: 1` and set `minAidesVersion` to at least 0.8.6 for
+[the new directory](../../v1/README.md#connector-paths). The
+[legacy manifest](../../../conformance/oauth/component.json) tests the
+original host v1 minimum of 0.8.0. Keep it for compatibility checks only.
+A host must also support OAuth configuration v1. Older clients
 or servers lacking the required protocol cannot perform this read. Never
 substitute a typed token, a generic HTTP declaration or a second destination.
 

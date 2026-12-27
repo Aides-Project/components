@@ -21,6 +21,32 @@ node cli/index.mts verify dist/my-demo-1.0.0.zip dist/my-demo-1.0.0.zip.sha256
 
 The manifest and publishable files live directly under demo. The default directory is component/. Replace the starter Skill, labels and fixture for your own project. The CLI checks existing files before adding entries. Commit local changes before scaffolding. Version 1 is the first public format, so migrate validates version 1 without changing files. It fails for unsupported targets. Keep any user data migration separate and exercise copy, validation, interruption, revision conflict and rollback in an isolated workspace.
 
+## Add or migrate connectors
+
+`add demo connector documents` creates `demo/connectors/documents.json`.
+The command updates `connectors[].entry` and raises `minAidesVersion` to
+0.8.6 if necessary. A package without connectors has no such requirement.
+Keep the entry type `connector` and dependencies such as `connector:documents`.
+
+For a legacy project, follow the [connector path rules](../specifications/v1/README.md#connector-paths)
+before running `add` or `package`. The `migrate` command validates a v1
+package and leaves the directory in place.
+
+1. Validate the existing source. Stop if the destination already exists.
+   Move the entire `component/connector/` tree to `component/connectors/`.
+2. In the same change, update every `connectors[].entry` and JavaScript
+   `execution.script` relative to the package root, for example
+   `connectors/documents.json` and `connectors/scripts/list.js`. Update
+   tests and generators too. Keep IDs, bindings and permissions unchanged.
+3. Require at least 0.8.6 in `component.json`, retaining any higher minimum.
+   Run `validate`, `test`, `package` and `verify` on the new source and ZIP.
+   Check the [workflow revision](publication.md#verify-the-workflow-callers)
+   before tagging a new release.
+
+Keep published archives and installed copies intact. The CLI can validate
+legacy sources and verify old ZIPs at their original paths. It rejects
+mixed directories and refuses to build a new ZIP from a legacy source.
+
 ## Add a chat entry
 
 Use a new View to offer an explicit way to open the component from Chat.
@@ -194,8 +220,9 @@ END
 node --test cli/test/migration.test.mts
 ~~~
 
-Put the returned definition in the connector's `datasets` array. Set
-`minAidesVersion` to at least 0.8.1 and keep manifest `schemaVersion` at 1.
+Put the returned definition in the connector's `datasets` array. Keep
+manifest `schemaVersion` at 1. Optional fields require host 0.8.1.
+[New connector packages](#add-or-migrate-connectors) require at least 0.8.6.
 Run validate, package and verify. In an isolated workspace, create records
 under the old declaration, upgrade the package and preview the migration.
 Cancel once and check the original records. Preview again, confirm and check
@@ -348,9 +375,9 @@ The snapshot and the independently supplied source record stay outside it.
 
 ~~~sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/aides-oauth.XXXXXXXX")
-mkdir -p "$work/component/connector"
-cp conformance/oauth/component.json "$work/component/"
-cp conformance/oauth/connector.json "$work/component/connector/demo.json"
+mkdir -p "$work/component/connectors"
+cp conformance/oauth/current/component.json "$work/component/"
+cp conformance/oauth/connector.json "$work/component/connectors/demo.json"
 node cli/index.mts oauth conformance/oauth/payload.json
 node cli/index.mts inspect "$work/component"
 node cli/index.mts validate "$work/component"
@@ -418,9 +445,9 @@ From a trusted tools checkout, run the following offline exercise.
 
 ~~~sh
 work=$(mktemp -d)
-mkdir -p "$work/component/connector"
+mkdir -p "$work/component/connectors"
 cp conformance/apple/component.json "$work/component/"
-node conformance/apple/lookup.mts > "$work/component/connector/dictionary.json"
+node conformance/apple/lookup.mts > "$work/component/connectors/dictionary.json"
 node cli/index.mts inspect "$work/component" "$work/types.d.ts" --json
 node cli/index.mts validate "$work/component"
 node cli/index.mts test "$work/component" conformance/apple/contracts.json
@@ -481,9 +508,9 @@ root. This connector-only demonstration has no account access.
 
 ~~~sh
 work=$(mktemp -d)
-mkdir -p "$work/component/connector"
+mkdir -p "$work/component/connectors"
 cp conformance/drive/component.json "$work/component/"
-cp conformance/drive/googledrive*.json "$work/component/connector/"
+cp conformance/drive/googledrive*.json "$work/component/connectors/"
 node cli/index.mts inspect "$work/component" "$work/types.d.ts"
 node cli/index.mts validate "$work/component"
 node cli/index.mts test "$work/component" conformance/drive/contracts.json
@@ -595,9 +622,9 @@ the package. Keep registration and snapshot files outside it.
 ~~~sh
 fixture=conformance/oauth/v2
 work=$(mktemp -d "${TMPDIR:-/tmp}/aides-table.XXXXXXXX")
-mkdir -p "$work/component/connector"
-cp "$fixture/component.json" "$work/component/"
-cp "$fixture/connector.json" "$work/component/connector/demo.json"
+mkdir -p "$work/component/connectors"
+cp "$fixture/current/component.json" "$work/component/"
+cp "$fixture/connector.json" "$work/component/connectors/demo.json"
 node cli/index.mts validate "$work/component"
 node cli/index.mts inspect "$work/component" --json
 node cli/index.mts oauth "$fixture/payload.json" "$work/component" conformance/oauth/source.json
@@ -632,8 +659,8 @@ const source = JSON.parse(readFileSync('conformance/oauth/source.json'))
 const connector = JSON.parse(fixture('connector'))
 const rename = connector.operations.find(op => op.id === 'rename')
 const project = () => validate(new Map([
-  ['component.json', fixture('component')],
-  ['connector/demo.json', Buffer.from(JSON.stringify(connector))]
+  ['component.json', fixture('current/component')],
+  ['connectors/demo.json', Buffer.from(JSON.stringify(connector))]
 ]))
 assert.equal(oauthConnectorIssue(connector, 'demo'), undefined)
 assert.equal(hostIssue(rename), undefined)
@@ -688,7 +715,7 @@ const read = file => JSON.parse(readFileSync('conformance/service-groups/compone
 for (const {id,entry} of read('component.json').connectors) {
   assert.equal(serviceGroupConnectorIssue(read(entry), id), undefined)
 }
-const changed = read('connector/polar.json')
+const changed = read('connectors/polar.json')
 changed.operations[0].availability = ['agent']
 assert.equal(serviceGroupConnectorIssue(changed, 'polar'), 'operations/0/availability')
 JS

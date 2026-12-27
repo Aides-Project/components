@@ -61,6 +61,12 @@ the public tools repository at that commit contains `check.yml`,
 Run its CLI for package checks. The offline creation command cannot establish
 that a commit is public or approved. Update all references together.
 
+For a [connector migration](development.md#add-or-migrate-connectors),
+verify that this exact tools revision can package and verify the new
+`connectors/` layout. If the pinned CLI predates the change, run the
+matching tools locally and wait for a reviewed public revision before
+updating the callers or requesting a tag. Keep historical tags intact.
+
 The CLI also accepts older templates without `showcase.yml`. It leaves the
 file absent in that case. For an official project, adopt the current
 template callers together before requesting registration. If the old tools

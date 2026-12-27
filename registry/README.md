@@ -19,6 +19,13 @@ the scan. Follow the withdrawal procedure to drop a version deliberately.
 Never substitute an arbitrary older tag. Keep the old reviewed workflow
 pins while any retained version uses them.
 
+New registrations and new releases with connectors must use
+[the current paths](../specifications/v1/README.md#connector-paths) and
+require at least Aides 0.8.6. A legacy path is eligible for renewal only
+when the version, commit and ZIP digest match a previously verified
+recommendation. Recheck the original tag and its reviewed workflow.
+Keep the old archive intact and publish a migration under a new version.
+
 ## Validate and prepare
 
 Use Node.js 24.12 or newer from the repository root. No dependency installation is needed.
@@ -233,9 +240,9 @@ test profile and source in the last command.
 
 ~~~sh
 demo=$(mktemp -d)
-mkdir -p "$demo/component/connector"
-cp conformance/oauth/component.json "$demo/component/"
-cp conformance/oauth/connector.json "$demo/component/connector/demo.json"
+mkdir -p "$demo/component/connectors"
+cp conformance/oauth/current/component.json "$demo/component/"
+cp conformance/oauth/connector.json "$demo/component/connectors/demo.json"
 node cli/index.mts package "$demo/component" "$demo/dist"
 node cli/index.mts verify "$demo/dist/demo-1.0.0.zip" "$demo/dist/demo-1.0.0.zip.sha256"
 node registry/oauth-mirror.mts conformance/oauth/payload.json conformance/oauth/source.json "$demo/dist/demo-1.0.0.zip" "$demo/mirror" --series
@@ -246,9 +253,9 @@ using a new directory and the same separate source record.
 
 ~~~sh
 demo=$(mktemp -d)
-mkdir -p "$demo/component/connector"
-cp conformance/oauth/v2/component.json "$demo/component/"
-cp conformance/oauth/v2/connector.json "$demo/component/connector/demo.json"
+mkdir -p "$demo/component/connectors"
+cp conformance/oauth/v2/current/component.json "$demo/component/"
+cp conformance/oauth/v2/connector.json "$demo/component/connectors/demo.json"
 node cli/index.mts package "$demo/component" "$demo/dist"
 node cli/index.mts verify "$demo/dist/demo-1.0.0.zip" "$demo/dist/demo-1.0.0.zip.sha256"
 node cli/index.mts oauth conformance/oauth/v2/payload.json "$demo/dist/demo-1.0.0.zip" conformance/oauth/source.json

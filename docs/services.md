@@ -152,8 +152,9 @@ for either platform. Last.fm has no active route.
 
 ## Implement one operation
 
-1. Start with one read. Set stable `minAidesVersion` to at least 0.8.3,
-   keep schema and execution at version 1 and follow the
+1. Start with one read. For [new connector packages](development.md#add-or-migrate-connectors)
+   set `minAidesVersion` to at least 0.8.6. Keep schema and execution
+   at version 1 and follow the
    [host matrix](../specifications/v1/README.md#host-v1-operations). Use
    the smallest caller set and a closed, bounded projection. Include
    `read` and `outbound` for a remote read even without an account.

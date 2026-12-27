@@ -22,6 +22,12 @@ table require stable `minAidesVersion` 0.8.3 or later and
 server. Unsupported peers must request an upgrade. Never retry with a
 legacy read, a different connector, an API key or a generic network step.
 
+For new packages use the [current manifest](../../../conformance/oauth/v2/current/component.json)
+and set `minAidesVersion` to at least 0.8.6 for
+[the new directory](../../v1/README.md#connector-paths). Keep the
+[legacy manifest](../../../conformance/oauth/v2/component.json) for
+compatibility checks at the original protocol minimum.
+
 Keep [grouped sources](../../v1/README.md#grouped-sources) outside these
 tables. Both public-client versions enforce the
 [common exclusions](../v1/README.md#dedicated-services). For example, a
