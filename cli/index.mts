@@ -18,13 +18,13 @@ import { declarations } from '../sdk/typescript/generate.mts'
 const args = process.argv.slice(2)
 const json = args.includes('--json')
 const positional = args.filter(x=>x!=='--json')
-const [command,path='component',target,extra,fixture,language] = positional
+const [command,path='component',target,extra,fixture] = positional
 function run() {
   if (!command || command==='--help') return {usage:[
     'create <new-directory> <id> --template <template-directory> --description <English sentence>',
     'publication check [repository-root] [--version X.Y.Z]', 'publication about OWNER/comp-ID [--apply]',
     'init <new-directory> <id>', 'add <directory> <kind> <id>', 'add <directory> view <id> --chat-entry', 'inspect [directory-or-zip] [new-types.d.ts]',
-    'locales [directory]', 'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture|-] [language]',
+    'locales [directory]', 'validate [directory]', 'test [directory] [cases.json]', 'preview <directory> [entry] [normal|empty|error|denied] [fixture|-] [language] [--size small|medium|large]',
     'oauth <payload.json> [<component-or-zip> <source.json>]',
     'package [directory] [output-directory]', 'verify <archive> [checksum-file]', 'migrate [directory] [1]'
   ]}
@@ -44,22 +44,29 @@ function run() {
     return {id:manifest.id,version:manifest.version,sha256:sha256(b),locales}
   }
   const files = command==='inspect' && !lstatSync(path).isDirectory() ? unzip(archive(path)) : folder(path)
-  const {manifest,connectors,pages,locales,chatPages} = validate(files,command==='package'?'publish':'read')
+  const {manifest,connectors,pages,locales,chatPages,widgetPages} = validate(files,command==='package'?'publish':'read')
   const {id,version} = manifest
   if (command==='locales') return {id,locales:locales??null}
   if (command==='preview') {
-    if(!extra||extra==='normal') {
-      previewControls(controlRefs(manifest,files),target??pages[0],fixture)
-      previewGitHub(manifest,connectors,files,target??pages[0],fixture)
+    const args=positional.slice(2)
+    const index=args.indexOf('--size')
+    if(index!==-1 && index!==args.length-2)
+      fail('size','size','End the preview command with --size small, medium or large.')
+    const size=index===-1?undefined:args.splice(index,2)[1]
+    if(args.length>4) fail('command','preview','Run aides-component --help for the preview arguments.')
+    const [page=pages[0],state='normal',sample,language]=args
+    if(state==='normal') {
+      previewControls(controlRefs(manifest,files),page,sample)
+      previewGitHub(manifest,connectors,files,page,sample)
     }
-    return preview(path,pages,target,extra,fixture,language)
+    return preview(path,pages,page,state,sample,language,size)
   }
   if (command==='inspect') {
     if (target) writeFileSync(target,declarations(connectors),{flag:'wx'})
     const hostOperations=connectors.flatMap(c=>(c.operations??[]).filter((op:any)=>op.execution.adapter==='host')
       .map((op:any)=>({connector:c.id,operation:op.id,...op.execution})))
-    const hostRequirements=requirements(connectors,controlRefs(manifest,files),chatPages)
-    return {manifest,pages,...(chatPages.length && {chatPages}),locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations}),
+    const hostRequirements=requirements(connectors,controlRefs(manifest,files),chatPages,widgetPages)
+    return {manifest,pages,...(chatPages.length && {chatPages}),...(widgetPages.length && {widgetPages}),locales,capabilities:capabilities(connectors),...(hostOperations.length && {hostOperations}),
       ...(Object.keys(hostRequirements).length && {hostRequirements})}
   }
   if (command==='validate') return {id,version,locales,files:[...files.keys()]}

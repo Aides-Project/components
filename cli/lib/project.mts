@@ -4,6 +4,7 @@ import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { fail, folder } from './archive.mts'
 import { json as parseJSON, supportsHostPatch } from './fields.mts'
+import { widgetSizes } from './presentation.mts'
 import { idPattern, prefix, validate, type kinds } from './validator.mts'
 
 function json(value:unknown) {
@@ -39,6 +40,14 @@ function sample(kind:string,id:string,chatEntry:boolean) {
     case 'widget': {
       const base='@l10n:'+kind+'.'+id+'.'
       return json({presentationVersion:4,title:base+'title',layout:[{type:'text',text:base+'welcome'}],
+        ...(kind==='widget' && {
+          size:'medium',
+          widgetPresentation:{
+            version:1,
+            variants:{small:{maxRows:1},medium:{maxRows:3},large:{maxRows:6}},
+            sample:{rows:[{title:base+'title',value:base+'welcome'}]}
+          }
+        }),
         ...(chatEntry && {chat:[{mode:'entry'}]})})
     }
     case 'connector': return json({
@@ -56,11 +65,11 @@ export function add(path:string,kind:string,id:string,chatEntry=false) {
     // An empty legacy root isn't represented by folder()'s file map.
     if(readdirSync(path).some(name=>name.toLowerCase()==='connector'))
       fail('migration',path,'Move connector/ to connectors/ before adding a connector.')
-    if(!supportsHostPatch(manifest.minAidesVersion,6)) {
-      if(manifest.minAidesVersion.split(/[+-]/,1)[0].split('.').some((part:string)=>!Number.isSafeInteger(Number(part))))
-        fail('version','component.json#/minAidesVersion','Use a host version within the supported numeric range.')
-      manifest.minAidesVersion='0.8.6'
-    }
+  }
+  if((kind==='connector'||kind==='widget') && !supportsHostPatch(manifest.minAidesVersion,6)) {
+    if(manifest.minAidesVersion.split(/[+-]/,1)[0].split('.').some((part:string)=>!Number.isSafeInteger(Number(part))))
+      fail('version','component.json#/minAidesVersion','Use a host version within the supported numeric range.')
+    manifest.minAidesVersion='0.8.6'
   }
   if(chatEntry && kind!=='view') fail('kind','kind','Create a View for a chat entry.')
   const data = sample(kind,id,chatEntry)
@@ -104,16 +113,19 @@ export function add(path:string,kind:string,id:string,chatEntry=false) {
   return {kind,id,entry:name}
 }
 
-export function preview(path:string,pages:string[],page?:string,state='normal',fixture?:string,language?:string) {
-  const host = process.env.AIDES_DESKTOP
-  if (!host || !isAbsolute(host) || !lstatSync(host).isFile()) fail('host','AIDES_DESKTOP','Set AIDES_DESKTOP to the absolute path of an isolated AidesDesktop executable.')
+export function preview(path:string,pages:string[],page?:string,state='normal',fixture?:string,language?:string,size?:string) {
   const target = page??pages[0]
   if (!pages.includes(target)) fail('page','entry','Select a declared view or widget entry.')
   if (!['normal','empty','error','denied'].includes(state)) fail('state','state','Choose normal, empty, error or denied.')
+  if (size!==undefined && (!target.startsWith(prefix.widgets+'/') || !widgetSizes.some(s=>s===size)))
+    fail('size','size','Select a Widget and choose small, medium or large.')
+  const host = process.env.AIDES_DESKTOP
+  if (!host || !isAbsolute(host) || !lstatSync(host).isFile()) fail('host','AIDES_DESKTOP','Set AIDES_DESKTOP to the absolute path of an isolated AidesDesktop executable.')
   const args = ['--component-preview',resolve(path,target),'--state',state]
   if (language) args.push('--component-language',Intl.getCanonicalLocales(language)[0])
   if (fixture && fixture!=='-') args.push('--fixture',resolve(fixture))
+  if (size) args.push('--widget-size',size)
   const result = spawnSync(host,args,{stdio:'ignore'})
   if (result.status!==0) fail('preview',target,'Aides could not open the requested preview.')
-  return {page:target,state}
+  return {page:target,state,...(size && {size})}
 }
