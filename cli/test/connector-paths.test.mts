@@ -101,8 +101,12 @@ test('CLI previews either tree without rewriting it and cannot emit a legacy pac
   }
   for(const dir of [legacy,'examples/observations']) {
     const before=pack(folder(dir))
-    for(const state of ['normal','empty','error','denied'])
+    for(const state of ['normal','empty','error','denied']) {
       assert.equal(run(0,'preview',dir,'views/history.json',state,'-','en').state,state)
+      assert.equal(run(0,'preview',dir,'widgets/total.json',state,'-','en').state,state)
+      for(const size of ['small','medium','large'])
+        assert.equal(run(0,'preview',dir,'widgets/total.json',state,'-','zh-Hans','--size',size).size,size)
+    }
     assert.deepEqual(pack(folder(dir)),before)
   }
   const out=join(root,'dist')
@@ -117,4 +121,8 @@ test('CLI previews either tree without rewriting it and cannot emit a legacy pac
   const prior=run(0,'inspect',old),current=run(0,'inspect',zip)
   assert.deepEqual(current.capabilities,prior.capabilities)
   assert.deepEqual(current.pages,prior.pages)
+  assert.equal(prior.hostRequirements,undefined)
+  assert.equal(prior.widgetPages,undefined)
+  assert.deepEqual(current.hostRequirements,{widgetPresentation:1})
+  assert.deepEqual(current.widgetPages,['widgets/total.json'])
 })

@@ -18,6 +18,9 @@ test('Observations round-trips with its declared script',()=>{
   const result = validate(unzip(pack(good)))
   assert.equal(result.connectors[0].operations.length,4)
   assert.equal(result.pages.length,2)
+  assert.deepEqual(result.widgetPages,['widgets/total.json'])
+  assert.deepEqual(result.locales?.unused,[])
+  for(const lang of ['en','zh-Hans']) assert.deepEqual(result.locales?.coverage[lang].missing,[])
 })
 test('Reject unknown permissions, unsafe data flow, missing reads or orphaned assets',()=>{
   assert.throws(change(station,c=>c.operations[0].execution.allowAdmin=true),{code:'unknownField'})

@@ -18,7 +18,8 @@ function reopen(changes:Record<string,unknown>={}) {
 test('Typed chat example validates after packing with both locales and distinct caller grants',()=>{
   const pkg=reopen()
   assert.deepEqual(pkg.chatPages,['views/books.json','widgets/shortcut.json'])
-  assert.deepEqual(requirements(pkg.connectors,[],pkg.chatPages),{chatSummary:1})
+  assert.deepEqual(pkg.widgetPages,['widgets/shortcut.json'])
+  assert.deepEqual(requirements(pkg.connectors,[],pkg.chatPages,pkg.widgetPages),{chatSummary:1,widgetPresentation:1})
   assert.deepEqual(pkg.locales?.unused,[])
   assert.deepEqual(pkg.locales?.coverage['zh-Hans'].missing,[])
   assert.equal(checkCases(fileURLToPath(new URL('../../conformance/chat/cases.json',import.meta.url)),pkg.connectors),7)

@@ -1,0 +1,6 @@
+{
+  "widget.total.title": "Total counts",
+  "widget.total.empty": "No observations yet.",
+  "widget.total.error": "Could not load observations.",
+  "widget.total.sample.sum": "42"
+}

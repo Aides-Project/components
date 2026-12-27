@@ -1,0 +1,6 @@
+{
+  "widget.total.title": "累计计数",
+  "widget.total.empty": "暂无观测记录。",
+  "widget.total.error": "无法加载观测记录。",
+  "widget.total.sample.sum": "42"
+}

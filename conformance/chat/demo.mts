@@ -1,5 +1,5 @@
 // Trusted, offline authoring example. Only the six JSON files enter the package.
-import type {ComponentDictionary,Dataset,Manifest,NativePage,Operation,Shape} from '../../sdk/typescript/index.d.ts'
+import type {ComponentDictionary,Dataset,Manifest,NativePage,NewWidgetPage,Operation,Shape} from '../../sdk/typescript/index.d.ts'
 
 const manifest:Manifest={
   schemaVersion:1,id:'demo-chat',version:'1.0.0',minAidesVersion:'0.8.6',name:'Reading list',
@@ -41,8 +41,13 @@ const books:NativePage<'view'>={
   ]
 }
 
-const shortcut:NativePage<'widget'>={
-  presentationVersion:3,title:'@l10n:widget.shortcut.name',target:'books',
+const shortcut:NewWidgetPage={
+  presentationVersion:4,title:'@l10n:widget.shortcut.name',target:'books',size:'medium',
+  widgetPresentation:{
+    version:1,
+    variants:{small:{maxRows:1},medium:{maxRows:3},large:{maxRows:6}},
+    sample:{rows:[{title:'@l10n:component.name',value:'@l10n:widget.shortcut.name'}]}
+  },
   layout:[{type:'text',text:'@l10n:widget.shortcut.name'}],
   chat:[{mode:'entry'}]
 }

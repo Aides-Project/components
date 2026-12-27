@@ -1,5 +1,14 @@
 {
-  "title":"Total counts",
+  "presentationVersion":4,
+  "title":"@l10n:widget.total.title",
+  "emptyState":"@l10n:widget.total.empty",
+  "errorState":"@l10n:widget.total.error",
+  "size":"medium",
+  "widgetPresentation":{
+    "version":1,
+    "variants":{"small":{"maxRows":1},"medium":{"maxRows":3},"large":{"maxRows":6}},
+    "sample":{"rows":[{"title":"@l10n:widget.total.title","value":"@l10n:widget.total.sample.sum"}]}
+  },
   "dataSources":[{"id":"summary","operation":"total","input":{}}],
   "layout":[{"type":"stat","source":"summary","fields":["sum"]}],
   "target":"history"
