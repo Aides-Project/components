@@ -188,7 +188,12 @@ test('Debug host reads an offline Widget before and after adding a catalog sampl
       const updated=name==='current'
       const output=execFileSync(process.execPath,[join(import.meta.dirname,'../isolated.mts'),name+'.zip','case.json',
         ...(updated?['legacy.zip']:[])],{cwd:dir,encoding:'utf8'})
-      assert.deepEqual(JSON.parse(output),{id:'observations',verified:true,hostRequirements:updated?{widgetPresentation:1}:{},
+      const {widgetPlacement,...result}=JSON.parse(output)
+      // Older debug hosts already expose a direct binding. Current hosts
+      // require an explicit layout edit before either read path may work.
+      if(widgetPlacement!==undefined)
+        assert.deepEqual(widgetPlacement,{layoutVersion:2,hiddenPage:403,hiddenInvoke:403})
+      assert.deepEqual(result,{id:'observations',verified:true,hostRequirements:updated?{widgetPresentation:1}:{},
         updated,read:'total',retained:true,uninstalled:true})
     }
   })

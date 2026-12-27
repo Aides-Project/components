@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import {archive,sha256,unzip} from './lib/archive.mts'
 import {validate} from './lib/validator.mts'
 import {json} from './lib/fields.mts'
-import {manageRequest,requirements,checkServer,checkInstallation,checkLivePage,planRead} from './lib/isolated.mts'
+import {manageRequest,requirements,checkServer,checkInstallation,checkLivePage,planRead,planWidgetPlacement,checkWidgetPlacement} from './lib/isolated.mts'
 
 const [path,casePath,priorPath]=process.argv.slice(2)
 const executable=process.env.AIDES_DEBUG_SERVER
@@ -47,11 +47,16 @@ const interrupt=()=>child.kill('SIGTERM')
 process.once('SIGINT',interrupt)
 process.once('SIGTERM',interrupt)
 let token=''
-async function call(route:string,body?:unknown){
+async function call(route:string,body?:unknown,denied?:403){
   const res=await fetch('http://127.0.0.1:'+port+'/api/v1/'+route,{
     redirect:'error',signal:AbortSignal.timeout(10000),method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
     headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}
   })
+  if(denied!==undefined) {
+    await res.body?.cancel()
+    assert.equal(res.status,denied,'A hidden Widget must deny '+(body as any).action)
+    return res.status
+  }
   assert(res.ok,route+' '+(body as any)?.action+' returned '+res.status)
   return res.json() as Promise<any>
 }
@@ -91,7 +96,7 @@ try {
     assert(row)
     return row
   }
-  let dataset:string|undefined
+  let dataset:string|undefined,widgetPlacement
   if(plan){
     if(plan.dataset){
       const created=await edit('createDataset',{area,installation,entry:plan.connector,name:'Synthetic dataset'})
@@ -101,10 +106,26 @@ try {
     const grant=await bind('connector',plan.connector,{dataset,operations:plan.operations})
     const surface=await bind(plan.kind,plan.entry,{connector:grant.id})
     const scope={area,binding:surface.id,version:surface.version,presentationVersion:plan.page.presentationVersion}
-    checkInstallation(await catalog(),current.required,installation,generation)
+    const before=await catalog()
+    checkInstallation(before,current.required,installation,generation)
+    const invocation=()=>({...scope,...plan.invocation,requestID:randomUUID(),timeZone:'UTC',locale:'en'})
+    if(plan.kind==='widget') {
+      assert(before.workspaceID===workspaceID && surface.area===area && surface.connector===grant.id,
+        'Widget scope changed after binding.')
+      const request=planWidgetPlacement(before,surface,randomUUID().toUpperCase())
+      if(request) {
+        const page=await call('components/manage',manageRequest('page',scope),403)
+        const invoke=await call('components/manage',manageRequest('invoke',invocation()),403)
+        const receipt=await api('widgetLayout',request)
+        const after=await catalog()
+        checkInstallation(after,current.required,installation,generation)
+        checkWidgetPlacement(after,request,receipt)
+        widgetPlacement={layoutVersion:request.layoutVersion,hiddenPage:page,hiddenInvoke:invoke}
+      }
+    }
     const loaded=await api('page',scope)
     checkLivePage(loaded.page,plan,current.required)
-    const result=await api('invoke',{...scope,...plan.invocation,requestID:randomUUID(),timeZone:'UTC',locale:'en'})
+    const result=await api('invoke',invocation())
     assert.equal(result.status,'ok')
     assert(result.data!==undefined)
     await edit('remove',{binding:surface.id})
@@ -116,7 +137,7 @@ try {
   const final=await catalog()
   assert(!final.installations.length&&!final.bindings.length)
   if(dataset) assert(final.datasets.some((s:any)=>s.id===dataset))
-  console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,read:plan?.invocation.operation,retained:!!dataset,uninstalled:true}))
+  console.log(JSON.stringify({id:current.manifest.id,verified:true,hostRequirements:current.required,updated:!!prior,widgetPlacement,read:plan?.invocation.operation,retained:!!dataset,uninstalled:true}))
 }finally{
   if(child.exitCode===null && child.signalCode===null) {
     child.kill('SIGTERM')
