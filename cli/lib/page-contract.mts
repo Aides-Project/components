@@ -8,6 +8,8 @@ import type {Obj} from './fields.mts'
 // must satisfy every reference on the page without borrowing another grant.
 export function pageContract(page:Obj,path:string,entry:Obj,caller:string,connectors:Obj[],manifest:Obj) {
   const error=(field:string,reason:string):never=>fail('dependency',path+'/'+field,reason)
+  if('widgetPresentation' in page && caller!=='widget')
+    error('widgetPresentation','Only a Widget may declare size variants and a static sample.')
   const sources:Obj[]=page.dataSources??[], actions:Obj[]=page.actions??[]
   const dependencies=(items:string[]=[])=>items.filter(x=>x.startsWith('connector:'))
   const required=dependencies(entry.requires)

@@ -37,7 +37,7 @@ function reference(value:string,at:string,uses:Map<string,string>,args='') {
 }
 
 // Only presentation slots opt in. A token in an operation, ID, path or option value is invalid.
-function collect(page:Obj,path:string,uses:Map<string,string>) {
+function collect(page:Obj,path:string,uses:Map<string,string>,samples:Set<string>) {
   function walk(value:any,at:string,role='',args='') {
     if(typeof value==='string' && value.startsWith(marker)) {
       requireText(role==='message',at,'Message references are only allowed in display fields.')
@@ -67,9 +67,16 @@ function collect(page:Obj,path:string,uses:Map<string,string>) {
           // Chat has no display strings. Use the page and column messages
           // already collected here. Keep source IDs and field paths literal.
           if(k==='chat') next='identifier'
+          if(k==='widgetPresentation') next='widget'
           if(k==='layout') next='control'
           if(['actions','dataSources'].includes(k)) next='operation'
           if(k==='configuration') next='schema'
+        } else if(role==='widget' && k==='sample') next='sample'
+        else if(role==='sample' && k==='rows') next='row'
+        else if(role==='row') {
+          requireText(typeof v==='string' && v.startsWith(marker),at+'/'+k,'Use an @l10n: key for sample text.')
+          samples.add(v.slice(marker.length))
+          next='message'
         } else if(role==='operation' && k==='name') next='message'
         else if(role==='schema') {
           if(['title','description'].includes(k)) next='message'
@@ -237,7 +244,8 @@ function nativeViewLabels(manifest:Obj,localized:Map<string,Obj>,connectors:Obj[
 export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<string>,connectors:Obj[]) {
   const uses=new Map<string,string>(), locales=new Map<string,Obj>()
   const modern=pages.map(path=>({path,page:json(files,path,path)})).filter(({page})=>page.presentationVersion>=3)
-  for(const {page,path} of modern) collect(page,path,uses)
+  const samples=new Set<string>()
+  for(const {page,path} of modern) collect(page,path,uses,samples)
   for(const path of files.keys()) if(path.startsWith('locales/')) {
     const raw=path.match(/^locales\/([A-Za-z0-9-]+)\.json$/)?.[1]
     let tag:string|undefined
@@ -289,8 +297,13 @@ export function localization(files:Files,manifest:Obj,pages:string[],allow:Set<s
   for(const k of keys) { key(k,k);expected.set(k,parameters(en[k],k)) }
   const coverage=Object.create(null)
   for(const [tag,dict] of locales) {
-    for(const [k,v] of Object.entries(dict))
+    for(const [k,v] of Object.entries(dict)) {
+      if(samples.has(k))
+        requireText(typeof v==='string' && v.isWellFormed() && Buffer.byteLength(v)<=256 &&
+          !/[\x00-\x1f\x7f{}<>]|:\/\/|^(?:@l10n:|\$(?:state|row|data|result)\.)/.test(v),
+          tag+'/'+k,'Use plain static Widget sample text within 256 UTF-8 bytes.')
       requireText(expected.has(k) && parameters(v,tag+'/'+k)===expected.get(k),tag+'/'+k,'Unknown key or mismatched parameters.')
+    }
     const missing=keys.filter(k=>!Object.hasOwn(dict,k))
     coverage[tag]={translated:keys.length-missing.length,total:keys.length,missing}
   }

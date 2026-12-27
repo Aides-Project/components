@@ -1,7 +1,7 @@
 import {chatPresentation} from './chat.mts'
 import {nativeControl} from './controls.mts'
 import {fail} from './archive.mts'
-import {fields,object,str,strings,type Obj} from './fields.mts'
+import {fields,object,str,strings,supportsHostPatch,type Obj} from './fields.mts'
 
 const additional = ['sheet','binding','result']
 const formats = ['text','decimal','currency','percent','date','dateTime','path','lines']
@@ -9,7 +9,48 @@ function requireLayout(test:unknown, path:string) {
   if (!test) fail('layout',path,'Check presentationVersion, field types and control references.')
 }
 
+export const widgetSizes=['small','medium','large'] as const
+const limits={small:1,medium:3,large:6} as const
+
+// These are display hints only. A sample cannot select an operation, layout,
+// response or file. Localization validates every referenced dictionary value.
+function widgetPresentation(data:Obj,minimum:string,path:string) {
+  if('size' in data && !widgetSizes.includes(data.size))
+    fail('layout',path+'/size','Choose small, medium or large.')
+  if(!('widgetPresentation' in data)) return
+  const at=path+'/widgetPresentation', spec=data.widgetPresentation
+  if(![3,4].includes(data.presentationVersion) || !supportsHostPatch(minimum,6) || minimum.split('+')[0].includes('-'))
+    fail('version',at,'Require presentationVersion 3 or 4 and stable minAidesVersion 0.8.6 or later.')
+  if(!('size' in data)) fail('layout',path+'/size','Specify a default Widget size.')
+  object(spec,at)
+  fields(spec,'version variants sample',at)
+  if(spec.version!==1) fail('version',at+'/version','Use Widget presentation version 1.')
+  object(spec.variants,at+'/variants')
+  fields(spec.variants,widgetSizes.join(' '),at+'/variants')
+  for(const size of widgetSizes) {
+    const variant=spec.variants[size], field=at+'/variants/'+size
+    object(variant,field)
+    fields(variant,'maxRows',field)
+    if(!Number.isInteger(variant.maxRows) || variant.maxRows<1 || variant.maxRows>limits[size])
+      fail('layout',field+'/maxRows','Use a whole number from 1 to '+limits[size]+'.')
+  }
+  const sample=spec.sample, source=at+'/sample'
+  object(sample,source)
+  fields(sample,'rows',source)
+  if(!Array.isArray(sample.rows) || !sample.rows.length || sample.rows.length>limits.large || Buffer.byteLength(JSON.stringify(sample))>4096)
+    fail('layout',source,'Supply 1–6 sample rows within 4096 bytes.')
+  for(const [i,row] of sample.rows.entries()) {
+    const field=source+'/rows/'+i
+    object(row,field)
+    fields(row,'title value detail',field)
+    str(row.title,field+'/title')
+    str(row.value,field+'/value')
+    if('detail' in row) str(row.detail,field+'/detail')
+  }
+}
+
 export function presentation(data:Obj, minimum:string, path:string, actions:Obj[]) {
+  widgetPresentation(data,minimum,path)
   chatPresentation(data,minimum,path)
   const interactive = data.presentationVersion===4
   const modern = 'presentationVersion' in data
