@@ -17,16 +17,55 @@
     "emptyState":{"type":"string"},
     "errorState":{"type":"string"},
     "accessibility":{"type":"string"},
-    "size":{"type":"string"},
+    "size":{"enum":["small","medium","large"]},
+    "widgetPresentation":{"$ref":"#/$defs/widgetPresentation"},
     "refresh":{"type":"number"},
     "target":{"type":"string"},
     "presentationVersion":{"enum":[2,3,4]},
     "translations":{"type":"object","maxProperties":256,"propertyNames":{"pattern":"\\S"},"additionalProperties":{"type":"string","pattern":"\\S"}}
   },
   "dependentSchemas":{
+    "widgetPresentation":{"required":["presentationVersion","size"],"properties":{"presentationVersion":{"enum":[3,4]}}},
     "chat":{"required":["presentationVersion"],"properties":{"presentationVersion":{"enum":[3,4]}}}
   },
   "$defs":{
+    "viewPage":{"$ref":"#","properties":{"widgetPresentation":false}},
+    "widgetPage":{"$ref":"#","properties":{"layout":{"items":{"properties":{"type":{"not":{"const":"map"}}}}}}},
+    "newWidgetPage":{"$ref":"#/$defs/widgetPage","required":["widgetPresentation"]},
+    "widgetMessage":{
+      "type":"string","maxLength":134,
+      "pattern":"^@l10n:[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z0-9_-]+)*(?![\\s\\S])"
+    },
+    "widgetRow":{
+      "type":"object","additionalProperties":false,"required":["title","value"],
+      "properties":{
+        "title":{"$ref":"#/$defs/widgetMessage"},
+        "value":{"$ref":"#/$defs/widgetMessage"},
+        "detail":{"$ref":"#/$defs/widgetMessage"}
+      }
+    },
+    "widgetVariant":{
+      "type":"object","additionalProperties":false,"required":["maxRows"],
+      "properties":{"maxRows":{"type":"integer","minimum":1,"maximum":6}}
+    },
+    "widgetPresentation":{
+      "type":"object","additionalProperties":false,"required":["version","variants","sample"],
+      "properties":{
+        "version":{"const":1},
+        "variants":{
+          "type":"object","additionalProperties":false,"required":["small","medium","large"],
+          "properties":{
+            "small":{"$ref":"#/$defs/widgetVariant","properties":{"maxRows":{"maximum":1}}},
+            "medium":{"$ref":"#/$defs/widgetVariant","properties":{"maxRows":{"maximum":3}}},
+            "large":{"$ref":"#/$defs/widgetVariant"}
+          }
+        },
+        "sample":{
+          "type":"object","additionalProperties":false,"required":["rows"],
+          "properties":{"rows":{"type":"array","minItems":1,"maxItems":6,"items":{"$ref":"#/$defs/widgetRow"}}}
+        }
+      }
+    },
     "chat":{
       "type":"array","minItems":1,"maxItems":8,"uniqueItems":true,
       "oneOf":[

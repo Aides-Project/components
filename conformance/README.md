@@ -84,6 +84,34 @@ and verify its archive. For maintenance, regenerate TypeScript with
 after reviewing the table. Keep the vectors and host implementation in sync.
 The SDK test compares the generated declarations and cases with the table.
 
+## Widget presentation
+
+The [Widget cases](widget-presentation.json) exercise
+[Widget presentation 1](../specifications/v1/README.md#widget-presentation-1).
+Each item in `cases` contains an entire page. The top-level `page` is a
+valid starting point for additional mutations.
+
+1. With a local JSON Schema 2020-12 validator, load `ui.json`, `component.json`
+   and `shape.json` under their declared IDs without any remote loader.
+   Validate the page against `ui.json#/$defs/widgetPage` for a Widget or
+   `ui.json#/$defs/viewPage` for a View. Compare with `schema`. For a new
+   Widget use `ui.json#/$defs/newWidgetPage`, which also requires the display
+   declaration. The root schema alone cannot determine the manifest role.
+2. Create a synthetic schema v1 manifest using the case's `minAidesVersion`.
+   Give the entry ID `agenda`, name `Agenda` and path `widgets/agenda.json`
+   or `views/agenda.json` according to `kind`. Store `page` there. Encode each
+   dictionary in `locales` as UTF-8 JSON under `locales/<tag>.json`. Use the
+   case's entire locale map if supplied, otherwise the top-level map. An
+   empty map means no files.
+3. Compare ordinary package validation with `valid` before and after ZIP
+   encoding and on the host. A well-formed page can fail the host version
+   or dictionary checks. Legacy acceptance remains separate from eligibility
+   for a new release. Also test repeated keys on raw bytes before decoding.
+
+~~~sh
+node --test cli/test/widget-*.test.mts
+~~~
+
 ## Native chat summaries
 
 [Chat pages](chat.json) are portable structural tests for the

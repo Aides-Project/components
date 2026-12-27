@@ -273,6 +273,91 @@ host checks device, workspace, Area, installation, binding and revision again
 before use. An external reference is a timestamped snapshot, never permission
 to repeat the external call. Expired selections must be made again.
 
+### Widget presentation 1
+
+New Widgets keep the ordinary page layout and add two top-level fields,
+`size` and `widgetPresentation`. Use manifest `schemaVersion: 1`, a stable
+`minAidesVersion` of **0.8.6** or later and page `presentationVersion` 3 or 4.
+Use the exact `widgetPresentation:1` marker on a compatible host and client.
+It only identifies display support. Operations still need their original
+callers, grants, selected resources and target installation.
+
+~~~json
+{
+  "presentationVersion": 4,
+  "title": "@l10n:agenda.title",
+  "layout": [{"type":"text","text":"@l10n:agenda.week"}],
+  "size": "medium",
+  "widgetPresentation": {
+    "version": 1,
+    "variants": {
+      "small": {"maxRows":1},
+      "medium": {"maxRows":3},
+      "large": {"maxRows":6}
+    },
+    "sample": {
+      "rows": [
+        {"title":"@l10n:sample.event","value":"@l10n:sample.time","detail":"@l10n:sample.room"}
+      ]
+    }
+  }
+}
+~~~
+
+Put the source messages in `locales/en.json`. Translate them using the
+[ordinary fallback rules](#native-presentation-3). An example dictionary is
+
+~~~json
+{
+  "agenda.title":"Agenda", "agenda.week":"This week",
+  "sample.event":"Design review", "sample.time":"09:30–10:00", "sample.room":"Room C"
+}
+~~~
+
+The initial size is a recommendation. The host uses a square cell and the
+same horizontal and vertical gap. A span includes the gaps between its
+cells. Row limits are positive integers. Declare all three variants, each
+with only `maxRows`. Each size shows up to that many leading rows.
+
+| Size | Cells | Highest maxRows | Priority |
+| --- | --- | --- | --- |
+| small | 1 × 1 | 1 | First result, unit, time and status |
+| medium | 2 × 1 | 3 | Comparison or short trend |
+| large | 2 × 2 | 6 | Summary with supporting rows |
+
+The host controls positions, dimensions, typography, templates and field
+selection. Keep critical signs and units in the value. The optional detail
+may be omitted in compact layouts. Pass only approved visible information
+to the same native presentation for live and sample rows. Live panels keep
+their own data sources, specialized rendering, attribution, freshness and
+permission checks. Never substitute a sample for an unavailable reading.
+
+- The closed `sample` object contains only `rows`, an ordered array of one
+  to six synthetic records. Each record has `title`, `value` and optionally
+  `detail`. Each slot is an argument-free `@l10n:` reference with an ASCII
+  key of at most 128 characters. The compact UTF-8 JSON for `sample` must
+  fit in 4,096 bytes. Ordinary page, locale and package budgets also apply.
+- Every supplied translation including English must be nonblank plain text
+  of at most 256 UTF-8 bytes. Reject U+0000–001F, U+007F, braces, angle
+  brackets, `://` and the prefixes `@l10n:`, `$state.`, `$row.`, `$data.`
+  and `$result.`. Render as inert text. No scripts, expressions, URL or file
+  access, resources, custom fields, source identifiers or actions are
+  allowed in the sample. Reject duplicate keys and unknown fields or versions.
+- Normal gallery previews resolve only the verified sample or a safe built-in
+  legacy example. Preview empty, error and denied states in the same frame.
+  Never open a session, invoke a service, trigger a timer or read private
+  data, including cached results. Keep developer fixtures outside the ZIP.
+  Selecting a template in another Area transfers no binding, data or grant.
+- Preserve entry IDs, dependencies, layout, actions, target, chat and refresh.
+  Older packages may omit the declaration and size. Read a valid saved
+  layout size first, then the existing binding size, the package default and
+  finally medium. Preserve existing positions, names, hidden state and grants.
+  Reject unsupported new sizes. Do not rewrite signed bytes, send incompatible
+  declarations to older peers or lose coordinates on a legacy write.
+
+See [page schemas](../../schemas/v1/ui.json) and
+[portable checks](../../conformance/README.md#widget-presentation).
+
 ### Chat summaries
 
 The optional `chat` array belongs at the top level of a localized View or
