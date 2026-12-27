@@ -25,6 +25,9 @@ and [runtime types](sdk/typescript/index.d.ts). Append --json for machine-readab
 
 The official catalog uses a [signed envelope](specifications/registry/v2/README.md) and canonical ZIPs built from verified Git tags. Anyone can develop, test and distribute an independent component without a registry entry.
 
+To add a Widget, [generate a page and check the final archive](docs/development.md#add-or-migrate-widgets).
+Use localized synthetic samples and preview each size and state offline.
+
 For a first official listing, review [repository discovery](registry/discovery.md)
 and the [registration checklist](docs/publication.md#request-the-first-official-listing).
 After public verification, [GitHub Releases](registry/showcase.md) document

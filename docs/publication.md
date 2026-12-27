@@ -30,6 +30,12 @@ in `component/component.json`. Check the license and notices. Only files in
 `component/` enter the ZIP. Keep documents and project tests in the
 repository outside that directory.
 
+The starter has no Widget. Keep the generated `test/widgets.test.mjs`
+when replacing the Skill test. It uses `AIDES_COMPONENT_CLI` to compare each
+declared Widget with the inspected presentation list. Follow
+[the Widget guide](development.md#add-or-migrate-widgets) before adding a
+Widget. Use the matching CLI, SDK and schemas together.
+
 When the reviewed template includes `artwork/README.md`, `create` copies
 only that checklist from `artwork/`. Keep it as a regular UTF-8 file of
 at most 256 KiB and avoid links in its path. Older templates can omit the
@@ -66,6 +72,20 @@ verify that this exact tools revision can package and verify the new
 `connectors/` layout. If the pinned CLI predates the change, run the
 matching tools locally and wait for a reviewed public revision before
 updating the callers or requesting a tag. Keep historical tags intact.
+
+For Widgets, verify that the selected revision offers `preview --size`,
+`cli/check-widgets.mts` and the reusable check's Widget tests. A caller
+pinned to older tools cannot certify this format. While waiting for a
+reviewed public commit, run [the offline preflight](development.md#check-the-final-widget-package)
+with a local checkout and keep the existing callers intact.
+
+After approval, follow [workflow rotation](../registry/README.md#reusable-workflow-rotation).
+Add the public immutable revision to `reviewedChecks` before rotating
+the template and component callers. Preserve every pin still needed by
+an eligible tag. Update the four references together in each repository,
+preserving its schedule and guards. Generate a fresh project, add a Widget
+and repeat project tests and ZIP checks against that exact revision. Check
+each protected push run and its resolved workflow before requesting a tag.
 
 The CLI also accepts older templates without `showcase.yml`. It leaves the
 file absent in that case. For an official project, adopt the current

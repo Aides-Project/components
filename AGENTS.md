@@ -34,6 +34,17 @@ propose a candidate only. Verify public catalog evidence and the original
 tag before creating any display record. Keep official tag checks read-only,
 preserve human releases and never upload official ZIPs to GitHub.
 
+## Widget changes
+
+Follow the [Widget guide](docs/development.md#add-or-migrate-widgets).
+Keep the minimal Skill starter, generated Widget test, reviewed template,
+SDK, schema, shared cases and host in sync. Test the source, final ZIP,
+generated project and legacy reads separately. Use complete English and
+Simplified Chinese sample keys in the bilingual examples. Verify each size
+and state in an isolated preview and record host checks separately from
+static tests. Rehearse the [caller rotation](docs/publication.md#verify-the-workflow-callers)
+without assigning an unpublished commit to any public caller.
+
 ## Managed service changes
 
 Read [service development](docs/services.md), the

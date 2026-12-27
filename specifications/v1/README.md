@@ -355,6 +355,12 @@ permission checks. Never substitute a sample for an unavailable reading.
   Reject unsupported new sizes. Do not rewrite signed bytes, send incompatible
   declarations to older peers or lose coordinates on a legacy write.
 
+Authoring and publication require a presentation on every Widget. Reading
+or verifying a historical ZIP remains separate. For a new release run the
+[archive and native checks](../../docs/development.md#check-the-final-widget-package)
+for each entry. Require every sample key in each language promised by the
+project. English remains the only mandatory source language in the format.
+
 See [page schemas](../../schemas/v1/ui.json) and
 [portable checks](../../conformance/README.md#widget-presentation).
 

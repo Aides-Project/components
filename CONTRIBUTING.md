@@ -15,6 +15,11 @@ For a first listing, include the numeric repository identity and
 Treat registry publication and [GitHub history](docs/publication.md#verify-public-history)
 as separate operations. Never include credentials or private test data.
 
+For a Widget, follow [the authoring guide](docs/development.md#add-or-migrate-widgets).
+Include entry IDs, source and ZIP checks, sample languages, required host
+version and preview results at each size and state. Identify any missing
+native checks. Keep private data out of samples and fixtures.
+
 ## Managed services
 
 Include the [source binding](docs/services.md#source-bindings), caller and

@@ -47,6 +47,90 @@ Keep published archives and installed copies intact. The CLI can validate
 legacy sources and verify old ZIPs at their original paths. It rejects
 mixed directories and refuses to build a new ZIP from a legacy source.
 
+## Add or migrate Widgets
+
+Start with a current tools checkout and an unused directory. Run these
+commands from the tools root. For a generated project use its existing
+`component/` instead of initializing a demo.
+
+~~~sh
+node cli/index.mts init widget-demo counter
+node cli/index.mts add widget-demo widget total
+node cli/index.mts inspect widget-demo
+node cli/index.mts locales widget-demo
+node cli/index.mts test widget-demo
+node cli/index.mts package widget-demo widget-dist
+zip=widget-dist/counter-1.0.0.zip
+node cli/index.mts verify "$zip" "$zip.sha256"
+node cli/check-widgets.mts widget-demo "$zip"
+~~~
+
+The new page uses presentation 4, an initial `medium` size and
+[Widget presentation 1](../specifications/v1/README.md#widget-presentation-1).
+Each declared `widgets[].entry` must appear in `inspect`'s `widgetPages`.
+Check for `hostRequirements.widgetPresentation` equal to 1 on the package
+and matching support on both peers. This display marker grants no access.
+
+For an existing component, keep every entry ID, binding, target, source,
+caller, refresh rule and chat declaration. Validate the original directory
+and verify the issued ZIP. In the new source, migrate
+[connector paths](#add-or-migrate-connectors) where applicable. Give each
+Widget an explicit initial size and the versioned presentation, keeping
+page version 3 or 4. Require stable `minAidesVersion` 0.8.6 or higher and
+preserve any higher minimum. Legacy sources remain readable. The current
+`add`, `package` and `publication check` commands reject even one legacy
+Widget. Preserve released bytes and use a new version for distribution.
+
+Replace starter messages with a representative synthetic example for
+each source, including specialized and text-only Widgets. For example,
+show a fictitious meeting and its time, or a signed amount with currency.
+Use one to six rows with argument-free `@l10n:` keys for title, value and
+optional detail. The host controls geometry and shows up to 1, 3 and 6
+rows in small (1 × 1), medium (2 × 1) and large (2 × 2). Keep essential
+signs, units and time in the first row. Never use actual data, file paths,
+URLs, expressions or calls. Do not add an operation to populate a sample.
+
+### Check the final Widget package
+
+The [offline preflight](../cli/check-widgets.mts) compares canonical bytes
+with the source, checks all declared Widgets in publication mode and reports
+sample row counts at each size. It requires English. Append one or more
+language tags to require complete sample translations for those languages.
+Other messages keep normal fallback. For example, run the bilingual check
+on the [Observations](../examples/observations/widgets/total.json) example.
+
+~~~sh
+node cli/index.mts package examples/observations widget-dist
+zip=widget-dist/observations-1.0.2.zip
+node cli/index.mts verify "$zip" "$zip.sha256"
+node cli/check-widgets.mts examples/observations "$zip" zh-Hans
+node --test cli/test/widget-*.test.mts cli/test/workflow.test.mts
+~~~
+
+Static checks cannot validate appearance, grant behavior or service access.
+Set `AIDES_DESKTOP` to a matching isolated debug executable. Repeat the
+following for every actual entry. Close each preview to advance.
+
+~~~sh
+(
+  for language in en zh-Hans; do
+    for size in small medium large; do
+      for state in normal empty error denied; do
+        node cli/index.mts preview examples/observations widgets/total.json "$state" - "$language" --size "$size" || exit 1
+      done
+    done
+  done
+)
+~~~
+
+Check long labels, large type, contrast, offline behavior and stable frames.
+Gallery samples must never start a session, timer, request or action or read
+a private cache. Keep optional developer fixtures outside the ZIP. Existing
+preview calls without `--size` remain supported. Check the actual panel with
+[an isolated installation](#reproduce-an-isolated-installation), then revoke
+access and verify that missing data never becomes a sample reading. Test
+upgrades with existing layouts, hidden entries, older peers and user sizes.
+
 ## Add a chat entry
 
 Use a new View to offer an explicit way to open the component from Chat.
@@ -233,6 +317,9 @@ outside the package.
 ## Release checklist
 
 1. Pin [all shared workflow references](publication.md#verify-the-workflow-callers) to one reviewed commit. Dependabot updates are proposals. Review them and rerun project tests. The checks run with read-only permissions and without release credentials.
+   For Widgets, run the [archive and native checks](#check-the-final-widget-package)
+   for every entry, including the required sample languages. Confirm that
+   publication checks reject a missing declaration in a disposable copy.
 2. [Check the release notes](publication.md#check-a-version) against the manifest version. Review GitHub About, the user examples, minimum host version, license notices, new capabilities, data retention and semantic version. Test the verified ZIP in an isolated Aides workspace. Install, enable, revoke, remove, reinstall and inspect retained data. Test account selection, migration and conflicts wherever applicable.
 3. Once authorized, use a protected vX.Y.Z tag matching the manifest. For an independent GitHub release, the publishing job starts fresh and builds without project test code running with publish credentials. It creates a draft, uploads the ZIP and checksum, downloads and compares both files, then publishes. Inspect interrupted drafts manually. Never overwrite published assets.
 4. Inside Aides-Project, tag checks use read-only access. Follow the
