@@ -16,8 +16,8 @@ export function capabilities(connectors: Connector[]): Capability[] {
     }
   }))
 }
-export function describe(zip: Buffer, source: Pick<Entry,'repositoryID'|'category'|'commit'>): Entry {
-  const {manifest:m,connectors} = validate(unzip(zip))
+export function describe(zip: Buffer, source: Pick<Entry,'repositoryID'|'category'|'commit'>, mode:'read'|'publish'='read'): Entry {
+  const {manifest:m,connectors} = validate(unzip(zip),mode)
   const {repositoryID,category,commit} = source
   return {
     id:m.id, name:m.name, description:m.description ?? '', category,

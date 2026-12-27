@@ -10,10 +10,10 @@ import {eligible} from '../../sdk/testing/eligibility.mts'
 import {pack,unzip} from '../lib/archive.mts'
 import {validate} from '../lib/validator.mts'
 
-function files({minimum,connector}:typeof vectors[number]) {
+function files({minimum,connector}:typeof vectors[number],entry='connector/demo.json') {
   const manifest={schemaVersion:1,id:'demo',name:'Demo',version:'1.0.0',minAidesVersion:minimum,
-    connectors:[{id:'demo',name:'Demo',entry:'connector/demo.json'}]}
-  return new Map([['component.json',Buffer.from(JSON.stringify(manifest))],['connector/demo.json',Buffer.from(JSON.stringify(connector))]])
+    connectors:[{id:'demo',name:'Demo',entry}]}
+  return new Map([['component.json',Buffer.from(JSON.stringify(manifest))],[entry,Buffer.from(JSON.stringify(connector))]])
 }
 
 for(const vector of vectors) test('Host contract / '+vector.name,()=>{
@@ -59,9 +59,9 @@ test('Inspect, check typed cases and verify a host ZIP from an unrelated checkou
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const invoke=(...args:string[])=>JSON.parse(execFileSync(process.execPath,
     [join(import.meta.dirname,'../index.mts'),...args,'--json'],{cwd:root,encoding:'utf8'}))
-  mkdirSync(join(root,'component/connector'),{recursive:true})
+  mkdirSync(join(root,'component/connectors'),{recursive:true})
   const vector=vectors.find(v=>v.name==='file.read')!
-  for(const [path,bytes] of files(vector)) writeFileSync(join(root,'component',path),bytes)
+  for(const [path,bytes] of files({...vector,minimum:'0.8.6'},'connectors/demo.json')) writeFileSync(join(root,'component',path),bytes)
   const info=invoke('inspect','component','types.d.ts')
   assert.deepEqual(info.hostRequirements,{file:1})
   assert.deepEqual(info.hostOperations,[{connector:'demo',operation:'run',...vector.connector.operations[0].execution}])

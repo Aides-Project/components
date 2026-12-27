@@ -8,6 +8,7 @@ import {pack,sha256,unzip} from '../lib/archive.mts'
 import {validate} from '../lib/validator.mts'
 import {checkInstallation,planRead,requirements} from '../lib/isolated.mts'
 import legacy from '../../conformance/oauth/v2/connector.json' with {type:'json'}
+import current from '../../conformance/oauth/v2/current/component.json' with {type:'json'}
 import manifest from '../../conformance/oauth/v2/component.json' with {type:'json'}
 
 const expected={service:1,ecosystemServices:2,serviceGroups:1}
@@ -22,10 +23,10 @@ const profiles=[
 // Structural examples only. A compatible host still checks each route, user
 // and grant before dispatch. No provider request belongs in an install test.
 function project() {
-  const files=new Map(old)
-  const connectors=[...manifest.connectors]
+  const files=new Map([[current.connectors[0].entry,bytes(legacy)]])
+  const connectors=[...current.connectors]
   for(const [id,host,operation] of profiles) {
-    const entry='connector/'+id+'.json'
+    const entry='connectors/'+id+'.json'
     const shape={type:'object',properties:{},required:[],additionalProperties:false}
     connectors.push({id,name:id,entry})
     files.set(entry,bytes({connections:[{id,origin:'https://'+host}],operations:[
@@ -33,7 +34,7 @@ function project() {
         effects:['read','outbound'],execution:{adapter:'host',version:1,capability:'service',action:'read',profile:{id}}}
     ]}))
   }
-  files.set('component.json',bytes({...manifest,version:'1.1.0',connectors}))
+  files.set('component.json',bytes({...current,version:'1.1.0',connectors}))
   return files
 }
 
@@ -42,7 +43,7 @@ test('Inspect reads the same grouped requirements from source and canonical ZIP,
   t.after(()=>rmSync(cwd,{recursive:true,force:true}))
   const entry=join(import.meta.dirname,'../index.mts')
   const cli=(...args:string[])=>JSON.parse(execFileSync(process.execPath,[entry,...args,'--json'],{cwd,encoding:'utf8'}))
-  mkdirSync(join(cwd,'component/connector'),{recursive:true})
+  mkdirSync(join(cwd,'component/connectors'),{recursive:true})
   for(const [path,data] of project()) writeFileSync(join(cwd,'component',path),data)
   const inspected=cli('inspect','component')
   assert.deepEqual(inspected.hostRequirements,expected)

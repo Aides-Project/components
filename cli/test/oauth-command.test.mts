@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import payload from '../../conformance/oauth/payload.json' with {type:'json'}
 import source from '../../conformance/oauth/source.json' with {type:'json'}
-import component from '../../conformance/oauth/component.json' with {type:'json'}
+import component from '../../conformance/oauth/current/component.json' with {type:'json'}
 import connector from '../../conformance/oauth/connector.json' with {type:'json'}
 
 test('OAuth CLI checks payloads and every service in a separate directory or ZIP without trusting them',t=>{
@@ -20,13 +20,13 @@ test('OAuth CLI checks payloads and every service in a separate directory or ZIP
     assert.doesNotMatch(output,/public-demo|forbidden-value/)
     return JSON.parse(output)
   }
-  mkdirSync(join(cwd,'component/connector'),{recursive:true})
+  mkdirSync(join(cwd,'component/connectors'),{recursive:true})
   const second=structuredClone(connector)
   second.connections[0].id=second.operations[0].connection='second'
   second.operations[0].execution.profile.id='oauth.second'
-  write('component/component.json',{...component,connectors:[...component.connectors,{id:'second',name:'Second',entry:'connector/second.json'}]})
-  write('component/connector/demo.json',connector)
-  write('component/connector/second.json',second)
+  write('component/component.json',{...component,connectors:[...component.connectors,{id:'second',name:'Second',entry:'connectors/second.json'}]})
+  write('component/connectors/demo.json',connector)
+  write('component/connectors/second.json',second)
   write('source.json',source)
   write('payload.json',payload)
   assert.deepEqual(run(0,'oauth','payload.json'),{ok:true,check:'structure',revision:1,profiles:1})

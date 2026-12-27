@@ -1,8 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {existsSync,mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
+import schema from '../../schemas/v1/connector.json' with {type:'json'}
 import vectors from '../../conformance/connector-paths.json' with {type:'json'}
 import {folder,pack,sha256,unzip} from '../lib/archive.mts'
 import {init,add} from '../lib/project.mts'
@@ -65,4 +67,54 @@ test('Legacy sources must be migrated before writing or preparing a release',t=>
   mkdirSync(join(empty,'connector'))
   assert.throws(()=>add(empty,'connector','one'),{code:'migration'})
   validate(folder(empty))
+})
+
+test('Script schema accepts both exact roots with normal, bounded script paths',()=>{
+  const pattern=new RegExp(schema.$defs.legacyExecution.properties.script.pattern)
+  for(const root of ['connector','connectors']) {
+    for(const file of ['run.js','sub-dir/a..b.js','one/two/three/four/x.js'])
+      assert.match(root+'/scripts/'+file,pattern)
+    for(const file of ['../run.js','nested/./run.js','/.js','one/two/three/four/five/x.js','run.js.txt'])
+      assert.doesNotMatch(root+'/scripts/'+file,pattern)
+  }
+  for(const path of ['connectors/run.js','scripts/run.js','x/connectors/scripts/run.js','connectorz/scripts/a.js'])
+    assert.doesNotMatch(path,pattern)
+})
+
+test('CLI previews either tree without rewriting it and cannot emit a legacy package',t=>{
+  const root=mkdtempSync(join(tmpdir(),'cli-trees-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const legacy=join(root,'component')
+  const original=vectors.find(row=>row.id==='legacy')!.files
+  for(const [path,source] of Object.entries(original)) {
+    mkdirSync(dirname(join(legacy,path)),{recursive:true})
+    writeFileSync(join(legacy,path),source)
+  }
+  const host=join(root,'preview')
+  writeFileSync(host,'#!/bin/sh\ntest "$1" = --component-preview && test -f "$2"\n',{mode:0o700})
+  function run(status:number,...args:string[]) {
+    const result=spawnSync(process.execPath,[join(import.meta.dirname,'../index.mts'),...args,'--json'],{
+      encoding:'utf8',env:{...process.env,AIDES_DESKTOP:host}
+    })
+    assert.equal(result.status,status,result.stderr)
+    return JSON.parse(status?result.stderr:result.stdout)
+  }
+  for(const dir of [legacy,'examples/observations']) {
+    const before=pack(folder(dir))
+    for(const state of ['normal','empty','error','denied'])
+      assert.equal(run(0,'preview',dir,'views/history.json',state,'-','en').state,state)
+    assert.deepEqual(pack(folder(dir)),before)
+  }
+  const out=join(root,'dist')
+  assert.equal(run(1,'package',legacy,out).code,'migration')
+  assert(!existsSync(out))
+  const old=join(root,'original.zip')
+  writeFileSync(old,pack(folder(legacy)))
+  assert.equal(run(0,'verify',old).version,'1.0.1')
+  const built=run(0,'package','examples/observations',out)
+  const zip=join(out,built.filename)
+  assert.equal(run(0,'verify',zip,zip+'.sha256').sha256,built.sha256)
+  const prior=run(0,'inspect',old),current=run(0,'inspect',zip)
+  assert.deepEqual(current.capabilities,prior.capabilities)
+  assert.deepEqual(current.pages,prior.pages)
 })

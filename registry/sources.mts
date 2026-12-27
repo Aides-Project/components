@@ -168,7 +168,7 @@ export function legacyCompatible(entry: Entry) {
 }
 
 type CheckMode = 'scan' | 'registration'
-async function buildTag(source: Source, tag: Tag, head: string, get: typeof github, read: typeof readFile, mode: CheckMode): Promise<Candidate> {
+async function buildTag(source: Source, tag: Tag, head: string, get: typeof github, read: typeof readFile, mode: CheckMode, prior?: Entry): Promise<Candidate> {
   const {id,category,repositoryID} = source
   const repository = 'Aides-Project/comp-' + id
   const root = '/repos/' + repository
@@ -188,7 +188,10 @@ async function buildTag(source: Source, tag: Tag, head: string, get: typeof gith
     && reviewedChecks.includes(workflow?.sha) && workflow.path === checkPath + workflow.sha,
     'Expected successful main CI at approved tools revision for ' + id)
   const {zip,tree} = await readPackage(root,repository,commit,get,read)
-  const entry = describe(zip,{commit,category,repositoryID})
+  // Only an exact recommendation from verified catalog history may renew
+  // under an earlier contract. checkContinuity also pins the ZIP digest.
+  const renewal = mode==='scan' && prior?.commit===commit && prior.version===version
+  const entry = describe(zip,{commit,category,repositoryID},renewal?'read':'publish')
   requireThat(entry.id === id && entry.version === version,'Package and release tag disagree')
   // A successful push may still have only an Unreleased section. Enforce
   // the tagged version independently before signing, on the package tree.
@@ -234,7 +237,8 @@ export async function resolveChannels(source: Source, previous: SourcesByChannel
   const tag = tags[0]
   requireThat(tag || withdrawnThrough,'Registered source has no stable release')
   if (!tag || withdrawn(tag.name.slice(1))) return {}
-  const latest = await buildTag(source,tag,head,get,read,mode)
+  const prior = history.find(old=>old.commit===tag.commit.sha && 'v'+old.version===tag.name)
+  const latest = await buildTag(source,tag,head,get,read,mode,prior)
   for (const old of history) checkContinuity(latest,old)
   const result: SourcesByChannel<Candidate> = {2:latest}
   if (legacyCompatible(latest.entry)) {
@@ -244,7 +248,7 @@ export async function resolveChannels(source: Source, previous: SourcesByChannel
     // older tag, trust a cached package, or skip a failed latest release.
     const old = previous[1]
     const retained = tags.find(t => t.name === 'v' + old.version)!
-    const candidate = await buildTag(source,retained,head,get,read,mode)
+    const candidate = await buildTag(source,retained,head,get,read,mode,old)
     checkContinuity(candidate,old)
     requireThat(legacyCompatible(candidate.entry),'Incompatible legacy recommendation')
     result[1] = candidate

@@ -128,7 +128,9 @@ test('the 0.8.3 tools pin checks tagged SHA-256 documents and keeps new packages
   ])
   const f=fixture('sha256',pkg)
   f.run.referenced_workflows=[{path:'Aides-Project/components/.github/workflows/check.yml@'+pin,sha:pin}]
-  await assert.rejects(resolveChannels(source,{},f.get,f.read),/publication file README/)
+  const previous={2:describe(pack(pkg),{...source,commit:f.branch.commit.sha})}
+  await assert.rejects(resolveChannels(source,{},f.get,f.read),{code:'migration'})
+  await assert.rejects(resolveChannels(source,previous,f.get,f.read),/publication file README/)
   const docs=new Map([
     ['README.md',readFileSync('conformance/publication/README.md')],
     ['CHANGELOG.md',Buffer.from('## 1.0.2\n\n### Fixed\n\n- Show the last observation.\n')]
@@ -138,7 +140,7 @@ test('the 0.8.3 tools pin checks tagged SHA-256 documents and keeps new packages
     sha:createHash('sha256').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
   })
   const read=async (repo:string,commit:string,path:string)=>docs.get(path) ?? f.read(repo,commit,path)
-  const result=await resolveChannels(source,{},f.get,read)
+  const result=await resolveChannels(source,previous,f.get,read)
   assert.equal(result[1],undefined)
   assert.equal(result[2]?.toolsCommit,pin)
   assert.equal(result[2]?.entry.minAidesVersion,'0.8.3')
@@ -218,6 +220,8 @@ test('legacy renewal requalifies the exact signed tag, CI and bytes behind a new
   const legacy = fixture('sha256',original)
   legacy.tags[1].name='v1.0.1'
   const signed=describe(pack(original),{...source,commit:legacy.branch.commit.sha})
+  await assert.rejects(resolveChannels(source,{},legacy.get,legacy.read),{code:'migration'})
+  await assert.rejects(resolveChannels(source,{1:signed},legacy.get,legacy.read,'registration'),{code:'migration'})
   const first = await resolveChannels(source,{1:signed,2:signed},legacy.get,legacy.read)
   assert.equal(first[1],first[2])
   const old = first[1]!.entry

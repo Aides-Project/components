@@ -44,7 +44,7 @@ function run() {
     return {id:manifest.id,version:manifest.version,sha256:sha256(b),locales}
   }
   const files = command==='inspect' && !lstatSync(path).isDirectory() ? unzip(archive(path)) : folder(path)
-  const {manifest,connectors,pages,locales,chatPages} = validate(files)
+  const {manifest,connectors,pages,locales,chatPages} = validate(files,command==='package'?'publish':'read')
   const {id,version} = manifest
   if (command==='locales') return {id,locales:locales??null}
   if (command==='preview') {
@@ -89,6 +89,6 @@ function run() {
 try {
   console.log(JSON.stringify({ok:true,...run()},null,json?0:2))
 } catch (err:any) {
-  console.error(JSON.stringify({ok:false,code:err.code??'error',field:err.field??path,message:err.message},null,json?0:2))
+  console.error(JSON.stringify({ok:false,code:err.code??'error',path,field:err.field??path,message:err.message},null,json?0:2))
   process.exitCode=1
 }

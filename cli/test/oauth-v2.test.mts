@@ -143,8 +143,9 @@ test('CLI verifies every reference in a directory or ZIP and advertises the inde
   const fixtures=join(import.meta.dirname,'../../conformance/oauth/v2')
   const cli=(...args:string[])=>JSON.parse(execFileSync(process.execPath,
     [join(import.meta.dirname,'../index.mts'),...args,'--json'],{cwd,encoding:'utf8'}))
-  mkdirSync(join(cwd,'component/connector'),{recursive:true})
-  for(const [name,data] of files()) writeFileSync(join(cwd,'component',name),data)
+  mkdirSync(join(cwd,'component/connectors'),{recursive:true})
+  copyFileSync(join(fixtures,'current/component.json'),join(cwd,'component/component.json'))
+  copyFileSync(join(fixtures,'connector.json'),join(cwd,'component/connectors/demo.json'))
   copyFileSync(join(fixtures,'payload.json'),join(cwd,'payload.json'))
   copyFileSync(join(fixtures,'../source.json'),join(cwd,'source.json'))
   assert.deepEqual(cli('inspect','component').hostRequirements,{service:1,ecosystemServices:2})
