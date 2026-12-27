@@ -10,7 +10,7 @@ import {manageRequest,requirements,checkServer,checkInstallation,planRead} from 
 import vectors from '../../conformance/host.json' with {type:'json'}
 
 test('Isolated client advertises all reviewed protocols only on negotiated routes',()=>{
-  const expected={...requirements(vectors.filter(v=>v.valid).map(v=>v.connector)),apple:1,driveView:1,plotView:1,chatSummary:1,ecosystemServices:2,serviceGroups:1}
+  const expected={...requirements(vectors.filter(v=>v.valid).map(v=>v.connector)),apple:1,driveView:1,plotView:1,chatSummary:1,widgetPresentation:1,ecosystemServices:2,serviceGroups:1}
   for(const action of ['catalog','index','bind','page','invoke','approve','automate','connect','rotateAccount','oauthBegin'])
     assert.deepEqual(manageRequest(action,{hostCapabilities:{untrusted:1}}),{action,hostCapabilities:expected})
   assert.deepEqual(manageRequest('install',{delivery:'registry'}),{action:'install',delivery:'registry',hostCapabilities:expected})
@@ -20,6 +20,18 @@ test('Isolated client advertises all reviewed protocols only on negotiated route
       {action:'install',...fields,hostCapabilities:expected})
   for(const action of ['createDataset','join','leave','remove','uninstall'])
     assert.deepEqual(manageRequest(action),{action})
+})
+
+test('Widget samples negotiate display independently of grants and chat summaries',()=>{
+  const required=requirements([],[],[],['widgets/agenda.json'])
+  assert.deepEqual(required,{widgetPresentation:1})
+  assert.deepEqual(requirements([],[],['views/event.json'],['widgets/agenda.json']),{chatSummary:1,widgetPresentation:1})
+  for(const fields of [{zip:'a'},{token:'b'}])
+    assert.equal(manageRequest('install',fields,required).hostCapabilities?.widgetPresentation,1)
+  for(const widgetPresentation of [undefined,'1',true,0,2])
+    assert.throws(()=>checkServer({hostCapabilities:{widgetPresentation}},required),/widgetPresentation/)
+  checkServer({hostCapabilities:required},required)
+  assert.throws(()=>requirements([{operations:[{execution:{adapter:'host',capability:'widgetPresentation',version:1}}]}]))
 })
 
 test('The verified package sets requirements across all connectors independently of the selected operation',()=>{

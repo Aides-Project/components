@@ -14,17 +14,18 @@ const supported:Record<HostExecution['capability'],HostExecution['version']>={
 }
 
 // Protocol markers never add executable capabilities.
-const advertised={...supported,driveView:1,plotView:1,chatSummary:1,ecosystemServices:2,serviceGroups:1}
+const advertised={...supported,driveView:1,plotView:1,chatSummary:1,widgetPresentation:1,ecosystemServices:2,serviceGroups:1}
 
 export function manageRequest(action:string,fields:Obj={},required:Record<string,number>={}){
   // Keep the old debug request shape for packages compatible with legacy hosts.
   const advertise=['catalog','index','bind','page','invoke','approve','automate','connect','rotateAccount','oauthBegin'].includes(action)
     || (action==='install' && (fields.delivery==='registry' ||
-      (('zip' in fields || 'token' in fields) && required.ecosystemServices===advertised.ecosystemServices)))
+      (('zip' in fields || 'token' in fields) &&
+        (required.ecosystemServices===advertised.ecosystemServices || required.widgetPresentation===advertised.widgetPresentation))))
   return {...fields,action,...(advertise?{hostCapabilities:advertised}:{})}
 }
 
-export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages:string[]=[]){
+export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages:string[]=[],widgetPages:string[]=[]){
   const required:Record<string,number>={}
   for(const connector of connectors) for(const op of connector.operations??[]){
     const {execution}=op
@@ -44,6 +45,7 @@ export function requirements(connectors:Obj[],controls:ControlRef[]=[],chatPages
   }
   if(controls.some(c=>c.node.type!=='map')) required.plotView=advertised.plotView
   if(chatPages.length) required.chatSummary=advertised.chatSummary
+  if(widgetPages.length) required.widgetPresentation=advertised.widgetPresentation
   return required
 }
 
