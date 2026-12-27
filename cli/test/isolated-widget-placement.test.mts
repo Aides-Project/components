@@ -47,3 +47,26 @@ test('A placement must match its scoped receipt, exact persisted coordinates and
   for(const patch of [{column:1},{size:'small'},{hidden:true},{placeholder:true},{name:'other'},{generation:'stale'}])
     assert.throws(()=>checkWidgetPlacement({...after,widgetGrid:{...widgetGrid,items:[{...saved,...patch}]}},request,receipt))
 })
+
+test('Successive bindings of the same entry keep existing anchors and never reveal hidden siblings',()=>{
+  const first={...item,id:'first',name:'Named instance',hidden:false,order:0,row:2,column:1}
+  const third={...item,id:'third',size:'small',order:2}
+  const before={...catalog,widgetGrid:{...catalog.widgetGrid,columns:4,items:[first,third,item]},
+    bindings:[{...widget,id:first.id,widgetLayout:{hidden:false}},{...widget,id:third.id},widget]}
+  const snapshot=structuredClone(before)
+  const edit=planWidgetPlacement(before,widget,'request')!
+  assert.deepEqual(snapshot,before)
+  assert.equal(edit.columns,4)
+  assert.deepEqual(edit.items.map(i=>[i.id,i.hidden,i.name,i.row,i.column]),
+    [['first',false,'Named instance',2,1],['third',true,'',undefined,undefined],['binding',false,'',4,0]])
+  const placed={...edit.items[2],order:1,placeholder:false}
+  const after={...before,widgetRevision:7,widgetGrid:{...before.widgetGrid,areaRevision:7,items:[first,placed,third]},
+    bindings:[before.bindings[0],before.bindings[1],{...widget,widgetLayout:{hidden:false}}]}
+  const receipt={area:'area',requestID:'request',areaRevision:7,widgetRevision:7}
+  checkWidgetPlacement(after,edit,receipt)
+  assert.throws(()=>checkWidgetPlacement({...after,widgetGrid:{...after.widgetGrid,
+    items:[{...first,row:1},placed,third]}},edit,receipt))
+  for(const patch of [{row:undefined},{placeholder:true},{id:third.id},{generation:'other'}])
+    assert.throws(()=>planWidgetPlacement({...before,widgetGrid:{...before.widgetGrid,items:[{...first,...patch},third,item]}},
+      widget,'request'))
+})

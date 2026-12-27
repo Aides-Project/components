@@ -73,40 +73,67 @@ export function checkInstallation(catalog:Obj,required:Record<string,number>,ins
   }
 }
 
-// The isolated reader creates a new, empty Area and binds only one Widget.
-// The v2 edit replaces the entire grid, so never submit a partial snapshot.
+// A v2 edit replaces the entire grid. Only accept a complete, unambiguous
+// snapshot of the active Widgets created in this disposable Area.
+function dashboard(catalog:Obj,area:string) {
+  const grid=catalog.widgetGrid
+  assert(grid?.version===2 && Array.isArray(grid.items) && grid.items.length>0,
+    'Expected a disposable v2 dashboard.')
+  const columns=grid.columns??2
+  assert(Number.isInteger(columns) && columns>=2 && columns<=16,'Invalid grid width.')
+  const bindings:Obj[]=catalog.bindings.filter((b:Obj)=>b.kind==='widget')
+  const byID=new Map(bindings.map(b=>[b.id,b]))
+  assert(byID.size===bindings.length && bindings.length===grid.items.length,'Incomplete Widget snapshot.')
+  const items=grid.items.map((row:Obj)=>{
+    const {placeholder,order,...item}=row
+    const binding=byID.get(item.id)
+    const generation=catalog.installations.find((i:Obj)=>i.id===binding?.installation)?.generation
+    assert(binding && binding.enabled===true && binding.area===area && generation && item.id &&
+      Number.isSafeInteger(item.version) && item.version>0 && item.version===binding.version &&
+      item.generation===generation && placeholder===false && widgetSizes.includes(item.size) &&
+      typeof item.name==='string' && typeof item.hidden==='boolean' && binding.widgetLayout?.hidden===item.hidden,
+      'Missing, unavailable or stale Widget.')
+    fields(item,'id version generation name size hidden row column','widgetGrid.items')
+    if(!item.hidden || 'row' in item || 'column' in item)
+      assert(Number.isSafeInteger(item.row) && item.row>=0 && Number.isSafeInteger(item.column) && item.column>=0,
+        'Cannot overwrite an unanchored Widget.')
+    byID.delete(item.id)
+    return item
+  }) as Obj[]
+  return {items,columns,bindings}
+}
+
 export function planWidgetPlacement(catalog:Obj,surface:Obj,requestID:string) {
   assert(surface.kind==='widget','Expected a Widget binding.')
   if(surface.widgetLayout?.hidden!==true) return // Older hosts bind directly to the dashboard.
   const {workspaceID,revision,widgetRevision,widgetGrid:grid}=catalog
-  assert(grid?.version===2 && Array.isArray(grid.items) && grid.items.length===1,
-    'Expected a single Widget in a disposable v2 dashboard.')
-  assert(workspaceID && requestID && [revision,widgetRevision,grid.areaRevision].every(
+  const {id,area,widgetLayout,...identity}=surface
+  const {items,columns,bindings}=dashboard(catalog,area)
+  assert(area && workspaceID && requestID && [revision,widgetRevision,grid.areaRevision].every(
     value=>Number.isSafeInteger(value) && value>=0) && grid.areaRevision<=widgetRevision,
     'Invalid dashboard scope or revision.')
-  const {id,version,area,installation}=surface
-  const current=catalog.bindings.filter((b:Obj)=>b.id===id)
-  const row=grid.items[0]
-  const generation=catalog.installations.find((i:Obj)=>i.id===installation)?.generation
-  assert(id && area && generation && Number.isSafeInteger(version) && version>0 && surface.enabled===true &&
-    current.length===1 && isDeepStrictEqual(current[0],surface) && row.id===id && row.version===version &&
-    row.generation===generation && row.hidden===true && row.placeholder===false &&
-    widgetSizes.includes(row.size) && typeof row.name==='string','Missing, unavailable or stale Widget.')
-  return {workspaceID,area,requestID,revision,widgetRevision,areaRevision:grid.areaRevision,layoutVersion:2,
-    columns:2,items:[{id,version,generation,name:row.name,size:row.size,hidden:false,row:0,column:0}]}
+  const target=items.find(item=>item.id===id)
+  assert(target && target.hidden===true && !('row' in target),'Expected a new hidden Widget.')
+  const {widgetLayout:layout,...binding}=bindings.find(b=>b.id===id)!
+  assert(isDeepStrictEqual(binding,{id,area,...identity}),'Widget binding changed.')
+  // Append below the bottommost occupied cell. Never relocate an earlier
+  // instance, even if it has the same entry, or unhide a sibling.
+  const row=items.reduce((end,item)=>item.hidden?end:Math.max(end,item.row+(item.size==='large'?2:1)),0)
+  Object.assign(target,{hidden:false,row,column:0})
+  return {workspaceID,area,requestID,revision,widgetRevision,areaRevision:grid.areaRevision,layoutVersion:2,columns,items}
 }
 
 export function checkWidgetPlacement(catalog:Obj,request:NonNullable<ReturnType<typeof planWidgetPlacement>>,receipt:Obj) {
-  const {workspaceID,area,requestID,revision,widgetRevision,columns,items:[item]}=request
+  const {workspaceID,area,requestID,revision,widgetRevision,columns,items}=request
   const next=widgetRevision+1
   assert.deepEqual(receipt,{area,requestID,areaRevision:next,widgetRevision:next},'Wrong Widget placement receipt.')
   const grid=catalog.widgetGrid
   assert(catalog.workspaceID===workspaceID && catalog.revision===revision && catalog.widgetRevision===next &&
     grid?.version===2 && grid.columns===columns && grid.areaRevision===next,'Stale Widget dashboard.')
-  assert.deepEqual(grid.items,[{...item,placeholder:false,order:0}],'The requested Widget was not placed.')
-  const binding=catalog.bindings.find((b:Obj)=>b.id===item.id)
-  assert(binding?.area===area && binding.version===item.version && binding.enabled===true &&
-    binding.widgetLayout?.hidden===false,'The placed Widget is still unavailable.')
+  // The host renumbers order but must preserve each exact binding and anchor.
+  const actual=dashboard(catalog,area).items
+  const index=(rows:Obj[])=>new Map(rows.map(row=>[row.id,row]))
+  assert.deepEqual(index(actual),index(items),'Unexpected Widget layout after placement.')
 }
 
 // Mirror NativePresentation.livePage on the verified declaration, never on
