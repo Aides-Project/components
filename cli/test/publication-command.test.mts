@@ -44,6 +44,7 @@ test('Create starts fresh, verifies pins, never replaces files and keeps publica
   assert.equal(run(temp,'create',...args).code,'exists')
   assert.equal(readFileSync(join(project,'CHANGELOG.md'),'utf8'),'# Changelog\n\n## Unreleased\n')
   assert(!existsSync(join(project,'README.fr.md')))
+  assert.doesNotMatch(readFileSync(join(project,'README.md'),'utf8'),/#check-every-widget/)
   assert.equal(run(project,'inspect').manifest.description,summary)
   assert.equal(run(project,'publication','check').ok,true)
   const zip=run(project,'package')
@@ -64,6 +65,37 @@ test('Create starts fresh, verifies pins, never replaces files and keeps publica
   symlinkSync(join(template,'AGENTS.md'),join(template,'LICENSE'))
   assert.throws(()=>create(next),{code:'path'})
   assert(!existsSync(unused))
+})
+
+test('Generated projects check every Widget with the selected CLI and preserve the reviewed callers', t=>{
+  const {temp,project,template,pin,args,put}=setup(t)
+  writeFileSync(join(template,'CONTRIBUTING.md'),'## Check every Widget\n')
+  assert.equal(run(temp,'create',...args).workflow,pin)
+  assert.match(readFileSync(join(project,'README.md'),'utf8'),/CONTRIBUTING.md#check-every-widget/)
+  const execute=(command=cli)=>{
+    const env:NodeJS.ProcessEnv={...process.env,AIDES_COMPONENT_CLI:command}
+    delete env.NODE_TEST_CONTEXT
+    return spawnSync(process.execPath,['--test','test/widgets.test.mjs'],{cwd:project,encoding:'utf8',env})
+  }
+  assert.equal(run(project,'inspect').widgetPages,undefined)
+  assert.equal(run(project,'add','component','view','overview').ok,true)
+  for(const id of ['summary','detail'])
+    assert.equal(run(project,'add','component','widget',id).ok,true)
+  const result=execute()
+  assert.equal(result.status,0,result.stderr+result.stdout)
+  assert.match(result.stdout,/Every Widget/)
+  put('CHANGELOG.md',notes)
+  assert.equal(run(project,'publication','check','--version','1.0.0').ok,true)
+  const old=join(temp,'legacy.mjs')
+  writeFileSync(old,'console.log(JSON.stringify({ok:true}))')
+  assert.equal(execute(old).status,1)
+  const path='component/widgets/detail.json'
+  const page=JSON.parse(readFileSync(join(project,path),'utf8'))
+  delete page.widgetPresentation
+  put(path,JSON.stringify(page))
+  assert.equal(execute().status,1)
+  assert.equal(run(project,'publication','check','--version','1.0.0').code,'migration')
+  assert.equal(readFileSync(join(project,'.github/workflows/check.yml'),'utf8'),workflowTemplates(pin).check)
 })
 
 test('Create copies only the artwork checklist and keeps it outside the ZIP', t=>{

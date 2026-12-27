@@ -56,6 +56,9 @@ export function create(args:string[]) {
     files.set(showcase,caller.replace("cron: '17 ",`cron: '${showcaseMinute(id)} `))
   }
 
+  const widgetGuide=/^## Check every Widget\s*$/m.test(files.get('CONTRIBUTING.md')!)
+    ? 'See the [Widget checklist](CONTRIBUTING.md#check-every-widget).'
+    : 'See Widget presentation 1 in specifications/v1 of the matching tools.'
   files.set('CHANGELOG.md','# Changelog\n\n## Unreleased\n')
   files.set('README.md',`# ${id}
 
@@ -87,7 +90,7 @@ The starter Skill requests no additional file, account or network access.
 
 Check out [the tools](https://github.com/Aides-Project/components/tree/${pin}) at the pinned commit.
 Set AIDES_COMPONENT_CLI to the absolute path of cli/index.mts in that checkout.
-Replace the starter Skill, tests and documentation before distribution.
+Replace the starter Skill, its test and documentation before distribution.
 
 ~~~sh
 node "$AIDES_COMPONENT_CLI" validate
@@ -96,6 +99,15 @@ node --test 'test/**/*.test.{js,mjs,cjs,ts,mts,cts}'
 node "$AIDES_COMPONENT_CLI" package
 node "$AIDES_COMPONENT_CLI" verify dist/*.zip dist/*.sha256
 ~~~
+
+If you add a Widget, keep test/widgets.test.mjs and use a reviewed CLI
+with preview --size support. Run \`add component widget summary\` with that CLI.
+Keep stable Aides 0.8.6 or later, an explicit size, all three variants and
+localized synthetic sample rows. Preview each size in normal, empty, error
+and denied states. Check the final ZIP with cli/check-widgets.mts from the
+same tools checkout. ${widgetGuide}
+If the pin predates this support, test locally and defer release until all
+workflow callers use one reviewed public revision.
 
 Review GitHub About with \`node "$AIDES_COMPONENT_CLI" publication about OWNER/comp-${id}\`.
 An authorized creator can append \`--apply\` to fill a blank description.
@@ -120,6 +132,23 @@ test('Starter keeps supplied facts and asks for missing input', () => {
   const skill=readFileSync(new URL('../component/skills/example/SKILL.md',import.meta.url),'utf8')
   assert.match(skill, /names and numbers intact/)
   assert.match(skill, /missing, ask/)
+})
+`)
+  // Keep this independent of the replaceable starter Skill test. In particular
+  // an older CLI may accept a Widget without the required static presentation.
+  files.set('test/widgets.test.mjs',`import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import manifest from '../component/component.json' with {type:'json'}
+
+if (manifest.widgets?.length) test('Every Widget advertises a validated static presentation', () => {
+  const cli = process.env.AIDES_COMPONENT_CLI
+  assert.ok(cli, 'Set AIDES_COMPONENT_CLI to the reviewed cli/index.mts path.')
+  const result = spawnSync(process.execPath, [cli, 'inspect', 'component', '--json'], {encoding:'utf8',maxBuffer:8*1024*1024})
+  assert.equal(result.status, 0, result.stderr)
+  const info = JSON.parse(result.stdout)
+  assert.equal(info.hostRequirements?.widgetPresentation, 1, 'Use tools supporting Widget presentation 1.')
+  assert.deepEqual(info.widgetPages, manifest.widgets.map(widget => widget.entry))
 })
 `)
   const issues=parseReadme(files.get('README.md'),{strict:true}).issues
