@@ -1,13 +1,14 @@
 // Regenerate with an ephemeral signing key. The private key is never saved.
 import { generateKeyPairSync, sign, createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { folder, pack } from '../../cli/lib/archive.mts'
+import {legacyObservations} from './legacy.mts'
+import { pack } from '../../cli/lib/archive.mts'
 import { describe } from '../../registry/package.mts'
 
 const {publicKey,privateKey} = generateKeyPairSync('ed25519')
 const keys = {test:publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('base64')}
 const now = '2026-01-01T00:00:00Z'
-const entry = describe(pack(folder('examples/observations')), {category:'demo',commit:'a'.repeat(64),repositoryID:123})
+const entry = describe(pack(legacyObservations()), {category:'demo',commit:'a'.repeat(64),repositoryID:123})
 const valid = {schemaVersion:1,revision:2,issuedAt:now,expiresAt:'2026-01-15T00:00:00Z',entries:[entry]}
 const raw = JSON.stringify(valid)
 const previous = {revision:2,digest:createHash('sha256').update(raw).digest('hex')}

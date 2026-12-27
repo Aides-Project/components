@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs'
 import {folder,pack,unzip} from '../lib/archive.mts'
 import {validate} from '../lib/validator.mts'
 import {matches,schema} from '../lib/shapes.mts'
-const station = 'connector/station.json'
+const station = 'connectors/station.json'
 const page = 'views/history.json'
 const good = folder('examples/observations')
 function change(file:string,edit:(value:any)=>void) {

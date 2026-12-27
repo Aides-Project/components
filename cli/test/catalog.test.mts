@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { verify, validatePayload, packagePath, limit } from '../../registry/verify.mts'
 import { describe } from '../../registry/package.mts'
-import { folder, pack } from '../lib/archive.mts'
+import {legacyObservations} from '../../conformance/registry/legacy.mts'
+import { pack } from '../lib/archive.mts'
 import vectors from '../../conformance/registry/vectors.json' with {type:'json'}
 
 const now = Date.parse(vectors.now)
@@ -14,7 +15,7 @@ for (const item of vectors.cases) test('catalog / ' + item.name, () => {
 const document = Buffer.from(vectors.cases[0].document)
 test('canonical projection includes script reads and fixed destinations', () => {
   const {payload} = verify(document,vectors.keys,undefined,now)
-  const zip = pack(folder('examples/observations'))
+  const zip = pack(legacyObservations())
   assert.deepEqual(describe(zip,payload.entries[0]),payload.entries[0])
   assert.equal(packagePath(payload.entries[0]),'packages/observations/1.0.1/observations-1.0.1.zip')
   assert.ok(payload.entries[0].capabilities.some(c=>c.destination === 'https://example.org'))

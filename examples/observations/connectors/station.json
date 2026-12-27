@@ -30,7 +30,8 @@
       "input":{"type":"object"},
       "output":{"type":"object","properties":{"difference":{"type":"number"}},"required":["difference"]},
       "effects":["read","outbound"],"availability":["agent","view"],
-      "execution":{"adapter":"javascript","script":"connector/scripts/compare.js","reads":["station","total"]}
+      "resources":["station"],
+      "execution":{"adapter":"javascript","script":"connectors/scripts/compare.js","reads":["station","total"]}
     }
   ]
 }

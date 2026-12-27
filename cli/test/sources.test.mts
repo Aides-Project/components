@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { folder, pack } from '../lib/archive.mts'
 import { resolveChannels, reviewedChecks, legacyChecks, compare, resolveSource, toolsCommit, registered, bounded } from '../../registry/sources.mts'
+import {legacyObservations} from '../../conformance/registry/legacy.mts'
+import {describe} from '../../registry/package.mts'
 import { scan } from '../../registry/publish.mts'
 
 const files = folder('examples/observations')
@@ -23,7 +25,7 @@ function fixture(format = 'sha256', files = folder('examples/observations'), let
   const run = {head_sha:sha,head_branch:'main',event:'push',path:'.github/workflows/check.yml',status:'completed',conclusion:'success',
     repository:{id:42},head_repository:{id:42},id:765,
     referenced_workflows:[{path:'Aides-Project/components/.github/workflows/check.yml@'+toolsCommit,sha:toolsCommit}]}
-  const tags = [{name:'v1.0.0',commit:{sha:'b'.repeat(40)}},{name:'v1.0.1',commit:{sha}},{name:'v2.0.0-rc',commit:{sha}}]
+  const tags = [{name:'v1.0.0',commit:{sha:'b'.repeat(40)}},{name:'v1.0.2',commit:{sha}},{name:'v2.0.0-rc',commit:{sha}}]
   const history = {status:'ahead',merge_base_commit:{sha}}
   const get = async (path:string): Promise<any> => {
     const key = path.slice(('/repos/'+repository).length)
@@ -67,7 +69,7 @@ test('identity, source tree, CI and tag are all required',async()=>{
     f=>f.branch.protected=false, f=>f.repo.owner.id=1, f=>f.repo.id=1, f=>f.repo.fork=true,
     f=>f.tree[0].sha='b'.repeat(64), f=>f.tree[0].mode='120000', f=>f.tree[0].path='component/../secret',
     f=>f.run.status='in_progress',f=>f.run.conclusion='failure',f=>f.run.head_repository.id=9,f=>f.run.referenced_workflows[0].sha='c'.repeat(40),
-    f=>f.tags[1].name='v1.0.2', f=>f.tags.splice(0), f=>f.tags.push(f.tags[1])
+    f=>f.tags[1].name='v1.0.3', f=>f.tags.splice(0), f=>f.tags.push(f.tags[1])
   ]
   for (const fault of faults) {
     const f = fixture()
@@ -83,7 +85,7 @@ test('identity, source tree, CI and tag are all required',async()=>{
 test('withdrawals exclude every affected version and never downgrade',async()=>{
   const {get,read,tags} = fixture()
   const previous = (await resolveSource(source,undefined,get,read))!.entry
-  const withdrawn = {...source,withdrawnThrough:'1.0.1'}
+  const withdrawn = {...source,withdrawnThrough:'1.0.2'}
   assert.equal(await resolveSource(withdrawn,previous,get,read),undefined)
   assert.equal(await resolveSource(withdrawn,undefined,get,read),undefined)
   assert.equal(await resolveSource({...withdrawn,paused:true},previous),undefined)
@@ -110,7 +112,7 @@ test('each reviewed immutable workflow resolves to its actual revision',async()=
       assert.equal(candidate?.toolsCommit,revision)
       assert.deepEqual(await resolveSource(source,candidate!.entry,get,read),candidate)
     } else await assert.rejects(resolveSource(source,undefined,get,read),/publication file README/)
-    assert.equal(await resolveSource({...source,withdrawnThrough:'1.0.1'},undefined,get,read),undefined)
+    assert.equal(await resolveSource({...source,withdrawnThrough:'1.0.2'},undefined,get,read),undefined)
     for(const path of [ref.path.replace('components/','fork/'),ref.path.replace(revision,'main'),ref.path.replace('check.yml','release.yml')]) {
       ref.path=path
       await assert.rejects(resolveSource(source,undefined,get,read),/approved/)
@@ -121,7 +123,7 @@ test('the 0.8.3 tools pin checks tagged SHA-256 documents and keeps new packages
   const pin='62a415fbe88026cf3556d43ffaf778fe7aac7020'
   const demo=JSON.parse(readFileSync('conformance/oauth/v2/component.json','utf8'))
   const pkg=new Map([
-    ['component.json',Buffer.from(JSON.stringify({...demo,id:source.id,version:'1.0.1'}))],
+    ['component.json',Buffer.from(JSON.stringify({...demo,id:source.id,version:'1.0.2'}))],
     ['connector/demo.json',readFileSync('conformance/oauth/v2/connector.json')]
   ])
   const f=fixture('sha256',pkg)
@@ -129,7 +131,7 @@ test('the 0.8.3 tools pin checks tagged SHA-256 documents and keeps new packages
   await assert.rejects(resolveChannels(source,{},f.get,f.read),/publication file README/)
   const docs=new Map([
     ['README.md',readFileSync('conformance/publication/README.md')],
-    ['CHANGELOG.md',Buffer.from('## 1.0.1\n\n### Fixed\n\n- Show the last observation.\n')]
+    ['CHANGELOG.md',Buffer.from('## 1.0.2\n\n### Fixed\n\n- Show the last observation.\n')]
   ])
   for(const [path,bytes] of docs) f.tree.push({
     path,mode:'100644',type:'blob',size:bytes.length,
@@ -212,8 +214,11 @@ test('mixed sources stay ordered, identify a failure and stop on rate limiting',
 })
 
 test('legacy renewal requalifies the exact signed tag, CI and bytes behind a newer release',async()=>{
-  const legacy = fixture()
-  const first = await resolveChannels(source,{},legacy.get,legacy.read)
+  const original=legacyObservations()
+  const legacy = fixture('sha256',original)
+  legacy.tags[1].name='v1.0.1'
+  const signed=describe(pack(original),{...source,commit:legacy.branch.commit.sha})
+  const first = await resolveChannels(source,{1:signed,2:signed},legacy.get,legacy.read)
   assert.equal(first[1],first[2])
   const old = first[1]!.entry
   const upgraded = folder('examples/writing')
@@ -221,6 +226,7 @@ test('legacy renewal requalifies the exact signed tag, CI and bytes behind a new
     ...JSON.parse(upgraded.get('component.json')!.toString()),id:source.id,version:'2.0.0',minAidesVersion:'0.8.0'
   })))
   const current = fixture('sha256',upgraded,'c')
+  current.tags[1].name='v1.0.1'
   current.tags[1].commit = {sha:old.commit}
   current.tags.push({name:'v2.0.0',commit:current.branch.commit})
   const get = (path:string)=>path.includes(old.commit) ? legacy.get(path) : current.get(path)
@@ -233,8 +239,8 @@ test('legacy renewal requalifies the exact signed tag, CI and bytes behind a new
   const result = await resolveChannels(source,previous,get,read)
   assert.deepEqual(result[1],first[1])
   assert.deepEqual(result[2],fresh[2])
-  assert.deepEqual(await resolveChannels({...source,withdrawnThrough:'1.0.1'},previous,get,read),fresh)
-  await assert.rejects(resolveChannels({...source,paused:true,withdrawnThrough:'1.0.1'},previous,get,read),/withdrawn/)
+  assert.deepEqual(await resolveChannels({...source,withdrawnThrough:'1.0.2'},previous,get,read),fresh)
+  await assert.rejects(resolveChannels({...source,paused:true,withdrawnThrough:'1.0.2'},previous,get,read),/withdrawn/)
   await assert.rejects(resolveChannels(source,{...previous,1:{...old,repositoryID:43}},get,read),/replacement/)
   await assert.rejects(resolveChannels(source,{...previous,1:{...old,digest:'f'.repeat(64)}},get,read),/immutable/)
   legacy.run.conclusion='failure'
@@ -259,7 +265,7 @@ test('registration and new check pins verify the exact tagged Git blobs even aft
   git('init','--quiet','--template=','--initial-branch=main')
   cpSync('examples/observations',join(cwd,'component'),{recursive:true})
   const readme = readFileSync('conformance/publication/README.md')
-  const notes = '## 1.0.1\n\n### Fixed\n\n- Show the last observation.\n'
+  const notes = '## 1.0.2\n\n### Fixed\n\n- Show the last observation.\n'
   const commit = (log:string, guide = readme)=>{
     writeFileSync(join(cwd,'README.md'),guide)
     writeFileSync(join(cwd,'CHANGELOG.md'),log)
@@ -270,7 +276,7 @@ test('registration and new check pins verify the exact tagged Git blobs even aft
   const invalid = [
     commit('## Unreleased\n'),
     commit(notes+notes),
-    commit('## 1.0.1\n### Added\n- TODO\n'),
+    commit('## 1.0.2\n### Added\n- TODO\n'),
     commit('## 2.0.0\n### Fixed\n- Later change.\n'+notes),
     commit(notes,Buffer.from('## Overview\nIncomplete README.'))
   ]
@@ -300,10 +306,10 @@ test('registration and new check pins verify the exact tagged Git blobs even aft
     return resolveChannels(source,{},get,read,pin === toolsCommit ? 'registration' : 'scan')
   }
   for (const pin of [toolsCommit,...reviewedChecks.filter(sha=>!legacyChecks.includes(sha))]) {
-    for (const sha of invalid) await assert.rejects(resolve(sha,pin),/publication check --version 1.0.1/)
+    for (const sha of invalid) await assert.rejects(resolve(sha,pin),/publication check --version 1.0.2/)
     await assert.rejects(resolve(valid,pin,true),/publication blob identity/)
     const result = await resolve(valid,pin)
-    assert.equal(result[1],result[2])
+    assert.equal(result[1],undefined)
     assert.equal(result[2]?.toolsCommit,pin)
     assert.equal(result[2]?.entry.commit,valid)
     assert.deepEqual(result[2]?.zip,pack(files))
