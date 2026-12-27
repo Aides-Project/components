@@ -2,7 +2,7 @@
 
 An [installable Skill](../../examples/writing) includes component.json and a Markdown entry in skills/ID/SKILL.md with YAML name and description. Use UTF-8. At least one entry is required. Choose a unique ID per kind. References such as connector:docs stay within the installation. Release and minimum host versions follow SemVer. The short ID identifies a package within a source. Only the host assigns installation IDs and grants.
 
-The manifest schema covers structure. The CLI additionally checks paths, references, payloads and archive bytes. Use one component directory. Store connector JSON under connector/, pages in views/ and widgets/, explicitly referenced JS under connector/scripts/, images under assets/ as PNG, license notices under licenses/ as .txt, and optional Skill reference Markdown files in the skill's references/ directory. Keep credentials and development files outside this directory.
+The manifest schema covers structure. The CLI additionally checks paths, references, payloads and archive bytes. Use one component directory. Store connector JSON under `connectors/`, pages in views/ and widgets/, explicitly referenced JS under `connectors/scripts/`, images under assets/ as PNG, license notices under licenses/ as .txt, and optional Skill reference Markdown files in the skill's references/ directory. Keep credentials and development files outside this directory.
 
 Use canonical ZIP files as emitted by the CLI. Store regular files in ascending ASCII path order, mode 0100644, UTF-8 flag only, no extras, no compression, DOS date January 1, 1980 at midnight. Each path segment starts with an ASCII letter or digit, continues with letters, digits, underscores, hyphens or periods, and cannot end with a period. No case collisions or links. Maximum 240 bytes and seven segments per path, 128 files, 512 KiB per file, 4 MiB total payload and 5 MiB per archive.
 
@@ -12,6 +12,47 @@ The [repository documentation format](../../docs/publication.md) applies to
 root README and changelog files and their translations. They stay outside
 the archive. The repository description, user guide and public release
 notes cannot declare capabilities, grant access or authorize installation.
+
+## Connector paths
+
+Keep `schemaVersion: 1`. For new packages and releases, use
+`component/connectors/` in the source repository. Paths inside the archive
+start at the contents of `component/`. Set `minAidesVersion` to at least
+**0.8.6** when using this directory. Keep a higher existing requirement.
+Build metadata such as `0.8.6+build` is allowed. The prerelease
+`0.8.6-rc.1` is too early.
+
+| Field | New package | Legacy package |
+| --- | --- | --- |
+| `connectors[].entry` | `connectors/station.json` | `connector/station.json` |
+| JavaScript `execution.script` | `connectors/scripts/compare.js` | `connector/scripts/compare.js` |
+| Dependency | `connector:station` | `connector:station` |
+
+The [connector schema](../../schemas/v1/connector.json) recognizes both
+script spellings for compatibility. Validate the entire package before
+using either. Determine one directory from all connector entries and
+the actual files. Require an exact match for each path, including case.
+All scripts must be under that directory's `scripts/` subtree. Multiple
+operations may reference the same script. Each entry needs a distinct file.
+
+Reject mixed directories, cross-directory scripts, duplicate entries,
+missing or undeclared files, path collisions and links. Never try the
+other directory on failure. Report the offending path and declaration.
+A package without connectors uses neither directory and inherits no
+version requirement from this rule. All ordinary archive limits apply.
+Replay the [shared package cases](../../conformance/connector-paths.json)
+through the CLI and host.
+
+Before adding to a legacy source tree, check for conflicts, move the
+entire directory and update every entry and script reference together.
+Preserve connector IDs, operation IDs, dependencies and binding identity.
+Revalidate both the source and the final archive before a new release.
+The rename grants no permission and skips no upgrade review.
+
+Read, preview, install, run and restore existing packages at their original
+paths. Verify their original bytes and signatures. Never rewrite an
+installed copy, a signed archive or a published version. Keep the previous
+compatible package when an update requires a newer host or fails validation.
 
 ## Declarations and data
 
@@ -70,12 +111,12 @@ Provide input, output, effects and availability. Choose only necessary callers f
 | http | Supply method and an HTTPS url with a fixed origin. A single path segment such as {repo} reads the bound value first, then the named input. query and body are arrays of field names. Specify outbound plus the actual effect. GET is read-only. Use select and resultKey for result mapping. |
 | storage | Choose list, summary, get, commit, delete or documents via action. Use collection except for documents. summary also needs field. Provide a revision and records for commit. delete uses id, version and revision. list accepts bounded pagination, filters and sort. |
 | files | Use action read with a fixed leaf name. The host resolves the authorized directory and returns text and digest. |
-| javascript | Supply a connector/scripts/ source path and a reads list of non-script operations enabled for the script caller. Implement synchronous main(input, sdk) returning a JSON value. |
+| javascript | Supply a `connectors/scripts/` source path and a reads list of non-script operations enabled for the script caller. Implement synchronous main(input, sdk) returning a JSON value. |
 | cli | Declare program and a fixed arguments array. Supported options are /bin/pwd with optional -P or /bin/ls with -1. Require read and execute. The host controls the directory, environment, isolation and time limit. |
 | mcp | Specify a fixed HTTPS url or one approved local program leaf name under a bound directory with execute permission, a tool and its schemaDigest. Only explicitly mapped arguments may be sent. Changes in discovery cannot increase privileges. |
 | browser | Supply a fixed-origin HTTPS url and navigate or submit action. Navigate requires read and outbound. Submit requires create or update plus outbound, and uses explicitly selected body fields. Sessions belong to the host. Never rely on client JavaScript or redirects. |
 
-The host grants each script invocation a new restricted environment. Use sdk.operations.read or sdk.storage.query for a declared read. The host checks every page and call against the remaining budget. Return sdk.proposals.create(collection, records, revision) for an uncommitted proposal. Only a host-authorized operation can commit it. Use config, resources and context only for their designated purpose. Keep logs free of user data. [The sample script](../../examples/observations/connector/scripts/compare.js) uses two typed reads.
+The host grants each script invocation a new restricted environment. Use sdk.operations.read or sdk.storage.query for a declared read. The host checks every page and call against the remaining budget. Return sdk.proposals.create(collection, records, revision) for an uncommitted proposal. Only a host-authorized operation can commit it. Use config, resources and context only for their designated purpose. Keep logs free of user data. The script in [Observations](../../examples/observations) uses two typed reads.
 
 ## Native presentation and scheduling
 

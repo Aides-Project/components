@@ -94,7 +94,11 @@
         "url":{"type":"string","pattern":"^https://"},"query":{"$ref":"component.json#/$defs/strings"},
         "body":{"$ref":"component.json#/$defs/strings"},"select":{"type":"string"},
         "resultKey":{"type":"string"},"ifMatch":{"type":"string"},
-        "script":{"type":"string","pattern":"^connector/scripts/.+\\.js$"},
+        "script":{
+          "description":"Use connectors/scripts/ for new packages. Legacy connector/scripts/ is read-only. All scripts and entries must use the same package directory.",
+          "type":"string","maxLength":240,
+          "pattern":"^connectors?/scripts/(?:[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?/){0,4}[A-Za-z0-9][A-Za-z0-9_.-]*\\.js$"
+        },
         "slot":{"type":"string"},"proposes":{"type":"string"},
         "resourceFields":{"$ref":"component.json#/$defs/strings"},"pagination":{"$ref":"component.json#/$defs/strings"},
         "bind":{"$ref":"component.json#/$defs/strings"},"fixed":{"type":"object","additionalProperties":{"type":"string"}},

@@ -6,6 +6,27 @@ Apply each invalid/manifest.json set object as a shallow overlay on the Writing 
 
 Run node conformance/export.mts [output-directory] to materialize two valid archives, seven manifest mutations, a prototype and vectors.json with expected results and digests. The default output is dist/conformance. Pass the same bytes to each implementation and compare status, error code and field. The export command does not use the validation routine to choose its expectations.
 
+## Connector paths
+
+The [shared vectors](connector-paths.json) exercise
+[package-wide path validation](../specifications/v1/README.md#connector-paths).
+Each `files` mapping holds the exact UTF-8 **text** of each file, including
+any final newline. Use each value directly, without JSON encoding it again.
+Compare `valid` with acceptance by the package reader, including archive
+validation. On case-insensitive filesystems test `case-collision` in memory
+or in a canonical ZIP to avoid overwriting one path with the other.
+
+The `legacy` and `none` cases preserve Observations 1.0.1 and Writing 1.0.0
+respectively. Verify their canonical ZIP digests before replay. A readable
+legacy archive remains ineligible as a new release.
+
+| Case | SHA-256 |
+| --- | --- |
+| `legacy` | `b27ea3a424158a6965db79824d2864d3f0eea16b6754b2e7f4efc89014d577d5` |
+| `none` | `11594ba753939733ad18886b40aa659e8b2a3d0ecfd8468c1dc9aba357aa1f73` |
+
+## Host operations and services
+
 [Host operations](host.json) contains independent cases with name, minimum,
 connector and valid. Place connector at connector/demo.json in a v1 manifest
 with minAidesVersion set to minimum and a single connector entry named demo.
