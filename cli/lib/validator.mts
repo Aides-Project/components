@@ -109,6 +109,8 @@ export function validate(files:Files,mode:'read'|'publish'='read') {
         pages.push(path)
         if(data.chat) chatPages.push(path)
         if(data.widgetPresentation) widgetPages.push(path)
+        else if(kind==='widgets' && mode==='publish')
+          fail('migration',path+'#/widgetPresentation',m.id+': declare size, localized Widget variants and a static sample before adding or publishing.')
       }
     }
   }
