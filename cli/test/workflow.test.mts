@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { workflowTemplates } from '../lib/project-workflows.mts'
 import { create } from '../lib/create.mts'
+import { add } from '../lib/project.mts'
 
 // Run the actual fixture loop with GitHub's default bash -e and the real CLI.
 const tools = resolve(import.meta.dirname, '../..')
@@ -13,12 +14,12 @@ const workflow = readFileSync(join(tools, '.github/workflows/check.yml'), 'utf8'
 const loop = workflow.split('node tools/cli/index.mts test project/component\n')[1]
   .split('node tools/cli/index.mts locales')[0]
 
-test('The reusable check includes every chat, Apple, Drive, migration and publication suite before package verification', ()=>{
+test('The reusable check includes every chat, Apple, Drive, migration, Widget and publication suite before package verification', ()=>{
   const inspect = workflow.indexOf('node tools/cli/index.mts inspect project/component')
-  const command = workflow.match(/^ +node --test (tools\/cli\/test\/.+)$/m)
+  const command = workflow.match(/^ +working-directory: tools\n +run: node --test (cli\/test\/.+)$/m)
   assert(command && command.index! < inspect)
-  const selected = globSync(command[1].replaceAll('tools/cli/test/', '').split(/\s+/), {cwd:import.meta.dirname})
-  for(const pattern of ['chat-*.test.mts','apple-*.test.mts','drive-*.test.mts','migration.test.mts','publication-*.test.mts','eligibility.test.mts','host.test.mts']){
+  const selected = globSync(command[1].replaceAll('cli/test/', '').split(/\s+/), {cwd:import.meta.dirname})
+  for(const pattern of ['chat-*.test.mts','apple-*.test.mts','drive-*.test.mts','migration.test.mts','publication-*.test.mts','connector-paths.test.mts','widget-*.test.mts','eligibility.test.mts','host.test.mts']){
     const suites = globSync(pattern, {cwd:import.meta.dirname})
     assert(suites.length, pattern)
     for(const suite of suites) assert(selected.includes(suite), suite)
@@ -105,7 +106,21 @@ test('Development reports publication issues, tags enforce notes, and only indep
   const development=workflow.split("if: github.ref_type != 'tag'\n        run: |\n")[1].split('      - name:')[0]
   const official=workflow.split("if: github.ref_type == 'tag'\n        run: |\n")[1].split('      - name:')[0]
   const independent=release.split("Verify archive and compare tag\n        run: |\n")[1].split('      - name:')[0]
-  assert.equal(run('node tools/cli/index.mts package project/component').status,0)
+  const component=join(project,'component')
+  const page=join(component,add(component,'widget','summary').entry)
+  const packageCheck=workflow.split('Inspect and verify package from a clean checkout\n        run: |\n')[1].split('      - name:')[0]
+  const validPackage=run(packageCheck)
+  assert.equal(validPackage.status,0,validPackage.stderr)
+  assert.match(validPackage.stdout,/"sampleRows":\{"small":1,"medium":1,"large":1\}/)
+  const widget=JSON.parse(readFileSync(page,'utf8'))
+  const {widgetPresentation,...legacy}=widget
+  writeFileSync(page,JSON.stringify(legacy))
+  for(const script of [packageCheck,official,independent]) {
+    const bad=run(script)
+    assert.equal(bad.status,1)
+    assert.match(bad.stderr,/widgetPresentation/)
+  }
+  writeFileSync(page,JSON.stringify(widget))
   assert.doesNotMatch(run(development).stdout,/warning/)
   for(const script of [official,independent]) {
     const draft=run(script)

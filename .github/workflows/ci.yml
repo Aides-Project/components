@@ -14,12 +14,14 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node --test cli/test/*.test.mts
-      - run: |
+      - name: Verify example packages and bilingual Widget samples
+        run: |
           for example in examples/*; do
             [[ -f "$example/component.json" ]] || continue
             output=$(mktemp -d)
             node cli/index.mts package "$example" "$output"
             node cli/index.mts verify "$output"/*.zip "$output"/*.sha256
+            node cli/check-widgets.mts "$example" "$output"/*.zip zh-Hans
             unzip -t "$output"/*.zip
           done
       - name: Verify catalog registrations and frozen compatibility index

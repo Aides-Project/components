@@ -21,9 +21,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Check shared contracts and Widget scaffolding
+        working-directory: tools
+        run: node --test cli/test/eligibility.test.mts cli/test/host.test.mts cli/test/chat-*.test.mts cli/test/apple-*.test.mts cli/test/drive-*.test.mts cli/test/migration.test.mts cli/test/publication-*.test.mts cli/test/connector-paths.test.mts cli/test/widget-*.test.mts
       - name: Inspect and verify package from a clean checkout
         run: |
-          node --test tools/cli/test/eligibility.test.mts tools/cli/test/host.test.mts tools/cli/test/chat-*.test.mts tools/cli/test/apple-*.test.mts tools/cli/test/drive-*.test.mts tools/cli/test/migration.test.mts tools/cli/test/publication-*.test.mts
           node tools/cli/index.mts inspect project/component
           node tools/cli/index.mts validate project/component
           node tools/cli/index.mts test project/component
@@ -41,6 +43,7 @@ jobs:
           node tools/cli/index.mts locales project/component --json
           node tools/cli/index.mts package project/component
           node tools/cli/index.mts verify dist/*.zip dist/*.sha256
+          node tools/cli/check-widgets.mts project/component dist/*.zip
           unzip -t dist/*.zip
       - name: Report publication issues during development
         if: github.ref_type != 'tag'
