@@ -6,6 +6,7 @@ import type {HostExecution} from '../../sdk/typescript/index.d.ts'
 import {fields,json,type Obj} from './fields.mts'
 import type {Files} from './archive.mts'
 import {matches} from './shapes.mts'
+import {widgetSizes} from './presentation.mts'
 import {ecosystemProfile,serviceGroupProfile} from './ecosystem.mts'
 import {driveProfile} from '../../sdk/testing/drive.mts'
 import {eligible} from '../../sdk/testing/eligibility.mts'
@@ -70,6 +71,42 @@ export function checkInstallation(catalog:Obj,required:Record<string,number>,ins
     assert.deepEqual(row.hostRequirements,required,'Host requirements disagree with the verified ZIP.')
     assert(row.upgradeClient===false && row.incompatible===false,'Missing capability negotiation result.')
   }
+}
+
+// The isolated reader creates a new, empty Area and binds only one Widget.
+// The v2 edit replaces the entire grid, so never submit a partial snapshot.
+export function planWidgetPlacement(catalog:Obj,surface:Obj,requestID:string) {
+  assert(surface.kind==='widget','Expected a Widget binding.')
+  if(surface.widgetLayout?.hidden!==true) return // Older hosts bind directly to the dashboard.
+  const {workspaceID,revision,widgetRevision,widgetGrid:grid}=catalog
+  assert(grid?.version===2 && Array.isArray(grid.items) && grid.items.length===1,
+    'Expected a single Widget in a disposable v2 dashboard.')
+  assert(workspaceID && requestID && [revision,widgetRevision,grid.areaRevision].every(
+    value=>Number.isSafeInteger(value) && value>=0) && grid.areaRevision<=widgetRevision,
+    'Invalid dashboard scope or revision.')
+  const {id,version,area,installation}=surface
+  const current=catalog.bindings.filter((b:Obj)=>b.id===id)
+  const row=grid.items[0]
+  const generation=catalog.installations.find((i:Obj)=>i.id===installation)?.generation
+  assert(id && area && generation && Number.isSafeInteger(version) && version>0 && surface.enabled===true &&
+    current.length===1 && isDeepStrictEqual(current[0],surface) && row.id===id && row.version===version &&
+    row.generation===generation && row.hidden===true && row.placeholder===false &&
+    widgetSizes.includes(row.size) && typeof row.name==='string','Missing, unavailable or stale Widget.')
+  return {workspaceID,area,requestID,revision,widgetRevision,areaRevision:grid.areaRevision,layoutVersion:2,
+    columns:2,items:[{id,version,generation,name:row.name,size:row.size,hidden:false,row:0,column:0}]}
+}
+
+export function checkWidgetPlacement(catalog:Obj,request:NonNullable<ReturnType<typeof planWidgetPlacement>>,receipt:Obj) {
+  const {workspaceID,area,requestID,revision,widgetRevision,columns,items:[item]}=request
+  const next=widgetRevision+1
+  assert.deepEqual(receipt,{area,requestID,areaRevision:next,widgetRevision:next},'Wrong Widget placement receipt.')
+  const grid=catalog.widgetGrid
+  assert(catalog.workspaceID===workspaceID && catalog.revision===revision && catalog.widgetRevision===next &&
+    grid?.version===2 && grid.columns===columns && grid.areaRevision===next,'Stale Widget dashboard.')
+  assert.deepEqual(grid.items,[{...item,placeholder:false,order:0}],'The requested Widget was not placed.')
+  const binding=catalog.bindings.find((b:Obj)=>b.id===item.id)
+  assert(binding?.area===area && binding.version===item.version && binding.enabled===true &&
+    binding.widgetLayout?.hidden===false,'The placed Widget is still unavailable.')
 }
 
 // Mirror NativePresentation.livePage on the verified declaration, never on
