@@ -1,6 +1,7 @@
 import type {ControlRef} from './controls.mts'
 // The client knows the ABI. Neither the package nor the server may add support.
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 import type {HostExecution} from '../../sdk/typescript/index.d.ts'
 import {fields,json,type Obj} from './fields.mts'
 import type {Files} from './archive.mts'
@@ -69,6 +70,19 @@ export function checkInstallation(catalog:Obj,required:Record<string,number>,ins
     assert.deepEqual(row.hostRequirements,required,'Host requirements disagree with the verified ZIP.')
     assert(row.upgradeClient===false && row.incompatible===false,'Missing capability negotiation result.')
   }
+}
+
+// Mirror NativePresentation.livePage on the verified declaration, never on
+// the response. Leaked catalog metadata or any other difference must fail.
+export function checkLivePage(loaded:unknown,plan:{kind:string,page:Obj},required:Record<string,number>){
+  let expected=plan.page
+  if(Object.hasOwn(expected,'widgetPresentation')) {
+    assert(plan.kind==='widget' && required.widgetPresentation===advertised.widgetPresentation,
+      'Missing Widget presentation negotiation.')
+    const {widgetPresentation,...live}=expected
+    expected=live
+  }
+  assert(isDeepStrictEqual(loaded,expected),'Loaded page differs from the verified ZIP.')
 }
 
 export function planRead(pkg:{manifest:Obj,connectors:Obj[],files:Files},fixture:Obj){

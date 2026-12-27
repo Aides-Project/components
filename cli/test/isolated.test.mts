@@ -4,9 +4,10 @@ import {execFileSync} from 'node:child_process'
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {pack,sha256,unzip} from '../lib/archive.mts'
+import {folder,pack,sha256,unzip} from '../lib/archive.mts'
 import {validate} from '../lib/validator.mts'
-import {manageRequest,requirements,checkServer,checkInstallation,planRead} from '../lib/isolated.mts'
+import {manageRequest,requirements,checkServer,checkInstallation,checkLivePage,planRead} from '../lib/isolated.mts'
+import {legacyObservations} from '../../conformance/registry/legacy.mts'
 import vectors from '../../conformance/host.json' with {type:'json'}
 
 test('Isolated client advertises all reviewed protocols only on negotiated routes',()=>{
@@ -148,4 +149,46 @@ test('Debug host verifies both ZIPs, replaces one installation, loads the page a
       {cwd:dir,encoding:'utf8'})
     assert.deepEqual(JSON.parse(output),{id:'reader',verified:true,hostRequirements:{content:1},updated:true,
       read:'preview',retained:false,uninstalled:true})
+  })
+
+const total={kind:'widget',connector:'station',page:'total',operation:'total'}
+const currentObservations=()=>folder(join(import.meta.dirname,'../../examples/observations'))
+
+test('Live page comparison strips only the negotiated Widget metadata from the verified page',()=>{
+  const files=currentObservations()
+  const pkg=validate(files,'publish')
+  const plan=planRead({...pkg,files},total)
+  const required=requirements(pkg.connectors,[],pkg.chatPages,pkg.widgetPages)
+  const {widgetPresentation,...live}=structuredClone(plan.page)
+  checkLivePage(live,plan,required)
+  assert.deepEqual(plan.page.widgetPresentation,widgetPresentation)
+  for(const response of [plan.page,{...live,widgetPresentation:{}},{...live,size:'small'},
+    {...live,dataSources:[]},{...live,layout:[{type:'text',text:'New'}]},{...live,actions:[]},null])
+    assert.throws(()=>checkLivePage(response,plan,required),/differs/)
+  assert.throws(()=>checkLivePage(live,plan,{}),/negotiation/)
+  for(const widgetPresentation of [0,2])
+    assert.throws(()=>checkLivePage(live,plan,{widgetPresentation}),/negotiation/)
+  assert.throws(()=>checkLivePage(live,{...plan,kind:'view'},required),/negotiation/)
+  for(const kind of ['view','widget']){
+    checkLivePage(live,{kind,page:live},{})
+    assert.throws(()=>checkLivePage(plan.page,{kind,page:live},required),/differs/)
+    assert.throws(()=>checkLivePage({...live,size:'large'},{kind,page:live},{}),/differs/)
+  }
+})
+
+test('Debug host reads an offline Widget before and after adding a catalog sample',
+  {skip:!process.env.AIDES_DEBUG_SERVER},t=>{
+    const dir=mkdtempSync(join(tmpdir(),'isolated-widget-'))
+    t.after(()=>rmSync(dir,{recursive:true,force:true}))
+    writeFileSync(join(dir,'case.json'),JSON.stringify(total))
+    for(const [name,files] of [['legacy',legacyObservations()],['current',currentObservations()]] as const){
+      const zip=pack(files)
+      writeFileSync(join(dir,name+'.zip'),zip)
+      writeFileSync(join(dir,name+'.zip.sha256'),sha256(zip))
+      const updated=name==='current'
+      const output=execFileSync(process.execPath,[join(import.meta.dirname,'../isolated.mts'),name+'.zip','case.json',
+        ...(updated?['legacy.zip']:[])],{cwd:dir,encoding:'utf8'})
+      assert.deepEqual(JSON.parse(output),{id:'observations',verified:true,hostRequirements:updated?{widgetPresentation:1}:{},
+        updated,read:'total',retained:true,uninstalled:true})
+    }
   })

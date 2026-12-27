@@ -9,11 +9,10 @@ import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
-import {isDeepStrictEqual} from 'node:util'
 import {archive,sha256,unzip} from './lib/archive.mts'
 import {validate} from './lib/validator.mts'
 import {json} from './lib/fields.mts'
-import {manageRequest,requirements,checkServer,checkInstallation,planRead} from './lib/isolated.mts'
+import {manageRequest,requirements,checkServer,checkInstallation,checkLivePage,planRead} from './lib/isolated.mts'
 
 const [path,casePath,priorPath]=process.argv.slice(2)
 const executable=process.env.AIDES_DEBUG_SERVER
@@ -104,7 +103,7 @@ try {
     const scope={area,binding:surface.id,version:surface.version,presentationVersion:plan.page.presentationVersion}
     checkInstallation(await catalog(),current.required,installation,generation)
     const loaded=await api('page',scope)
-    assert(isDeepStrictEqual(loaded.page,plan.page),'Loaded page differs from the verified ZIP.')
+    checkLivePage(loaded.page,plan,current.required)
     const result=await api('invoke',{...scope,...plan.invocation,requestID:randomUUID(),timeZone:'UTC',locale:'en'})
     assert.equal(result.status,'ok')
     assert(result.data!==undefined)
