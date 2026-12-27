@@ -1,8 +1,8 @@
 import {driveProfile,driveConnectorIssue} from '../../sdk/testing/drive.mts'
 import {checkOAuthConnector} from './oauth.mts'
 import {localization} from './localization.mts'
-import {fail,type Files} from './archive.mts'
-import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, supportsAppleVersion as supportsVersion081, type Obj} from './fields.mts'
+import {checkPath,fail,type Files} from './archive.mts'
+import {entries, str, strings, fields, object, kinds, prefix, idPattern, json, semver, text, supportsHostPatch, supportsAppleVersion as supportsVersion081, type Obj} from './fields.mts'
 import {connector, page} from './entries.mts'
 import {schema} from './shapes.mts'
 export {kinds,prefix,idPattern} from './fields.mts'
@@ -12,7 +12,24 @@ function skill(source:string, path:string) {
     fail('skill',path,'Supply YAML name, description and Markdown instructions.')
 }
 
-export function validate(files:Files) {
+// Select once, from the declaration. Never retry an entry or a script
+// under the other spelling after a read failure.
+function connectorDirectory(m:Obj,files:Files) {
+  const first=m.connectors?.[0]?.entry
+  const directory=typeof first==='string' && first.startsWith('connector/') ? 'connector' : 'connectors'
+  const other=directory==='connector'?'connectors':'connector'
+  for(const path of files.keys()) if(path.startsWith(other+'/'))
+    fail('path','component.json#/connectors',m.id+': '+path+' conflicts with '+directory+'/.')
+  if(m.connectors?.length && directory==='connectors' && !supportsHostPatch(m.minAidesVersion,6))
+    fail('version','component.json#/minAidesVersion',m.id+': connectors/ requires minAidesVersion 0.8.6 or later.')
+  return directory
+}
+
+export function validate(files:Files,mode:'read'|'publish'='read') {
+  // Generated and in-memory candidates must obey the same path constraints
+  // as source trees and archives before being added to either.
+  const names=new Set<string>()
+  for(const [name,data] of files) checkPath(name,names,data.length)
   const root = 'component.json#'
   const m = json(files,'component.json','component.json')
   fields(m,'$schema schemaVersion version minAidesVersion id name description icon keywords license homepage configuration '+kinds.join(' '),root)
@@ -30,6 +47,9 @@ export function validate(files:Files) {
   for (const kind of kinds)
     for (const entry of entries(m[kind],root+'/'+kind)) refs.add(kind.slice(0,-1)+':'+entry.id)
   if (!refs.size) fail('empty',root,'Register at least one entry.')
+  const directory = connectorDirectory(m,files)
+  if(mode==='publish' && directory==='connector')
+    fail('migration',root+'/connectors',m.id+': move connector/ to connectors/, update every entry and execution.script, and set minAidesVersion to at least 0.8.6 before adding or publishing.')
   for (const kind of kinds) for (const [i,e] of (m[kind]??[]).entries()) {
     const at = root+'/'+kind+'/'+i
     fields(e,'id name entry description icon aliases examples requires optionalRequires',at)
@@ -40,9 +60,10 @@ export function validate(files:Files) {
         if ((k==='requires'||k==='optionalRequires')&&!refs.has(ref)) fail('dependency',at+'/'+k,'Declare a dependency in the same installation.')
     }
     const path = e.entry, field = at+'/entry'
-    if (typeof path!=='string' || !path.startsWith(prefix[kind]+'/') || path.includes('..') ||
-        (kind==='skills'?path!=='skills/'+e.id+'/SKILL.md':!path.endsWith('.json'))) fail('path',field,'Use a relative entry under '+prefix[kind]+'/ .')
-    if (allow.has(path)) fail('duplicate',field,'Use a distinct entry path.')
+    const base = kind==='connectors' ? directory : prefix[kind]
+    if (typeof path!=='string' || !path.startsWith(base+'/') || path.includes('..') ||
+        (kind==='skills'?path!=='skills/'+e.id+'/SKILL.md':!path.endsWith('.json'))) fail('path',field,m.id+': use a relative entry under '+base+'/ instead of '+JSON.stringify(path)+'.')
+    if (allow.has(path)) fail('duplicate',field,m.id+': duplicate entry '+path+'.')
     allow.add(path)
     if (kind==='skills') {
       skill(text(files,path,field),path)
@@ -63,7 +84,8 @@ export function validate(files:Files) {
             fail('adapter',f+'/execution/adapter','Choose a supported execution adapter.')
           if (op.execution.adapter==='javascript') {
             const script = op.execution.script
-            if (typeof script!=='string' || !/^connector\/scripts\/[\w./-]+\.js$/.test(script)) fail('path',f+'/execution/script','Reference a .js source file under connector/scripts.')
+            if (typeof script!=='string' || !script.startsWith(directory+'/scripts/') || !script.endsWith('.js'))
+              fail('path',f+'/execution/script',m.id+': reference a .js file under '+directory+'/scripts/ instead of '+JSON.stringify(script)+'.')
             str(text(files,script,f+'/execution/script'),script)
             allow.add(script)
           }

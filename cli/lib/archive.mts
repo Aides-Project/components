@@ -10,7 +10,7 @@ export function fail(code: string, field: string, message: string): never {
   throw Object.assign(new Error(message), {code, field})
 }
 
-function safe(path: string, names: Set<string>, size: number) {
+export function checkPath(path: string, names: Set<string>, size: number) {
   const parts = path.split('/')
   if (parts.length > 7 || path.length > 240 || parts.some(p => !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(p) || p.endsWith('.')))
     fail('path', path, 'Use a relative ASCII path with at most seven normal segments.')
@@ -27,7 +27,11 @@ export function folder(root: string): Files {
     for (const entry of readdirSync(join(root, prefix), {withFileTypes:true})) {
       const path = prefix + entry.name
       const f = join(root, path), stat = lstatSync(f)
-      safe(path, names, stat.size)
+      checkPath(path, names, stat.size)
+      // Empty directories disappear from a ZIP. Reject the second root before
+      // either packing this tree or adding files to an otherwise empty root.
+      if (!prefix && names.has('connector') && names.has('connectors'))
+        fail('path', root, 'Remove the extra connector/ or connectors/ directory.')
       if (names.size > 896) fail('size', path, 'Reduce the directory count.')
       if (stat.isDirectory()) { visit(path + '/'); continue }
       if (!stat.isFile() || stat.nlink !== 1) fail('path', path, 'Remove links and special files.')
@@ -82,7 +86,7 @@ export function unzip(zip: Buffer): Files {
     const size = zip.readUInt32LE(p+18), start = p+30, end = start+zip.readUInt16LE(p+26)
     if (zip.readUInt16LE(p+8) || end+size > zip.length) bad()
     const name = zip.subarray(start,end).toString('utf8')
-    safe(name,names,size)
+    checkPath(name,names,size)
     if (files.size >= 128 || (total += size) > 4194304) bad()
     files.set(name,zip.subarray(end,end+size))
     p = end+size

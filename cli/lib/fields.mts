@@ -19,7 +19,7 @@ export function supportsHostPatch(minimum:string,requiredPatch:number) {
 }
 export function text(files:Files,path:string,field:string) {
   const file = files.get(path)
-  if (!file) fail('missing',field,'Include the referenced file in this package.')
+  if (!file) fail('missing',field,'Include '+path+' in this package.')
   try { return new TextDecoder('utf-8',{fatal:true}).decode(file) }
   catch { fail('text',path,'Save as UTF-8.') }
 }
