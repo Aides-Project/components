@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -51,7 +51,17 @@ function sample(kind:string,id:string,chatEntry:boolean) {
 export function add(path:string,kind:string,id:string,chatEntry=false) {
   requireID(id)
   const files = folder(path)
-  const {manifest} = validate(files)
+  const {manifest} = validate(files,'publish')
+  if(kind==='connector') {
+    // An empty legacy root isn't represented by folder()'s file map.
+    if(readdirSync(path).some(name=>name.toLowerCase()==='connector'))
+      fail('migration',path,'Move connector/ to connectors/ before adding a connector.')
+    if(!supportsHostPatch(manifest.minAidesVersion,6)) {
+      if(manifest.minAidesVersion.split(/[+-]/,1)[0].split('.').some((part:string)=>!Number.isSafeInteger(Number(part))))
+        fail('version','component.json#/minAidesVersion','Use a host version within the supported numeric range.')
+      manifest.minAidesVersion='0.8.6'
+    }
+  }
   if(chatEntry && kind!=='view') fail('kind','kind','Create a View for a chat entry.')
   const data = sample(kind,id,chatEntry)
   const group = (kind+'s') as typeof kinds[number]
@@ -74,7 +84,7 @@ export function add(path:string,kind:string,id:string,chatEntry=false) {
   }
   files.set(name,data)
   files.set('component.json',json(manifest))
-  validate(files)
+  validate(files,'publish')
   const dest = join(path,name), index = join(path,'component.json')
   const temp = join(path,'.add-'+randomUUID())
   mkdirSync(dirname(dest),{recursive:true})

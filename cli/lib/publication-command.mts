@@ -21,7 +21,7 @@ function translations(names:string[],kind:string) {
 }
 
 export function checkPublication(root:string, target?:string) {
-  const {manifest:{id,version}}=validate(folder(join(root,'component')))
+  const {manifest:{id,version}}=validate(folder(join(root,'component')),'publish')
   if(target!==undefined && (!semver.test(target) || /[+-]/.test(target) || target!==version))
     fail('version','--version','Supply the stable X.Y.Z version from component/component.json without the tag prefix.')
   const names=readdirSync(root).sort()
