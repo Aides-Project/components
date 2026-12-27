@@ -8,7 +8,7 @@ Keep the snapshots and registration outside the component archive.
 
 [The standard snapshot](payload.json) authorizes a paginated read and an
 update in its example table. Use the matching [connector](connector.json)
-and [manifest](component.json) in the [SDK exercise](../../../sdk/README.md#reproduce-the-offline-checks).
+and [manifest](current/component.json) in the [SDK exercise](../../../sdk/README.md#reproduce-the-offline-checks).
 
 ## Dedicated sources
 

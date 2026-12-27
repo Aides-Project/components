@@ -3,22 +3,22 @@
   "id": "demo-groups",
   "name": "Source selection",
   "version": "1.0.0",
-  "minAidesVersion": "0.8.3",
+  "minAidesVersion": "0.8.6",
   "connectors": [
     {
       "id": "wikipedia",
       "name": "Wikipedia",
-      "entry": "connector/wikipedia.json"
+      "entry": "connectors/wikipedia.json"
     },
     {
       "id": "asana",
       "name": "Asana",
-      "entry": "connector/asana.json"
+      "entry": "connectors/asana.json"
     },
     {
       "id": "polar",
       "name": "Polar",
-      "entry": "connector/polar.json"
+      "entry": "connectors/polar.json"
     }
   ]
 }

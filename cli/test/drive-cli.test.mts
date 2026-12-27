@@ -13,10 +13,10 @@ test('Both Drive entries coexist and retain separate caller checks through packa
   const fixtures=join(import.meta.dirname,'../../conformance/drive')
   const cli=(...args:string[])=>JSON.parse(execFileSync(process.execPath,
     [join(import.meta.dirname,'../index.mts'),...args,'--json'],{cwd:root,encoding:'utf8'}))
-  mkdirSync(join(root,'component/connector'),{recursive:true})
+  mkdirSync(join(root,'component/connectors'),{recursive:true})
   copyFileSync(join(fixtures,'component.json'),join(root,'component/component.json'))
   for(const file of ['googledrive.json','googledriveagent.json'])
-    copyFileSync(join(fixtures,file),join(root,'component/connector',file))
+    copyFileSync(join(fixtures,file),join(root,'component/connectors',file))
   const info=cli('inspect','component','types.d.ts')
   assert.deepEqual(info.hostRequirements,{file:1,service:1,driveView:1})
   assert.equal(info.hostOperations.length,11)

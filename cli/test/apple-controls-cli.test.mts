@@ -56,7 +56,7 @@ test('Map actions cannot run through another caller, adapter, data source or ord
     p=>p.refresh=1,p=>p.target='map',p=>p.size='large',p=>p.presentationVersion=3
   ]
   for(const mutate of mutations) validateBoth(edit(demo('map'),'views/map.json',mutate),false)
-  validateBoth(edit(demo('map'),'connector/demo.json',c=>{
+  validateBoth(edit(demo('map'),'connectors/demo.json',c=>{
     Object.assign(c.operations[0],{execution:{adapter:'files',action:'read',name:'demo.txt'},effects:['read']})
   }),false)
 })
@@ -70,11 +70,22 @@ test('A plot reads only one direct result, a slider supplies a numeric state and
     for(const node of p.layout.slice(1)) {node.source=node.action;delete node.action}
     p.layout=[{type:'stack',children:p.layout}]
   })
-  validateBoth(edit(source,'connector/demo.json',c=>{
+  validateBoth(edit(source,'connectors/demo.json',c=>{
     c.operations[0].output.properties.items={type:'array',items:{type:'string'}}
   }))
-  for(const minimum of ['0.8.0','0.8.1-rc.1','0.8.9223372036854775808'])
-    validateBoth(edit(demo('plot'),'component.json',m=>m.minAidesVersion=minimum),false)
+  // Exercise the control version floor separately from the plural directory floor.
+  for(const minimum of ['0.8.0','0.8.1-rc.1','0.8.9223372036854775808','0.8.1']) {
+    const old=edit(demo('plot'),'component.json',m=>{
+      m.minAidesVersion=minimum
+      m.connectors[0].entry='connector/demo.json'
+    })
+    edit(old,'connectors/demo.json',c=>c.operations[0].execution.script='connector/scripts/function.js')
+    for(const leaf of ['demo.json','scripts/function.js']) {
+      old.set('connector/'+leaf,old.get('connectors/'+leaf)!)
+      old.delete('connectors/'+leaf)
+    }
+    validateBoth(old,minimum==='0.8.1')
+  }
   const mutations:((p:Obj)=>void)[]=[
     p=>p.presentationVersion=3,p=>p.layout[1].range=[0,1,1],p=>p.layout[0].range=[0,1],
     p=>p.layout[0].required=true,p=>p.state.a=0.15,p=>p.state.a='1',p=>delete p.state,
@@ -84,7 +95,7 @@ test('A plot reads only one direct result, a slider supplies a numeric state and
     p=>p.layout.push({type:'stack',children:Array(4).fill(p.layout[3])})
   ]
   for(const mutate of mutations) validateBoth(edit(demo('plot'),'views/plot.json',mutate),false)
-  validateBoth(edit(demo('plot'),'connector/demo.json',c=>c.operations[0].input.properties.a.type='integer'),false)
+  validateBoth(edit(demo('plot'),'connectors/demo.json',c=>c.operations[0].input.properties.a.type='integer'),false)
 })
 test('Display requirements work without host operations, reject old servers and never grant execution',()=>{
   for(const only of [0,2,3]) {

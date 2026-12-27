@@ -2,8 +2,8 @@
 import type {ComponentDictionary,Dataset,Manifest,NativePage,Operation,Shape} from '../../sdk/typescript/index.d.ts'
 
 const manifest:Manifest={
-  schemaVersion:1,id:'demo-chat',version:'1.0.0',minAidesVersion:'0.8.3',name:'Reading list',
-  connectors:[{id:'local',name:'Books',entry:'connector/local.json'}],
+  schemaVersion:1,id:'demo-chat',version:'1.0.0',minAidesVersion:'0.8.6',name:'Reading list',
+  connectors:[{id:'local',name:'Books',entry:'connectors/local.json'}],
   views:[{id:'books',name:'Books',entry:'views/books.json',requires:['connector:local']}],
   widgets:[{id:'shortcut',name:'Open books',entry:'widgets/shortcut.json',requires:['view:books']}]
 }
@@ -56,7 +56,7 @@ const zh={
 } satisfies Record<keyof typeof en,string>
 
 export const demo={
-  'component.json':manifest,'connector/local.json':{datasets:[dataset],operations},
+  'component.json':manifest,'connectors/local.json':{datasets:[dataset],operations},
   'views/books.json':books,'widgets/shortcut.json':shortcut,
   'locales/en.json':en,'locales/zh-Hans.json':zh
 }

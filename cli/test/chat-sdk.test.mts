@@ -43,7 +43,7 @@ test('The CLI also checks references and sensitive fields that TypeScript cannot
   assert.throws(()=>changed({...summary,action:'missing'}),{code:'dependency'})
   assert.throws(()=>changed({...summary,fields:['items.token']}),{code:'chat'})
   assert.throws(()=>changed({...temporary,action:'show'}),{code:'chat'})
-  const connector=structuredClone(demo['connector/local.json'])
+  const connector=structuredClone(demo['connectors/local.json'])
   connector.operations[0].output.properties!.items.items!.properties!.title.format='credential'
-  assert.throws(()=>reopen({'connector/local.json':connector}),{code:'chat'})
+  assert.throws(()=>reopen({'connectors/local.json':connector}),{code:'chat'})
 })

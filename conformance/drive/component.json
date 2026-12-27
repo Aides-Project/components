@@ -3,9 +3,9 @@
   "id": "demo",
   "name": "Authorized files",
   "version": "1.0.0",
-  "minAidesVersion": "0.8.1",
+  "minAidesVersion": "0.8.6",
   "connectors": [
-    {"id":"googledrive","name":"Google Drive","entry":"connector/googledrive.json"},
-    {"id":"googledriveagent","name":"Google Drive for Agent","entry":"connector/googledriveagent.json"}
+    {"id":"googledrive","name":"Google Drive","entry":"connectors/googledrive.json"},
+    {"id":"googledriveagent","name":"Google Drive for Agent","entry":"connectors/googledriveagent.json"}
   ]
 }

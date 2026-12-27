@@ -67,7 +67,7 @@ test('Public, selected project and native results retain separate source and cal
   for(const source of [files,unzip(pack(files))]) {
     const pkg=validate(source)
     assert.deepEqual(requirements(pkg.connectors),expected)
-    const read=(id:string)=>JSON.parse(source.get('connector/'+id+'.json')!.toString('utf8'))
+    const read=(id:string)=>JSON.parse(source.get('connectors/'+id+'.json')!.toString('utf8'))
     for(const entry of pkg.manifest.connectors)
       assert.equal(serviceGroupConnectorIssue(read(entry.id),entry.id),undefined)
     for(const {entry,path,value} of invalid) {

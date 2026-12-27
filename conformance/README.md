@@ -28,7 +28,7 @@ legacy archive remains ineligible as a new release.
 ## Host operations and services
 
 [Host operations](host.json) contains independent cases with name, minimum,
-connector and valid. Place connector at connector/demo.json in a v1 manifest
+connector and valid. Replay each historical case at `connector/demo.json` in a v1 manifest
 with minAidesVersion set to minimum and a single connector entry named demo.
 Check both directory and verified ZIP paths. The connector schema checks
 structure, effects and callers. The package validator additionally checks
@@ -37,8 +37,12 @@ positive case is an authoring contract, independent of live grants, device
 support or protocol handler availability.
 
 [OAuth v1](oauth) provides a synthetic unsigned payload, independent
-registration and connector-only package. Copy component.json to the package
-root and connector.json to connector/demo.json. Apply each invalid.json
+registration and connector-only package. Copy [the current manifest](oauth/current/component.json)
+to the package root and `oauth/connector.json` to `connectors/demo.json`.
+The [v2 example](oauth/v2/current/component.json) uses the same paths with
+`oauth/v2/connector.json`. Keep `oauth/component.json` and
+`oauth/v2/component.json` for compatibility checks at their original
+minimums with the old `connector/demo.json` path. Apply each invalid.json
 case separately by replacing or adding the value at the listed path.
 A numeric path element selects an array index. Reject payload mutations
 during parsing and connector mutations in both directory and ZIP validation.
@@ -52,7 +56,7 @@ Run the [offline procedure](../docs/development.md#check-a-standard-oauth-refere
 shapes with synthetic data. Run [the offline walkthrough](../docs/development.md#check-grouped-sources-offline)
 and compare the source and verified ZIP requirements. Apply each
 [invalid case](service-groups/invalid.json) to a fresh copy of
-`component/connector/ENTRY.json` using its path and replacement value.
+`component/connectors/ENTRY.json` using its path and replacement value.
 Require rejection by the [dedicated schema](../schemas/v1/service-groups.json)
 and `serviceGroupConnectorIssue`. The general host v1 validator checks a
 broader range of operations. Use [caller cases](service-groups/contracts.json)

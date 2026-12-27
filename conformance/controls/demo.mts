@@ -28,7 +28,7 @@ const maps={
 const plots={operations:[{
   id:'calculate',name:'Calculate',availability:['view','widget'],effects:['read'],
   input:object({a:{type:'number'}}),output:object({graph:{type:'object'},latex:{type:'string'}}),
-  execution:{adapter:'javascript',script:'connector/scripts/function.js'}
+  execution:{adapter:'javascript',script:'connectors/scripts/function.js'}
 }]}
 const script=String.raw`function main(input) {
   const points=[]
@@ -38,15 +38,15 @@ const script=String.raw`function main(input) {
 `
 export function demo(kind:'plot'|'map',widget=false) {
   const folder=widget?'widgets':'views',entry=folder+'/'+kind+'.json'
-  const manifest={schemaVersion:1,id:'demo-'+kind,name:'Demo',version:'1.0.0',minAidesVersion:'0.8.1',
-    connectors:[{id:kind,name:'Demo',entry:'connector/demo.json'}],
+  const manifest={schemaVersion:1,id:'demo-'+kind,name:'Demo',version:'1.0.0',minAidesVersion:'0.8.6',
+    connectors:[{id:kind,name:'Demo',entry:'connectors/demo.json'}],
     [folder]:[{id:kind,name:'Demo',entry,requires:['connector:'+kind]}]}
   const encode=(data:unknown)=>Buffer.from(JSON.stringify(data,null,2)+'\n')
   const files=new Map([
-    ['component.json',encode(manifest)],['connector/demo.json',encode(kind==='map'?maps:plots)],
+    ['component.json',encode(manifest)],['connectors/demo.json',encode(kind==='map'?maps:plots)],
     ['locales/en.json',encode(english)],[entry,encode(kind==='map'?map:plot)]
   ])
-  if(kind==='plot') files.set('connector/scripts/function.js',Buffer.from(script))
+  if(kind==='plot') files.set('connectors/scripts/function.js',Buffer.from(script))
   return files
 }
 
