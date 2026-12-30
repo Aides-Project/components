@@ -32,9 +32,11 @@ This covers older tags too. Never lower the floor or reassign an ID.
 | Floor and `retired: true` | Retire a discontinued component. Both catalog scans skip the repository and its tags, even if the repository is archived or a newer tag appears. |
 
 Use only the literal `true` for `retired` and omit `paused` when retiring.
-The publisher still checks every prior recommendation against the registered
-ID and floor. If a channel already lists a higher version, stop and review
-that publication before extending the floor. Preserve all snapshots and ZIPs.
+The publisher checks the registered ID and floor against any recommendation
+in the current signed v1 and v2 pointers. It does not scan older revisions
+for this check. Review earlier activations and their signed snapshots
+separately. Resolve gaps in the records or a higher published version before
+approving the floor. Preserve all snapshots and ZIPs.
 Returning a retired project to distribution requires a separate review of
 the same repository and a higher release before removing `retired`.
 

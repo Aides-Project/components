@@ -103,6 +103,14 @@ Check the updated pointers and website, then finish any intended release
 record maintenance before marking the registration retired. Keep the
 repository available until all consumers of the registration are ready.
 
+Before enabling retirement, prevent new central and single-repository
+showcase runs and wait for earlier runs to finish or confirm their
+cancellation. The single-repository workflow reads the registration from
+the current protected central main at startup and again when the release
+CLI starts. Before each write the CLI rechecks the tag and GitHub Release
+state without reloading the registration. Retirement cannot cancel work
+already in flight.
+
 The optional retirement marker lives only in the central registration.
 The publisher accepts prior registrations, signed v1/v2 heads and immutable
 snapshots unchanged. A renewed catalog simply omits the component, so the
