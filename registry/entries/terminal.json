@@ -1,5 +1,6 @@
 {
   "id": "terminal",
   "repositoryID": 1499018457,
-  "category": "developer"
+  "category": "developer",
+  "withdrawnThrough": "1.3.0"
 }
