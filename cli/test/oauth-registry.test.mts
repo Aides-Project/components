@@ -52,7 +52,7 @@ test('OAuth authentication covers the exact bytes, validates its own schema and 
 test('OAuth profile signing requires reviewed registration, the current signed v2 package and matching declaration',()=>{
   assert.throws(()=>signedOAuth(bytes(payload),signer,input,now),/Unregistered/)
   assert.throws(()=>signedOAuth(bytes(payload),signer,input,now,[{...source,repositoryID:999}]),/Unregistered/)
-  for (const restriction of [{paused:true},{withdrawnThrough:entry.version}])
+  for (const restriction of [{paused:true},{withdrawnThrough:entry.version},{retired:true as const,withdrawnThrough:'0.9.0'}])
     assert.throws(()=>signedOAuth(bytes(payload),signer,input,now,[{...source,...restriction}]),/withdrawn/)
   const fork = signed({schemaVersion:2,revision:8,issuedAt,expiresAt,entries:[{...entry,repositoryID:999}]},signer,now)
   for (const alternate of [undefined,fork,first])
@@ -73,6 +73,8 @@ test('same profile revision freezes display and authorization, withdrawal surviv
   const withdrawal = revision(2,'withdrawn')
   const paused = {...source,paused:true,withdrawnThrough:entry.version}
   const disabled = signedOAuth(bytes(withdrawal),signer,{previous:first},now,[paused])
+  const retired = {...source,retired:true as const,withdrawnThrough:entry.version}
+  assert.deepEqual(signedOAuth(bytes(withdrawal),signer,{previous:first},now,[retired]),disabled)
   assert.equal(parse(disabled,first).payload.profiles[0].status,'withdrawn')
   assert.throws(()=>parse(first,disabled),/snapshot rollback/)
   assert.throws(()=>parse(sign(change(3,{})),disabled),/profile rollback/)

@@ -22,14 +22,15 @@ export function ledger(entries = registered(), pending = registered(join(import.
   return {byID, byRepo, pending: new Set(pending.map(item=>item.id))}
 }
 
-export function exclusion(repo: Obj, id: string) {
+export function exclusion(repo: Obj, id: string, allowArchived = false) {
   if (!idPattern.test(id) || repo.name !== 'comp-' + id) return 'Invalid component repository name'
   if (repo.full_name !== org + '/' + repo.name || repo.owner?.id !== ownerID ||
       repo.owner.login !== org || repo.owner.type !== 'Organization' ||
       !Number.isSafeInteger(repo.id) || repo.id <= 0) return 'Unverified organization or repository identity'
   if (repo.private !== false || repo.visibility !== 'public') return 'Not public'
   if (repo.fork !== false) return 'Fork or unknown origin'
-  if (repo.archived !== false || repo.disabled !== false) return 'Archived or disabled'
+  if ((repo.archived !== false && !(allowArchived && repo.archived === true)) || repo.disabled !== false)
+    return 'Archived or disabled'
   if (repo.is_template !== false) return 'Template or unknown template status'
   if (repo.default_branch !== 'main') return 'Expected main as the default branch'
 }
@@ -115,7 +116,7 @@ export async function discover(repos: Obj[], records = ledger(), read = raw) {
     const id = repo.name.slice('comp-'.length)
     const item = records.byID.get(id)
     const row = {repository:repo.name, repositoryID:repo.id, id}
-    const reason = exclusion(repo,id)
+    const reason = exclusion(repo,id,item?.retired)
     if (item) seen.add(id)
     if (item !== records.byRepo.get(repo.id)) {
       rows.push({...row,status:'conflict',reason:'Repository ID or name changed'})
@@ -123,6 +124,10 @@ export async function discover(repos: Obj[], records = ledger(), read = raw) {
     }
     if (reason) {
       rows.push({...row,status:'excluded',reason})
+      continue
+    }
+    if (item?.retired) {
+      rows.push({...row,status:'retired',archived:repo.archived,withdrawnThrough:item.withdrawnThrough})
       continue
     }
     if (item?.paused || item?.withdrawnThrough) {

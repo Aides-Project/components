@@ -55,6 +55,18 @@ test('forks, renamed, disabled, private, archived, template and foreign sources 
   }
 })
 
+test('retirement keeps the numeric identity reserved even after archiving',async()=>{
+  const records=ledger([{...source,withdrawnThrough:'1.0.2',retired:true}],[])
+  for (const archived of [false,true]) {
+    const row={...repo(),archived}
+    const report=await discover([row],records,async()=>assert.fail('No retired manifest read'))
+    assert.deepEqual(report.rows,[{id:source.id,repository:row.name,repositoryID:7,status:'retired',archived,withdrawnThrough:'1.0.2'}])
+    assert.equal((await scan({...row,id:8},records)).status,'conflict')
+    assert.equal((await scan({...row,fork:true},records)).status,'excluded')
+  }
+  assert.equal((await discover([],records)).rows[0].status,'missing')
+})
+
 test('About and manifest omissions block new sources without affecting existing registrations',async()=>{
   const missing = {...repo(),description:'  '}
   assert.equal((await scan(missing)).status,'blocked')

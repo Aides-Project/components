@@ -32,6 +32,7 @@ artifacts as data. Never evaluate their content in a shell.
 | `pending` | Identity already recorded. Keep it pending until the first stable tag passes review. |
 | `registered` | Already in entries. Check any issues separately from catalog renewal. |
 | `paused`, `withdrawal-floor` | Consult the [withdrawal procedure](entries/README.md). Preserve the registration and floor. |
+| `retired` | A discontinued registration retains its numeric identity. Discovery reports the archive flag and skips the manifest. |
 | `excluded` | Inspect the reason, including forks, templates, archives and identity mismatches. |
 | `conflict`, `missing` | Investigate the original numeric identity before taking any action. Never reassign an ID. |
 

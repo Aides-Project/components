@@ -13,6 +13,7 @@ test('pending sources are valid, distinct and excluded from publication', () => 
   assert.equal(new Set(all.map(source => source.repositoryID)).size, all.length)
   for (const source of pending) {
     assert.equal(source.paused, undefined)
+    assert.equal(source.retired, undefined)
     assert.equal(source.withdrawnThrough, undefined)
   }
 })

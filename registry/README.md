@@ -95,6 +95,29 @@ For key rotation, distribute both trusted keys through reviewed client and websi
 
 After an outage longer than the signing lifetime, consumers still reject the expired catalog. The publisher can recover its revision and identity history by rechecking the old signed bytes at their last valid instant and matching the archived snapshot. It must finish a fresh upstream validation and publish a higher signed revision. Invalid signatures and missing snapshots always block recovery.
 
+## Retiring a component
+
+Follow the [registration rules](entries/README.md#stop-recommendations).
+Use a withdrawal floor to remove the verified versions from both channels.
+Check the updated pointers and website, then finish any intended release
+record maintenance before marking the registration retired. Keep the
+repository available until all consumers of the registration are ready.
+
+The optional retirement marker lives only in the central registration.
+The publisher accepts prior registrations, signed v1/v2 heads and immutable
+snapshots unchanged. A renewed catalog simply omits the component, so the
+client wire format and rollback checks stay the same. A channel disabled
+for writes keeps its prior pointer until separately renewed. Old cached
+copies can remain visible until refresh or expiry.
+
+Older tools that reject unknown registration fields cannot read the new
+entry. Review component-specific showcase pins and central tooling before
+enabling retirement, including any archived repositories. Do not combine
+an old publisher with new registration data. If rolling back the tools,
+restore compatible registration data in the same review, keep the withdrawal
+floor and verify that any higher tag cannot re-enter distribution. Preserve
+all previously signed history.
+
 ## Reusable workflow rotation
 
 Audit the full commit of check.yml in the tools repository. Compare its checkout permissions and companion release workflow. Add a reviewed immutable revision to reviewedChecks in registry/sources.mts before migrating package workflows. For each tag, the resolver requires the successful push on protected main, the same repository IDs, and a single referenced check workflow whose full path and resolved SHA agree. The scanner records the actual revision per package. Keep previous pins until every eligible tag using them has been replaced or deliberately withdrawn. A retired pin fails closed.

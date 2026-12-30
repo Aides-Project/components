@@ -14,8 +14,29 @@ Verify the stable tag, package, protected main commit and successful push
 checks at an approved workflow revision before activating a candidate.
 Move its JSON file here in a reviewed commit after those checks pass.
 Never stage a previously active source by moving it out of this directory.
-A missing tag or a prerelease alone blocks renewal of both catalogs, even
+For a new source, a missing tag or a prerelease alone blocks renewal of both catalogs, even
 when only v1 writes are enabled. Never use a withdrawal record as a
 placeholder for a first release.
 
-Set withdrawnThrough to the exact highest version that must stay unavailable. This also blocks older tags. To suspend an untrusted repository completely, set paused to true as well. Keep both the registration and the withdrawal record. Resume by verifying the same numeric source, shipping a higher version, then clearing only paused. Never lower withdrawnThrough or reassign an existing package to a replacement repository. Review the [operating procedure](../README.md).
+## Stop recommendations
+
+Keep the registration and numeric identity. Check both signed channels
+and their [activation records](../showcase.md#public-evidence-and-notifications).
+Set `withdrawnThrough` to the exact highest version that must stay unavailable.
+This covers older tags too. Never lower the floor or reassign an ID.
+
+| Registration | Effect |
+| --- | --- |
+| `withdrawnThrough` alone | The publisher still checks the source. A higher stable tag may qualify. |
+| Floor and `paused: true` | Suspend an untrusted source. To resume, verify its identity and a higher release, then clear only the pause. |
+| Floor and `retired: true` | Retire a discontinued component. Both catalog scans skip the repository and its tags, even if the repository is archived or a newer tag appears. |
+
+Use only the literal `true` for `retired` and omit `paused` when retiring.
+The publisher still checks every prior recommendation against the registered
+ID and floor. If a channel already lists a higher version, stop and review
+that publication before extending the floor. Preserve all snapshots and ZIPs.
+Returning a retired project to distribution requires a separate review of
+the same repository and a higher release before removing `retired`.
+
+Follow the [operating procedure](../README.md#retiring-a-component) before
+changing the registration or archiving a repository.

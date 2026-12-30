@@ -11,7 +11,7 @@ import { idPattern, ownerID, versionPattern, limit, type Entry, type Channel } f
 
 export type Source = {
   id: string, category: string, repositoryID: number,
-  withdrawnThrough?: string, paused?: boolean
+  withdrawnThrough?: string, paused?: boolean, retired?: true
 }
 export type Candidate = {entry: Entry, zip: Buffer, runID: number, toolsCommit: string}
 type Tag = {name: string, commit:{sha:string}}
@@ -52,18 +52,24 @@ export function compare(a: string, b: string) {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
 }
 
+export function validRegistration(source: Source) {
+  const {id,category,repositoryID,withdrawnThrough,paused,retired} = source
+  return Object.keys(source).every(k => ['id','category','repositoryID','withdrawnThrough','paused','retired'].includes(k))
+    && typeof id === 'string' && idPattern.test(id)
+    && typeof category === 'string' && idPattern.test(category)
+    && Number.isSafeInteger(repositoryID) && repositoryID > 0
+    && (withdrawnThrough === undefined || stable(withdrawnThrough))
+    && (paused === undefined || typeof paused === 'boolean') && (!paused || !!withdrawnThrough)
+    && (retired === undefined || (retired === true && !!withdrawnThrough && paused === undefined))
+}
+
 export function registered(root = join(import.meta.dirname,'entries')): Source[] {
   const repos = new Set<number>()
   return readdirSync(root).sort().filter(file => file.endsWith('.json')).map(file => {
     const source = json(new Map([[file,readFileSync(join(root,file))]]),file,file) as Source
-    const {id,category,repositoryID,withdrawnThrough,paused} = source
-    requireThat(Object.keys(source).every(k => ['id','category','repositoryID','withdrawnThrough','paused'].includes(k))
-      && typeof id === 'string' && idPattern.test(id) && file === id + '.json'
-      && typeof category === 'string' && idPattern.test(category)
-      && Number.isSafeInteger(repositoryID) && repositoryID > 0 && !repos.has(repositoryID)
-      && (withdrawnThrough === undefined || stable(withdrawnThrough))
-      && (paused === undefined || typeof paused === 'boolean') && (!paused || !!withdrawnThrough), 'Invalid registration ' + file)
-    repos.add(repositoryID)
+    requireThat(validRegistration(source) && file === source.id + '.json' && !repos.has(source.repositoryID),
+      'Invalid registration ' + file)
+    repos.add(source.repositoryID)
     return source
   }).sort((a,b) => a.id < b.id ? -1 : 1)
 }
@@ -161,6 +167,17 @@ async function stableTags(root: string, get: typeof github): Promise<Tag[]> {
 
 export type SourcesByChannel<T> = Partial<Record<Channel,T>>
 
+// A retired source still owns its ID. Its signed history must fit the reviewed
+// floor even when the repository has been archived or a newer tag exists.
+export function checkRetirement(source: Source, previous: SourcesByChannel<Entry>) {
+  requireThat(source.retired === true && validRegistration(source) && source.withdrawnThrough,
+    'Invalid retirement record')
+  for (const old of Object.values(previous)) {
+    requireThat(old.id === source.id && old.repositoryID === source.repositoryID,'Repository replacement blocked')
+    requireThat(compare(old.version,source.withdrawnThrough) <= 0,'Retirement floor below a published version')
+  }
+}
+
 // A legacy recommendation must remain installable by a pre-0.8 client.
 // A new presentation or operation contract can require 0.8 even without host.
 export function legacyCompatible(entry: Entry) {
@@ -209,6 +226,10 @@ function checkContinuity(candidate: Candidate, previous: Entry) {
 
 export async function resolveChannels(source: Source, previous: SourcesByChannel<Entry> = {},
   get = github, read = readFile, mode: CheckMode = 'scan'): Promise<SourcesByChannel<Candidate>> {
+  if (source.retired !== undefined) {
+    checkRetirement(source,previous)
+    return {}
+  }
   const {id,repositoryID,withdrawnThrough,paused} = source
   const repository = 'Aides-Project/comp-' + id
   const root = '/repos/' + repository

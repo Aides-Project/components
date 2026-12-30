@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { pointer, snapshot, type Store, type Stored } from './r2.mts'
 import { signed, type Signer } from './sign.mts'
-import { legacyCompatible, requireThat, resolveChannels, compare, type Source, type Candidate, type SourcesByChannel } from './sources.mts'
+import { checkRetirement, legacyCompatible, requireThat, resolveChannels, compare, type Source, type Candidate, type SourcesByChannel } from './sources.mts'
 import { lifetime, packagePath, validatePayload, verify, type Channel, type Payload, type Entry } from './verify.mts'
 
 const channels = [1,2] as const
@@ -25,6 +25,11 @@ export async function scan(sources: Source[], prior: SourcesByChannel<Payload> =
   for (const source of sources) {
     const previous = history.get(source.id) ?? {}
     try {
+      // Never send a retired identity to a resolver, including on renewal.
+      if (source.retired !== undefined) {
+        checkRetirement(source,previous)
+        continue
+      }
       const candidates = await resolve(source,previous)
       for (const channel of channels) {
         const old = previous[channel], candidate = candidates[channel]

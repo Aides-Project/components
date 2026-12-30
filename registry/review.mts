@@ -45,7 +45,7 @@ async function protection(repository: string, get: typeof github, checked: Set<n
 
 export async function review(id: string, {records = ledger(), get = github, read = raw, checked = new Set<number>()} = {}) {
   const source = records.byID.get(id)
-  requireThat(idPattern.test(id) && source && records.pending.has(id) && !source.paused && !source.withdrawnThrough,
+  requireThat(idPattern.test(id) && source && records.pending.has(id) && !source.retired && !source.paused && !source.withdrawnThrough,
     'First registration requires a reviewed pending identity without a suspension or withdrawal')
   const repository = org + '/comp-' + id
   const root = '/repos/' + repository

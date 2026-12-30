@@ -241,6 +241,41 @@ test('v2 opt-in, independent renewals and withdrawal never change immutable pack
   assert.deepEqual(objects.get(packagePath(entry))?.bytes,zip)
 })
 
+test('retirement survives staggered v1/v2 renewals, preserves history and leaves other sources live',async()=>{
+  const {store,objects}=memory()
+  const retired={...source,retired:true as const,withdrawnThrough:entry.version}
+  const sibling={id:'sibling',repositoryID:124,category:'demo'}
+  const files=folder('examples/writing')
+  files.set('component.json',Buffer.from(JSON.stringify({...JSON.parse(files.get('component.json')!.toString()),id:sibling.id})))
+  const siblingZip=pack(files)
+  const other={...legacy,zip:siblingZip,entry:describe(siblingZip,{...sibling,commit:'c'.repeat(40)})}
+  await publish(store,signer,[sibling,source],async s=>s.id===sibling.id ? {1:other,2:other} : resolve(),now)
+  const original=new Map(objects)
+  const checked=async (s:typeof source)=>{
+    assert.equal(s.id,sibling.id,'Retired repositories must never reach a resolver')
+    return {1:other,2:other}
+  }
+  for (const bad of [{...retired,repositoryID:888},{...retired,withdrawnThrough:'0.9.9'}]) {
+    await assert.rejects(publish(store,signer,[sibling,bad],checked,now),/replacement|floor below/)
+    assert.deepEqual(objects,original)
+  }
+  const renew=(v2:boolean,at=epoch)=>publish(store,signer,[sibling,retired],checked,()=>at,undefined,{v2,requireLegacy:true})
+  assert.deepEqual((await renew(false)).map(e=>e.revision),[2])
+  assert.equal(objects.get(index(2)),original.get(index(2)))
+  assert.deepEqual((await renew(true)).map(e=>e.revision),[2,2])
+  assert.deepEqual((await renew(true)).map(e=>e.changed),[false,false])
+  const later=epoch+lifetime/2
+  assert.deepEqual((await renew(true,later)).map(e=>e.revision),[3,3])
+  for(const channel of [1,2] as const) {
+    const archived=objects.get('v'+channel+'/snapshots/1.json')!.bytes
+    assert.deepEqual(archived,original.get(index(channel))!.bytes)
+    const current=verify(objects.get(index(channel))!.bytes,signer.keys,undefined,later,channel)
+    assert.deepEqual(current.payload.entries,[other.entry])
+    assert.deepEqual(verify(archived,signer.keys,undefined,epoch,channel).payload.entries,[other.entry,entry])
+  }
+  assert.deepEqual(objects.get(packagePath(entry))?.bytes,zip)
+})
+
 test('swapped pointers, unmatched snapshots and unplanned removal block both writes',async()=>{
   const {store,objects,run} = memory()
   await run()

@@ -94,6 +94,39 @@ test('withdrawals exclude every affected version and never downgrade',async()=>{
   await assert.rejects(resolveSource(source,previous,get,read),/moved/)
   await assert.rejects(scan([], {1:{entries:[previous]}} as any),/withdrawal/)
 })
+test('retirement requires an explicit marker and a stable withdrawal floor, separate from suspension',t=>{
+  const root=mkdtempSync(join(tmpdir(),'registry-retired-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const parse=(extra:object)=>{
+    writeFileSync(join(root,source.id+'.json'),JSON.stringify({...source,...extra}))
+    return registered(root)
+  }
+  const floor={withdrawnThrough:'1.0.0'}
+  for(const extra of [{},floor,{...floor,paused:true},{...floor,paused:false},{...floor,retired:true}])
+    assert.deepEqual(parse(extra),[{...source,...extra}])
+  for(const extra of [{retired:true},{retired:true,withdrawnThrough:'1.0.0-rc1'},
+    {...floor,retired:true,paused:true},{...floor,retired:true,paused:false},{...floor,retire:true},
+    ...[false,'true',null,1,{}].map(retired=>({...floor,retired}))])
+    assert.throws(()=>parse(extra),/Invalid registration/)
+})
+test('retired sources ignore higher tags and archived repositories without weakening ordinary releases',async()=>{
+  const {get,read,repo}=fixture()
+  const floor={...source,withdrawnThrough:'1.0.0'}
+  const retired={...floor,retired:true as const}
+  const next=await resolveChannels(floor,{},get,read)
+  assert.equal(next[2]?.entry.version,'1.0.2')
+  const never=async()=>assert.fail('No repository or tag requests for retirement')
+  assert.deepEqual(await resolveChannels(retired,{},never,never),{})
+  repo.archived=true
+  assert.deepEqual(await resolveChannels(retired,{},get,read),{})
+  await assert.rejects(resolveChannels(floor,{},get,read),/Unverified source/)
+  const old=next[2]!.entry
+  const covered={...retired,withdrawnThrough:old.version}
+  assert.deepEqual(await resolveChannels(covered,{2:old},never,never),{})
+  await assert.rejects(resolveChannels(retired,{2:old},never,never),/floor below/)
+  await assert.rejects(resolveChannels(covered,{2:{...old,repositoryID:777}},never,never),/replacement/)
+  await assert.rejects(resolveChannels({...source,retired:true},{},never,never),/Invalid retirement/)
+})
 test('streamed and declared sizes are enforced before consuming official bytes',async()=>{
   await assert.rejects(bounded(new Response('xyz'),2),/Oversized/)
   await assert.rejects(bounded(new Response('xyz',{headers:{'Content-Length':'4'}}),3),/oversized/)
@@ -244,6 +277,11 @@ test('legacy renewal requalifies the exact signed tag, CI and bytes behind a new
   assert.deepEqual(result[1],first[1])
   assert.deepEqual(result[2],fresh[2])
   assert.deepEqual(await resolveChannels({...source,withdrawnThrough:'1.0.2'},previous,get,read),fresh)
+  const never=async()=>assert.fail('Retired source should not need its repository')
+  const retired={...source,retired:true as const,withdrawnThrough:previous[2].version}
+  assert.deepEqual(await resolveChannels(retired,previous,never,never),{})
+  await assert.rejects(resolveChannels({...retired,withdrawnThrough:old.version},previous,never,never),/floor below/)
+  await assert.rejects(resolveChannels(retired,{...previous,1:{...old,repositoryID:43}},never,never),/replacement/)
   await assert.rejects(resolveChannels({...source,paused:true,withdrawnThrough:'1.0.2'},previous,get,read),/withdrawn/)
   await assert.rejects(resolveChannels(source,{...previous,1:{...old,repositoryID:43}},get,read),/replacement/)
   await assert.rejects(resolveChannels(source,{...previous,1:{...old,digest:'f'.repeat(64)}},get,read),/immutable/)

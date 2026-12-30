@@ -77,8 +77,8 @@ function checkRegistrations(payload: OAuthServiceSnapshot, sources: readonly Sou
     const entry = entries.find(e=>e.id === source.id)
     requireThat(entry && entry.repositoryID === source.repositoryID && entry.category === source.category
       && entry.ownerID === profile.ownerID && entry.repository === profile.repository,'OAuth catalog source mismatch')
-    requireThat(!source.paused && (!source.withdrawnThrough || compare(entry.version,source.withdrawnThrough)>0),
-      'Paused or withdrawn OAuth source')
+    requireThat(!source.retired && !source.paused && (!source.withdrawnThrough || compare(entry.version,source.withdrawnThrough)>0),
+      'Retired, paused or withdrawn OAuth source')
     let component = validated.get(source.id)
     if (!component) {
       const zip = input.packages?.get(packagePath(entry))

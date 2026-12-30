@@ -71,7 +71,8 @@ test('first registration repeats source, stable release, actual CI, protected re
 
 test('missing, previously active or withdrawn identities cannot be promoted',async()=>{
   for (const registry of [ledger([],[]),ledger([source],[]),ledger([],[{...source,withdrawnThrough:'1.0.0'}]),
-    ledger([],[{...source,withdrawnThrough:'1.0.0',paused:true}])]) {
+    ledger([],[{...source,withdrawnThrough:'1.0.0',paused:true}]),
+    ledger([],[{...source,withdrawnThrough:'1.0.0',retired:true}])]) {
     await assert.rejects(review(source.id,{records:registry}),/pending identity/)
   }
 })
