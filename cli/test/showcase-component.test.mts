@@ -36,6 +36,18 @@ test('Per-repository reconciliation binds the registered identity, current prote
   })
 })
 
+test('A protected retirement stops old scoped callers without weakening identity or floor checks',async()=>{
+  const floor={...source,withdrawnThrough:'1.0.0'}
+  const retired={...floor,retired:true as const}
+  for (const pinned of [[],[source],[floor],[retired]]) {
+    assert.deepEqual(await selfSource(caller,mock(retired),pinned),retired)
+    assert.deepEqual(await componentScope(caller,mock(retired),pinned),{skipped:'Retired component'})
+  }
+  for (const current of [floor,{...retired,repositoryID:1},{...retired,paused:true},
+    {...retired,withdrawnThrough:'0.9.0'},{...retired,retired:'true'}])
+    await assert.rejects(selfSource(caller,mock(current),[retired]),/Registration changed/)
+})
+
 test('Reject forks, pending entries, pull requests, branch drift, a stale pause or changed registration',async()=>{
   const never = async()=>assert.fail('No lookup expected')
   for (const key of Object.keys(caller)) {

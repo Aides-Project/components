@@ -74,6 +74,11 @@ path.
    component produces a skip report. Subsequent approval and signed
    publication need no new pin solely for registration. Pause and
    withdrawal changes are checked before processing, even on an old pin.
+   A pin that predates the `retired` registration field rejects that field.
+   Before marking a component retired, complete any desired withdrawal
+   notices and update its caller to a reviewed compatible pin or disable
+   its release reconciliation. An updated caller skips retired sources
+   both during selection and when rechecking before release work.
 5. To pause this path, disable the component's showcase caller and cancel
    in-flight runs in that repository. Central App flags control the central
    workflow only. Keep the independent registry tag checks enabled.
@@ -99,8 +104,12 @@ See the [CLI reference](showcase-cli.md) for report fields and selection options
 3. With separate operator authorization, use a dedicated GitHub App
    installation on selected Aides-Project component repositories. Grant
    **Contents read and write** and the mandatory metadata read access only.
-   The normal full scan includes all reviewed [registrations](entries/),
-   including paused repositories so existing records can reflect withdrawal.
+   The normal full scan includes reviewed [registrations](entries/) other
+   than retired sources. It includes paused repositories so existing
+   records can reflect withdrawal. Retirement freezes Release maintenance.
+   The central run excludes retired repositories from its selected targets
+   and keeps their signed history without reading their GitHub tags or ZIPs.
+   Selecting only a retired project fails without widening the request.
    Include new approved repositories in the installation before enabling
    them. Never install on all organization repositories for this task.
 4. In that environment set numeric `SHOWCASE_APP_ID` and

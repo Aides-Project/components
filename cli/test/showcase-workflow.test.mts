@@ -66,6 +66,18 @@ test('Selection can only narrow the reviewed list. Non-manual events ignore payl
   })
 })
 
+test('Retirement narrows central targets without redirecting an explicit request or dropping pauses',()=>{
+  const retired={...sources[0],retired:true as const,withdrawnThrough:'1.0.0'}
+  const suspended={...sources[1],paused:true,withdrawnThrough:'2.0.0'}
+  const reviewed=[retired,suspended]
+  const explicit={inputs:{component:retired.id}}
+  assert.deepEqual(selection({...env,GITHUB_EVENT_NAME:'schedule'},explicit,reviewed).targets,[suspended])
+  assert.deepEqual(selection(env,{},reviewed).targets,[suspended])
+  assert.deepEqual(selection(env,{inputs:{component:suspended.id}},reviewed).targets,[suspended])
+  assert.throws(()=>selection(env,explicit,reviewed),/Unknown component/)
+  assert.throws(()=>selection(env,{},[retired]),/Unknown component/)
+})
+
 const app = {...env,SHOWCASE_APP_ID:'12',SHOWCASE_INSTALLATION_ID:'34',SHOWCASE_APP_PRIVATE_KEY:'synthetic'}
 const installation = {id:34,app_id:12,account:{id:368857922},target_type:'Organization',repository_selection:'selected'}
 const scoped = {token:'synthetic.token',permissions:{metadata:'read',contents:'write'},

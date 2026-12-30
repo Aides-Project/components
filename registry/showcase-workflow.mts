@@ -51,7 +51,7 @@ export async function gate(env:Env, event:Event, get=github) {
 
 export function selection(env:Env,event:Event,sources=registered()) {
   const {component,version,limit} = env.GITHUB_EVENT_NAME==='workflow_dispatch' ? event.inputs ?? {} : {}
-  const targets = component ? sources.filter(s=>s.id===component) : sources
+  const targets = sources.filter(s=>!s.retired && (!component || s.id===component))
   requireThat(targets.length>0 && targets.length<=500 && (!component || idPattern.test(component)),'Unknown component or unsupported batch size')
   requireThat(!version || (component && versionPattern.test(version) && version.split('.').every(n=>Number.isSafeInteger(+n))),
     'Specify a stable version and component together')

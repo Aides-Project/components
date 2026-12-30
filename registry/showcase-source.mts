@@ -1,7 +1,7 @@
 // A fixed tools revision may predate registration, a pause or withdrawal.
 // Only read registration DATA at the latest protected central commit.
 import {json} from '../cli/lib/fields.mts'
-import {compare,github,registered,requireThat,type Source} from './sources.mts'
+import {compare,github,registered,requireThat,validRegistration,type Source} from './sources.mts'
 import {idPattern,ownerID} from './verify.mts'
 
 export function callerID(env:NodeJS.ProcessEnv) {
@@ -40,13 +40,10 @@ export async function selfSource(env:NodeJS.ProcessEnv=process.env,get=github,so
   requireThat(file.type==='file' && file.path===path && file.encoding==='base64' && typeof file.content==='string'
     && file.content.length<=16384,'Expected a central registration')
   const current = json(new Map([[path,Buffer.from(file.content,'base64')]]),path,path) as Source
-  const {id,category,repositoryID,withdrawnThrough,paused} = current
-  requireThat(Object.keys(current).every(k=>['id','category','repositoryID','withdrawnThrough','paused'].includes(k))
-    && id===component && Number.isSafeInteger(repositoryID) && String(repositoryID)===env.GITHUB_REPOSITORY_ID
-    && typeof category==='string' && idPattern.test(category)
-    && (withdrawnThrough===undefined || compare(withdrawnThrough,'0.0.0')>=0)
+  const {id,repositoryID,withdrawnThrough} = current
+  requireThat(validRegistration(current) && id===component && String(repositoryID)===env.GITHUB_REPOSITORY_ID
     && (!pinned?.withdrawnThrough || (withdrawnThrough && compare(withdrawnThrough,pinned.withdrawnThrough)>=0))
-    && (paused===undefined || typeof paused==='boolean') && (!paused || !!withdrawnThrough),
-    'Registration changed identity or lost its withdrawal floor')
+    && (!pinned?.retired || current.retired),
+    'Registration changed identity or lost its withdrawal or retirement protection')
   return current
 }

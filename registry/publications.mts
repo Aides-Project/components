@@ -215,6 +215,13 @@ export async function verifiedPublications({
       requireThat(list.every(r=>r.entry.id === entry.id && r.entry.digest === entry.digest &&
         r.entry.commit === entry.commit && r.entry.size === entry.size &&
         isDeepStrictEqual({...r.entry,category:entry.category},entry)), 'Conflicting immutable package or commit')
+      // Keep the signed history but freeze Release maintenance for retired
+      // repositories. No remote tag, repository or ZIP is needed for a skip.
+      if (source.retired) {
+        requireThat(source.withdrawnThrough && compare(entry.version,source.withdrawnThrough)<=0,
+          'Retirement floor below a published version')
+        continue
+      }
       if (!checked.has(entry.repositoryID)) checked.set(entry.repositoryID,verifyRepository(entry,get))
       await checked.get(entry.repositoryID)
       await verifyReleaseTag(entry,path=>get('/repos/' + entry.repository + path))

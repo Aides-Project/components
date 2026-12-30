@@ -11,6 +11,7 @@ export async function componentScope(env:NodeJS.ProcessEnv,get=github,sources=re
   const inputs = {component,version:env.SHOWCASE_VERSION ?? '',limit:env.SHOWCASE_LIMIT ?? ''}
   const source = await selfSource(env,get,sources)
   if (!source) return
+  if (source.retired) return {skipped:'Retired component'}
   const {args} = selection({GITHUB_EVENT_NAME:'workflow_dispatch'},{inputs},[source])
   return {args,apply:env.SHOWCASE_APPLY==='true'}
 }
@@ -22,9 +23,9 @@ if (import.meta.main) {
       'Only registry publication notifications may wake this job')
   }
   const scope = await componentScope(env)
-  if (scope) runShowcase(env,scope.args,scope.apply ? env.GH_TOKEN : undefined,true)
+  if (scope && 'args' in scope) runShowcase(env,scope.args,scope.apply ? env.GH_TOKEN : undefined,true)
   else {
-    const reason = 'No approved registration yet. Pending components cannot have showcase releases.'
+    const reason = scope?.skipped ?? 'No approved registration yet. Pending components cannot have showcase releases.'
     console.log(reason)
     writeFileSync('showcase-report.json',JSON.stringify({component:callerID(env),rows:[],problems:[],skipped:reason}),{flag:'wx'})
   }

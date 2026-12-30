@@ -137,6 +137,44 @@ test('withdrawal with a blocked ZIP can only mark a historical version, includin
   assert.ok(!f.reads.some(p=>p.endsWith('.zip')))
 })
 
+test('Retired history retains activation proof and checks its identity without consulting an archived repository',async()=>{
+  const f=fixture()
+  f.publish(1,2,[])
+  f.publish(2,2,[])
+  f.repo.archived=true
+  f.objects.delete(packagePath(f.entry))
+  const retired={...source,withdrawnThrough:f.entry.version,retired:true as const}
+  const scan=(s=retired)=>verifiedPublications({...f.options,sources:[s],
+    get:async()=>assert.fail('No repository, branch or tag lookup')})
+  const checked=await scan()
+  assert.deepEqual(checked.problems,[])
+  assert.deepEqual(checked.entries,[])
+  assert.deepEqual(checked.receipts,f.receipts)
+  assert.ok(!f.reads.some(p=>p.endsWith('.zip')))
+  assert.match((await scan({...retired,repositoryID:8})).problems[0],/replaced/)
+  assert.match((await scan({...retired,withdrawnThrough:'0.9.0'})).problems[0],/floor below/)
+  f.receipts[1]=f.publish(2,1,[{...f.entry,commit:'d'.repeat(64)}])
+  assert.match((await scan()).problems[0],/Conflicting immutable/)
+  f.receipts[0]={...f.receipts[0],digest:'f'.repeat(64)}
+  await assert.rejects(scan(),/signed history/)
+})
+
+test('An archived sibling leaves the active release check unchanged',async()=>{
+  const f=fixture()
+  const retired={id:'archived',category:'demo',repositoryID:97,withdrawnThrough:'1.0.0',retired:true as const}
+  const files=folder('examples/writing')
+  files.set('component.json',Buffer.from(JSON.stringify({...JSON.parse(files.get('component.json')!.toString()),id:retired.id})))
+  const other=describe(pack(files),{...retired,commit:'d'.repeat(64)})
+  for (const c of [1,2] as const) {
+    f.receipts[c-1]=f.publish(c,1,[other,f.entry])
+    f.publish(c,2,[f.entry])
+  }
+  const result=await verifiedPublications({...f.options,sources:[retired,source]})
+  assert.deepEqual(result.problems,[])
+  assert.deepEqual(result.entries,[{...f.entry,current:true,publishedAt:f.receipts[0].publishedAt}])
+  assert.deepEqual(f.reads.filter(p=>p.endsWith('.zip')),[packagePath(f.entry)])
+})
+
 test('a superseded version requires an independent publisher witness and its precise signed digest',async()=>{
   const f=fixture()
   const middle=f.add('1.1.0','d')

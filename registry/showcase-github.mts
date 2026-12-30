@@ -20,7 +20,7 @@ export function showcaseGitHub(env: NodeJS.ProcessEnv, apply: boolean, request =
       && env.GITHUB_REF_PROTECTED === 'true', 'Apply requires protected main and a scoped showcase installation token')
     if (self) {
       const source = verifiedSource ?? registered().find(s => s.id === component)
-      requireThat(source && source.id === component && env.GITHUB_REPOSITORY === 'Aides-Project/comp-' + component
+      requireThat(source && !source.retired && source.id === component && env.GITHUB_REPOSITORY === 'Aides-Project/comp-' + component
         && env.GITHUB_REPOSITORY_OWNER_ID === String(ownerID) && env.GITHUB_REPOSITORY_ID === String(source.repositoryID)
         && token === env.GH_TOKEN, 'Component workflow requires its own registered repository and scoped Actions token')
     } else {

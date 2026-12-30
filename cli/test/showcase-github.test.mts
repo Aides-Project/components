@@ -102,6 +102,8 @@ test('self workflow requires a selected registered caller on protected main and 
   assert.throws(()=>run({GITHUB_REPOSITORY:'Aides-Project/components'}))
   assert.throws(()=>run({GITHUB_REF:'refs/tags/v1.1.0'}))
   assert.throws(()=>run({GH_TOKEN:'different'}))
+  assert.throws(()=>showcaseGitHub(caller,true,request,first.id,{...first,retired:true,withdrawnThrough:'1.0.0'}),
+    /registered repository/)
   const api = run()
   const body = {tag_name:'v1.1.0',target_commitish:entry.commit,make_latest:'false'}
   await assert.rejects(api.create({...entry,repositoryID:second.repositoryID},body),/cannot target/)

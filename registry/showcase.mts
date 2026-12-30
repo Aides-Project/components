@@ -244,6 +244,7 @@ async function run(config: Options) {
     source = await selfSource()
     if (!source) return {...config,rows:[],problems:[],receipts:[],skipped:'Pending registration'}
     requireThat(source.id === component, 'Unexpected registered component')
+    if (source.retired) return {...config,rows:[],problems:[],receipts:[],skipped:'Retired component'}
   }
   const api = showcaseGitHub(process.env,config.apply,fetch,component,source)
   const verified = await verifiedPublications({component,...(source && {sources:[source]})})
